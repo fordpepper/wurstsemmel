@@ -707,6 +707,7 @@ function goldPruefen() {
   b.style.top = 60 + Math.random() * (innerHeight - 160 - w * 0.6) + 'px';
   b.addEventListener('click', (e) => goldGeklickt(e, b), { once: true });
   document.body.append(b);
+  if (window.Gurkerl3D) b._aus = window.Gurkerl3D.erzeuge(b);
   goldEl = b;
   b._weg = setTimeout(() => goldWeg(b), 13000 * D.laenger);
 }
@@ -716,7 +717,7 @@ function goldWeg(b) {
   if (goldEl === b) goldEl = null;
   b.classList.add('geht');
   b.disabled = true;
-  setTimeout(() => b.remove(), 1000);
+  setTimeout(() => { b.remove(); if (b._aus) b._aus(); }, 1000);
   naechstesGold = Date.now() + (90 + Math.random() * 150) * 1000 * D.oefter;
 }
 
@@ -1240,21 +1241,7 @@ $('#btn-neu-ja').addEventListener('click', () => { $('#dlg-neu').close(); neuAuf
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) speichern(); else schritt(); });
 
-// Leichte 3D-Neigung zur Maus hin
-let geneigt = null;
-document.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse' || ruhig.matches) return;
-  const z = e.target.closest && e.target.closest('.up, .liste button, .reihe-betrieb');
-  if (geneigt && geneigt !== z) { geneigt.style.removeProperty('--rx'); geneigt.style.removeProperty('--ry'); geneigt.style.removeProperty('--bx'); }
-  geneigt = z;
-  if (!z) return;
-  const r = z.getBoundingClientRect();
-  const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-  const staerke = z.classList.contains('up') ? 18 : z.classList.contains('reihe-betrieb') ? 3 : 5;
-  z.style.setProperty('--rx', (-y * staerke).toFixed(2) + 'deg');
-  z.style.setProperty('--ry', (x * staerke).toFixed(2) + 'deg');
-  if (z.classList.contains('reihe-betrieb')) z.style.setProperty('--bx', (50 + x * 12).toFixed(1) + '%');
-}, { passive: true });
+
 addEventListener('pagehide', speichern);
 
 // Bildnachweise

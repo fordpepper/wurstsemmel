@@ -2,7 +2,8 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, LatheGeometry, CircleGeometry, BufferGeometry,
   Float32BufferAttribute, MeshStandardMaterial, MeshPhysicalMaterial, TextureLoader, SRGBColorSpace, RepeatWrapping,
-  Vector2, DirectionalLight, HemisphereLight, PMREMGenerator, CanvasTexture, DoubleSide, ACESFilmicToneMapping,
+  Vector2, Vector3, DirectionalLight, HemisphereLight, PMREMGenerator, CanvasTexture, DoubleSide, ACESFilmicToneMapping,
+  Color,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -24,17 +25,24 @@ function start() {
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.42;
   pmrem.dispose();
 
   const kamera = new PerspectiveCamera(28, 1.25, 0.1, 50);
   kamera.position.set(0, 1.75, 4.15);
   kamera.lookAt(0, -0.02, 0);
 
-  const sonne = new DirectionalLight(0xfff1dc, 1.6);
-  sonne.position.set(-3, 5, 3);
+  // Kräftiges Licht von schräg oben, warmes Gegenlicht von hinten: mehr Form, mehr Tiefe
+  const sonne = new DirectionalLight(0xfff0d8, 2.5);
+  sonne.position.set(-3.2, 4.5, 2.6);
   scene.add(sonne);
-  scene.add(new HemisphereLight(0xfff6e8, 0x6b4a2c, 0.55));
+  const gegen = new DirectionalLight(0xffd29a, 1.3);
+  gegen.position.set(2.5, 1.6, -3.5);
+  scene.add(gegen);
+  const fuell = new DirectionalLight(0xdfe8ff, 0.35);
+  fuell.position.set(3, 0.5, 3);
+  scene.add(fuell);
+  scene.add(new HemisphereLight(0xfff6e8, 0x4a3020, 0.3));
 
   const lader = new TextureLoader();
   const tex = (url, wieder) => {
@@ -55,10 +63,26 @@ function start() {
   const relief = new CanvasTexture(reliefCanvas);
   const reliefBild = new Image();
   reliefBild.onload = () => {
-    reliefCanvas.width = reliefCanvas.height = 512;
-    const c = reliefCanvas.getContext('2d');
-    c.filter = 'grayscale(1) invert(1) contrast(1.4) blur(1px)';
-    c.drawImage(reliefBild, 0, 0, 512, 512);
+    // Hochpass: nur die Falten und die Kruste, nicht die Helligkeit des Fotos
+    const N = 512;
+    reliefCanvas.width = reliefCanvas.height = N;
+    const c = reliefCanvas.getContext('2d', { willReadFrequently: true });
+    c.filter = 'grayscale(1)';
+    c.drawImage(reliefBild, 0, 0, N, N);
+    const scharf = c.getImageData(0, 0, N, N);
+    c.filter = 'grayscale(1) blur(14px)';
+    c.drawImage(reliefBild, 0, 0, N, N);
+    const weich = c.getImageData(0, 0, N, N);
+    const d = scharf.data, w = weich.data;
+    for (let i = 0; i < d.length; i += 4) {
+      // helle Falten liegen tiefer, dazu eine Grundwölbung zur Mitte hin
+      const v = 150 - (d[i] - w[i]) * 2.6;
+      d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, v));
+    }
+    c.filter = 'none';
+    c.putImageData(scharf, 0, 0);
+    c.filter = 'blur(1.2px)';
+    c.drawImage(reliefCanvas, 0, 0);
     relief.needsUpdate = true;
   };
   reliefBild.src = 'assets/tex/oben.webp';
@@ -80,8 +104,8 @@ function start() {
 
   // Obere Hälfte: Kuppel
   const profilOben = [];
-  for (let i = 0; i <= 40; i++) {
-    const t = i / 40;
+  for (let i = 0; i <= 64; i++) {
+    const t = i / 64;
     const a = t * Math.PI / 2;
     const r = 1.0 * Math.pow(Math.sin(a), 0.8) * (1 - 0.03 * Math.pow(t, 6));
     const y = 0.6 * Math.cos(a) * (1 - 0.06 * Math.sin(a * 2)) + 0.03;
@@ -89,7 +113,7 @@ function start() {
   }
   profilOben.push(new Vector2(0.98, 0.0), new Vector2(0.9, -0.03));
   profilOben.reverse(); // von unten nach oben, damit die Flächen nach außen zeigen
-  const geoOben = new LatheGeometry(profilOben, 96);
+  const geoOben = new LatheGeometry(profilOben, 180);
   // Kuppel "abrollen": Abstand vom Scheitel entlang der Oberfläche statt senkrechter Projektion,
   // so wird das Foto an den Seiten nicht in Streifen gezogen
   {
@@ -110,7 +134,7 @@ function start() {
     }
     geoOben.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   }
-  const matOben = new MeshStandardMaterial({ map: texOben, color: 0xd9cfc2, bumpMap: relief, bumpScale: 2.5, roughness: 0.7, metalness: 0 });
+  const matOben = new MeshStandardMaterial({ map: texOben, color: 0xd9cfc2, bumpMap: relief, bumpScale: 4, displacementMap: relief, displacementScale: 0.07, displacementBias: -0.04, roughness: 0.66, metalness: 0 });
   const oben = new Mesh(geoOben, matOben);
 
   // Schnittflächen (Krume)
@@ -128,9 +152,9 @@ function start() {
   // Untere Hälfte
   const profilUnten = [new Vector2(0.0001, -0.46), new Vector2(0.62, -0.46), new Vector2(0.84, -0.44), new Vector2(0.95, -0.38),
     new Vector2(1.01, -0.27), new Vector2(1.02, -0.14), new Vector2(0.99, -0.04), new Vector2(0.92, 0.0)];
-  const geoUnten = new LatheGeometry(profilUnten, 96);
+  const geoUnten = new LatheGeometry(profilUnten, 128);
   uvVonOben(geoUnten, 1.08, true);
-  const unten = new Mesh(geoUnten, new MeshStandardMaterial({ map: texUnten, color: 0xf4e6d4, roughness: 0.72 }));
+  const unten = new Mesh(geoUnten, new MeshStandardMaterial({ map: texUnten, color: 0xf4e6d4, bumpMap: texKrume, bumpScale: 0.6, roughness: 0.75 }));
   const schnittUnten = new Mesh(new CircleGeometry(0.92, 96), matKrume);
   schnittUnten.rotation.x = -Math.PI / 2;
   const untereHaelfte = new Group();
@@ -221,7 +245,7 @@ function start() {
     zuletzt = jetzt;
     if (document.hidden) return;
     groesse();
-    const grund = ruhig.matches ? 0 : 0.32;
+    const grund = ruhig.matches ? 0 : 0.4;
     winkel += (grund + drall) * dt;
     drall *= Math.pow(0.12, dt);
     // Feder für das Zusammendrücken
@@ -229,9 +253,13 @@ function start() {
     druck += druckV * dt;
     neigX += (zielX - neigX) * Math.min(1, dt * 6);
     neigZ += (zielZ - neigZ) * Math.min(1, dt * 6);
+    // langsames Kippen, damit man abwechselnd mehr von oben und mehr von der Seite sieht
+    const t = jetzt / 1000;
+    const kipp = ruhig.matches ? 0 : 0.16 * Math.sin(t * 0.45);
     semmel.rotation.y = winkel;
-    semmel.rotation.x = 0.05 + neigX;
-    semmel.rotation.z = neigZ;
+    semmel.rotation.x = 0.08 + kipp + neigX;
+    semmel.rotation.z = neigZ + (ruhig.matches ? 0 : 0.05 * Math.sin(t * 0.31));
+    semmel.position.y = ruhig.matches ? 0 : 0.03 * Math.sin(t * 0.9);
     const sq = Math.max(-0.12, Math.min(0.12, druck));
     semmel.scale.set(1 - sq * 0.45, 1 + sq, 1 - sq * 0.45);
     renderer.render(scene, kamera);
@@ -249,3 +277,86 @@ function start() {
 }
 
 start();
+
+/* ================= Goldenes Gurkerl in 3D ================= */
+
+function gurkerlGeometrie() {
+  // Glattes, an den Enden gerundetes Profil, dann Warzen und eine leichte Krümmung
+  const L = 1.35, profil = [];
+  for (let i = 0; i <= 80; i++) {
+    const y = -L + (2 * L * i) / 80;
+    const t = y / L;
+    const r = 0.43 * Math.pow(Math.max(0, 1 - t * t), 0.42) * (1 - 0.1 * t);
+    profil.push(new Vector2(Math.max(0.0001, r), y));
+  }
+  const g = new LatheGeometry(profil, 120);
+  const p = g.attributes.position;
+  const v = new Vector3();
+  const warzen = [];
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 140; i++) warzen.push([(rnd() - 0.5) * 2.2, rnd() * Math.PI * 2, 0.018 + rnd() * 0.026]);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const r = Math.hypot(v.x, v.z);
+    if (r < 0.0002) continue;
+    const th = Math.atan2(v.z, v.x);
+    let h = 0;
+    for (const [wy, wt, groesse] of warzen) {
+      const dt = Math.atan2(Math.sin(th - wt), Math.cos(th - wt)) * 0.45;
+      const dd = (v.y - wy) ** 2 + dt * dt;
+      if (dd < 0.05) h += groesse * Math.exp(-dd / 0.0045);
+    }
+    h *= Math.min(1, r / 0.25);
+    const f = (r + h) / r;
+    v.x *= f; v.z *= f;
+    v.x += 0.28 * (1 - (v.y / L) ** 2);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+window.Gurkerl3D = {
+  erzeuge(knopfGold) {
+    const canvas = document.createElement('canvas');
+    let r;
+    try { r = new WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { return null; }
+    if (!r.getContext()) return null;
+    r.outputColorSpace = SRGBColorSpace;
+    r.toneMapping = ACESFilmicToneMapping;
+    r.setClearColor(0, 0);
+    const sc = new Scene();
+    const pm = new PMREMGenerator(r);
+    sc.environment = pm.fromScene(new RoomEnvironment(), 0.02).texture;
+    pm.dispose();
+    const k = new PerspectiveCamera(30, 1.4, 0.1, 30);
+    k.position.set(0, 0, 4.2);
+    const l1 = new DirectionalLight(0xfff2cc, 2.2); l1.position.set(-2, 3, 3); sc.add(l1);
+    const l2 = new DirectionalLight(0xffc860, 1.2); l2.position.set(3, -1, -2); sc.add(l2);
+    const gurkerl = new Mesh(gurkerlGeometrie(), new MeshPhysicalMaterial({
+      color: new Color(0xe9b335), metalness: 0.9, roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.25,
+    }));
+    gurkerl.rotation.z = Math.PI / 2 + 0.3;
+    const halter = new Group(); halter.add(gurkerl); sc.add(halter);
+    knopfGold.prepend(canvas);
+    knopfGold.classList.add('drei-d');
+    let lebt = true, w0 = 0, h0 = 0;
+    const loop = (t) => {
+      if (!lebt) return;
+      requestAnimationFrame(loop);
+      const b = knopfGold.getBoundingClientRect();
+      if (b.width !== w0 || b.height !== h0) {
+        w0 = b.width; h0 = b.height;
+        r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+        r.setSize(w0, h0, false);
+        k.aspect = w0 / h0; k.updateProjectionMatrix();
+      }
+      halter.rotation.y = t / 700;
+      halter.rotation.x = 0.35 * Math.sin(t / 900);
+      r.render(sc, k);
+    };
+    requestAnimationFrame(loop);
+    return () => { lebt = false; r.dispose(); r.forceContextLoss(); };
+  },
+};
