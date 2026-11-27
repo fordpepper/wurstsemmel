@@ -1,11 +1,25 @@
-// Bildnachweise: alle Fotos von Wikimedia Commons, zugeschnitten und verkleinert.
+// Bildnachweise: alle Fotos von Wikimedia Commons, zugeschnitten, verkleinert oder als Textur verwendet.
 window.BILDNACHWEISE = [
  {
-  "wofuer": "Die Wurstsemmel",
+  "wofuer": "Die Wurstsemmel (Foto) und der Semmelregen",
   "titel": "Sandwich wurstbrot-wurstbroetchen 2871.JPG",
   "urheber": "Philippus01",
   "lizenz": "CC BY-SA 3.0",
   "url": "https://commons.wikimedia.org/wiki/File:Sandwich_wurstbrot-wurstbroetchen_2871.JPG"
+ },
+ {
+  "wofuer": "Kaisersemmel-Oberfläche der 3D-Semmel",
+  "titel": "Kaisersemmel-.jpg",
+  "urheber": "Kobako",
+  "lizenz": "CC BY-SA 2.5",
+  "url": "https://commons.wikimedia.org/wiki/File:Kaisersemmel-.jpg"
+ },
+ {
+  "wofuer": "Extrawurst der 3D-Semmel",
+  "titel": "Extrawurst.JPG",
+  "urheber": "Alexander Wagner",
+  "lizenz": "CC BY 3.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Extrawurst.JPG"
  },
  {
   "wofuer": "Holzbrett im Hintergrund",
@@ -15,18 +29,18 @@ window.BILDNACHWEISE = [
   "url": "https://commons.wikimedia.org/wiki/File:Bamboo_cutting_board_surface_texture_2014_01.jpg"
  },
  {
-  "wofuer": "Gurkerl und Goldenes Gurkerl",
+  "wofuer": "Goldenes Gurkerl",
   "titel": "Polish style pickled cucumbers IMGP0464.jpg",
   "urheber": "Nikodem Nijaki",
   "lizenz": "CC BY-SA 3.0",
   "url": "https://commons.wikimedia.org/wiki/File:Polish_style_pickled_cucumbers_IMGP0464.jpg"
  },
  {
-  "wofuer": "Lehrbub",
-  "titel": "Metzgerlehrbua (Freising) Detail.jpg",
-  "urheber": "ZoraSilv",
-  "lizenz": "CC0",
-  "url": "https://commons.wikimedia.org/wiki/File:Metzgerlehrbua_(Freising)_Detail.jpg"
+  "wofuer": "Lehrling",
+  "titel": "Bäckerlehrtochter Swissair LBS SR04-026090.jpg",
+  "urheber": "Swissair Photo AG / ETH-Bibliothek Zürich",
+  "lizenz": "CC BY-SA 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:B%C3%A4ckerlehrtochter_Swissair_LBS_SR04-026090.jpg"
  },
  {
   "wofuer": "Oma Hermi",
@@ -58,17 +72,17 @@ window.BILDNACHWEISE = [
  },
  {
   "wofuer": "Fleischhauerei",
-  "titel": "Johann-Strauß-Gasse 26 Fleischhauerei.jpg",
-  "urheber": "JP1808",
-  "lizenz": "CC0",
-  "url": "https://commons.wikimedia.org/wiki/File:Johann-Strau%C3%9F-Gasse_26_Fleischhauerei.jpg"
+  "titel": "Metzgerladen, 2006.jpg",
+  "urheber": "F Delventhal",
+  "lizenz": "CC BY 2.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Metzgerladen,_2006.jpg"
  },
  {
   "wofuer": "Semmelfabrik",
-  "titel": "2nd mechanized bakery (Minsk).jpg",
-  "urheber": "Homoatrox",
+  "titel": "Industrial bakery (retouched).jpg",
+  "urheber": "RudolfSimon Derivative work MagentaGreen",
   "lizenz": "CC BY-SA 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:2nd_mechanized_bakery_(Minsk).jpg"
+  "url": "https://commons.wikimedia.org/wiki/File:Industrial_bakery_(retouched).jpg"
  },
  {
   "wofuer": "Extrawurst-Pipeline",
@@ -101,106 +115,8 @@ window.BILDNACHWEISE = [
  {
   "wofuer": "Paralleluniversum",
   "titel": "Hubble ultra deep field.jpg",
-  "urheber": "NASA and the European Space Agency",
+  "urheber": "NASA and the European Space Agency.",
   "lizenz": "Public domain",
   "url": "https://commons.wikimedia.org/wiki/File:Hubble_ultra_deep_field.jpg"
- },
- {
-  "wofuer": "Gurkerlglas",
-  "titel": "A jar of sliced pickled cucumber.jpg",
-  "urheber": "W.carter",
-  "lizenz": "CC BY-SA 4.0",
-  "url": "https://commons.wikimedia.org/wiki/File:A_jar_of_sliced_pickled_cucumber.jpg"
- },
- {
-  "wofuer": "Süßer Senf",
-  "titel": "Mustard.JPG",
-  "urheber": "fuji01",
-  "lizenz": "CC0",
-  "url": "https://commons.wikimedia.org/wiki/File:Mustard.JPG"
- },
- {
-  "wofuer": "Pfefferoni",
-  "titel": "Pfefferoni.jpg",
-  "urheber": "Haeferl",
-  "lizenz": "CC BY-SA 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Pfefferoni.jpg"
- },
- {
-  "wofuer": "Frischer Kren",
-  "titel": "Armoracia rusticana kz04.jpg",
-  "urheber": "Krzysztof Ziarnek, Kenraiz",
-  "lizenz": "CC BY-SA 4.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Armoracia_rusticana_kz04.jpg"
- },
- {
-  "wofuer": "Emmentaler",
-  "titel": "Emmental 015.jpg",
-  "urheber": "StaraBlazkova",
-  "lizenz": "CC BY-SA 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Emmental_015.jpg"
- },
- {
-  "wofuer": "Zwiebelringe",
-  "titel": "Red onion rings.jpg",
-  "urheber": "Sebastian Wallroth",
-  "lizenz": "Public domain",
-  "url": "https://commons.wikimedia.org/wiki/File:Red_onion_rings.jpg"
- },
- {
-  "wofuer": "Schärferes Messer",
-  "titel": "Brotmesser (fcm).jpg",
-  "urheber": "Frank C. Müller, Baden-Baden",
-  "lizenz": "CC BY-SA 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Brotmesser_(fcm).jpg"
- },
- {
-  "wofuer": "Stammtisch",
-  "titel": "2023-06-06 MUC-Stammtisch im Wirtshaus fesch 07.jpg",
-  "urheber": "Burkhard Mücke",
-  "lizenz": "CC BY-SA 4.0",
-  "url": "https://commons.wikimedia.org/wiki/File:2023-06-06_MUC-Stammtisch_im_Wirtshaus_fesch_07.jpg"
- },
- {
-  "wofuer": "Werbung im Radio",
-  "titel": "Toshiba Vacuum tube Radio.jpg",
-  "urheber": "池田正樹 - Masaki Ikeda",
-  "lizenz": "Public domain",
-  "url": "https://commons.wikimedia.org/wiki/File:Toshiba_Vacuum_tube_Radio.jpg"
- },
- {
-  "wofuer": "Papiersackerl",
-  "titel": "Basket of rolls.jpg",
-  "urheber": "Daniel Sone",
-  "lizenz": "Public domain",
-  "url": "https://commons.wikimedia.org/wiki/File:Basket_of_rolls.jpg"
- },
- {
-  "wofuer": "Kulturerbe",
-  "titel": "Wien - Stephansdom (1).JPG",
-  "urheber": "C.Stadler/Bwag",
-  "lizenz": "CC BY-SA 4.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Wien_-_Stephansdom_(1).JPG"
- },
- {
-  "wofuer": "Export nach Bayern",
-  "titel": "Frauenkirche München abends.jpg",
-  "urheber": "Thomas Wolf, www.foto-tw.de",
-  "lizenz": "CC BY-SA 3.0 de",
-  "url": "https://commons.wikimedia.org/wiki/File:Frauenkirche_M%C3%BCnchen_abends.jpg"
- },
- {
-  "wofuer": "Doppelte Extrawurst",
-  "titel": "Extrawurst.JPG",
-  "urheber": "Alexander Wagner",
-  "lizenz": "CC BY 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Extrawurst.JPG"
- },
- {
-  "wofuer": "Filialen",
-  "titel": "Kaisersemmel 2931.JPG",
-  "urheber": "Karl Gruber",
-  "lizenz": "CC BY-SA 4.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Kaisersemmel_2931.JPG"
  }
 ];

@@ -7,7 +7,8 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 ## Was es gibt
 
 - 12 Arten von Personal und Betrieben mit je 8 Verbesserungen, dazu Beläge, Werkzeug und Verbesserungen für den ganzen Betrieb
-- Echte Fotos statt Zeichnungen (Bildnachweise im Spiel unter Optionen)
+- Eine echte 3D-Wurstsemmel (three.js), die sich dreht, mit Fotos als Oberfläche
+- Fotos für Personal und Betriebe, Icons für die Verbesserungen (Bildnachweise im Spiel unter Optionen)
 - Goldene Gurkerl mit fünf verschiedenen Wirkungen, darunter ein Semmelregen
 - Stadtnachrichten und Sprüche aus der Schlange, die sich nach Spielstand, Tageszeit und Wochentag richten
 - Stempelkarte mit 69 Stempeln, jeder bringt 1 % mehr
@@ -28,4 +29,4 @@ Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Schrei
 
 ## Technik
 
-Reines HTML, CSS und JavaScript, kein Build. Schriften: Archivo und Source Serif 4 (SIL Open Font License), lokal in `fonts/`. Fotos von Wikimedia Commons, Details in `credits.js`.
+HTML, CSS und JavaScript ohne Framework. Nur die 3D-Semmel wird gebündelt: `src/semmel3d.src.js` wird mit esbuild samt three.js zu `semmel3d.js` (`npm i three esbuild`, dann `esbuild src/semmel3d.src.js --bundle --minify --format=esm --outfile=semmel3d.js`). Ohne WebGL zeigt das Spiel das Foto. Schriften: Archivo und Source Serif 4 (SIL Open Font License), lokal in `fonts/`. Fotos von Wikimedia Commons, Details in `credits.js`. Icons von Lucide (ISC, siehe `LICENSE-lucide.txt`).

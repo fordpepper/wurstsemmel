@@ -12,7 +12,7 @@ const zufall = (a) => a[Math.floor(Math.random() * a.length)];
 /* ================= Daten ================= */
 
 const PRODUZENTEN = [
-  ['lehrbub', 'Lehrbub', 15, 0.1, ['Gscheites Messer', 'Lehrabschlussprüfung', 'Zweites Paar Hände', 'Handyverbot in der Arbeit', 'Meisterbrief']],
+  ['lehrbub', 'Lehrling', 15, 0.1, ['Gscheites Messer', 'Lehrabschlussprüfung', 'Zweites Paar Hände', 'Handyverbot in der Arbeit', 'Meisterbrief']],
   ['oma', 'Oma Hermi', 100, 1, ['Neue Lesebrille', 'Kaffee und Kuchen', 'Rheumasalbe', 'Kaffeekränzchen', 'Oma-Netzwerk']],
   ['maschine', 'Aufschnittmaschine', 1100, 8, ['Frisch geschliffen', 'Zweite Stufe', 'Stärkerer Motor', 'Diamantklinge', 'Dauerbetrieb']],
   ['greissler', 'Greißler ums Eck', 12000, 47, ['Neue Kühlvitrine', 'Anschreiben lassen', 'Auch am Samstag offen', 'Zweite Kassa', 'Greißler-Kette']],
@@ -33,48 +33,51 @@ const ROEMISCH = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 const AKTIONEN = [];
 PRODUZENTEN.forEach((p) => p.ups.forEach((name, t) => AKTIONEN.push({
   id: p.id + '-' + t, name, kosten: p.kosten * STUFEN[t][1], art: 'prod', p: p.i, stufe: t,
-  bild: 'assets/icon/' + p.id + '.webp',
+  icon: p.id,
   wirkung: `${p.name} schafft doppelt so viel.`,
   frei: (s) => s.owned[p.i] >= STUFEN[t][0],
 })));
 
 const K = (o) => AKTIONEN.push(o);
-K({ id: 'messer', name: 'Schärferes Messer', kosten: 100, art: 'klick', mal: 2, bild: 'messer',
+K({ id: 'messer', name: 'Schärferes Messer', kosten: 100, art: 'klick', mal: 2, icon: 'messer',
   wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Ein stumpfes Messer quetscht die Semmel. Das tut keiner Semmel gut.', frei: (s) => s.klicks >= 15 });
-K({ id: 'gurkerl', name: 'Gurkerl dazu', kosten: 600, art: 'klick', mal: 2, bild: 'gurkerl',
+K({ id: 'gurkerl', name: 'Gurkerl dazu', kosten: 600, art: 'klick', mal: 2, icon: 'gurkerl',
   wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Quer geschnitten, drei Scheiben. Mehr braucht es nicht.', frei: (s) => s.klicks >= 60 || s.lauf >= 400 });
-K({ id: 'senf', name: 'Süßer Senf', kosten: 9000, art: 'klick', mal: 2, bild: 'senf',
+K({ id: 'senf', name: 'Süßer Senf', kosten: 9000, art: 'klick', mal: 2, icon: 'senf',
   wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Süß oder scharf? Süß. Immer süß.', frei: (s) => s.lauf >= 4000 });
-K({ id: 'extrawurst', name: 'Doppelte Extrawurst', kosten: 60000, art: 'klick', mal: 2, bild: 'extrawurst',
+K({ id: 'extrawurst', name: 'Doppelte Extrawurst', kosten: 60000, art: 'klick', mal: 2, icon: 'extrawurst',
   wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Zwei Blatt statt einem. Die Kundschaft merkt das.', frei: (s) => s.lauf >= 25000 });
-K({ id: 'pfefferoni', name: 'Pfefferoni', kosten: 150000, art: 'klick', anteil: 0.01, bild: 'pfefferoni',
+K({ id: 'pfefferoni', name: 'Pfefferoni', kosten: 150000, art: 'klick', anteil: 0.01, icon: 'pfefferoni',
   wirkung: 'Jeder Klick bringt zusätzlich 1 % deiner Semmeln pro Sekunde.', zitat: 'Für die Mutigen in der Schlange.', frei: (s) => s.lauf >= 60000 });
-K({ id: 'kren', name: 'Frischer Kren', kosten: 2e7, art: 'klick', anteil: 0.01, bild: 'kren',
+K({ id: 'kren', name: 'Frischer Kren', kosten: 2e7, art: 'klick', anteil: 0.01, icon: 'kren',
   wirkung: 'Jeder Klick bringt noch einmal 1 % deiner Semmeln pro Sekunde.', zitat: 'Frisch gerieben, bis die Augen tränen.', frei: (s) => s.lauf >= 8e6 });
-K({ id: 'kaese', name: 'Emmentaler', kosten: 3e9, art: 'klick', anteil: 0.01, bild: 'kaese',
+K({ id: 'kaese', name: 'Emmentaler', kosten: 3e9, art: 'klick', anteil: 0.01, icon: 'kaese',
   wirkung: 'Jeder Klick bringt noch einmal 1 % deiner Semmeln pro Sekunde.', zitat: 'Die Löcher zählen nicht als Käse.', frei: (s) => s.lauf >= 1e9 });
-K({ id: 'zwiebel', name: 'Zwiebelringe', kosten: 5e11, art: 'klick', anteil: 0.01, bild: 'zwiebel',
+K({ id: 'zwiebel', name: 'Zwiebelringe', kosten: 5e11, art: 'klick', anteil: 0.01, icon: 'zwiebel',
   wirkung: 'Jeder Klick bringt noch einmal 1 % deiner Semmeln pro Sekunde.', zitat: 'Rote Zwiebel, hauchdünn. Danach bitte Abstand halten.', frei: (s) => s.lauf >= 2e11 });
 
-K({ id: 'sackerl', name: 'Papiersackerl', kosten: 50000, art: 'alle', mal: 1.1, bild: 'semmelkorb',
+K({ id: 'sackerl', name: 'Papiersackerl', kosten: 50000, art: 'alle', mal: 1.1, icon: 'sackerl',
   wirkung: 'Alles läuft um 10 % schneller.', zitat: 'Sackerl dazu? Natürlich, kostet nix.', frei: (s) => s.lauf >= 20000 });
-K({ id: 'stammtisch', name: 'Stammtisch am Freitag', kosten: 5e6, art: 'alle', mal: 1.1, bild: 'stammtisch',
+K({ id: 'stammtisch', name: 'Stammtisch am Freitag', kosten: 5e6, art: 'alle', mal: 1.1, icon: 'stammtisch',
   wirkung: 'Alles läuft um 10 % schneller.', zitat: 'Jeden Freitag um sechs. Wer fehlt, zahlt die nächste Runde.', frei: (s) => s.lauf >= 2e6 });
-K({ id: 'radio', name: 'Werbung im Radio', kosten: 5e8, art: 'alle', mal: 1.15, bild: 'radio',
+K({ id: 'radio', name: 'Werbung im Radio', kosten: 5e8, art: 'alle', mal: 1.15, icon: 'radio',
   wirkung: 'Alles läuft um 15 % schneller.', zitat: '„Wurstsemmeln. Mehr muss man nicht sagen.“ Der Spot läuft stündlich.', frei: (s) => s.lauf >= 2e8 });
-K({ id: 'filialen', name: 'Filialen in ganz Österreich', kosten: 5e10, art: 'alle', mal: 1.2, bild: 'kaisersemmel',
+K({ id: 'filialen', name: 'Filialen in ganz Österreich', kosten: 5e10, art: 'alle', mal: 1.2, icon: 'filialen',
   wirkung: 'Alles läuft um 20 % schneller.', zitat: 'Vom Bodensee bis zum Neusiedler See. Überall die gleiche Semmel.', frei: (s) => s.lauf >= 2e10 });
-K({ id: 'bayern', name: 'Export nach Bayern', kosten: 5e12, art: 'alle', mal: 1.25, bild: 'muenchen',
+K({ id: 'bayern', name: 'Export nach Bayern', kosten: 5e12, art: 'alle', mal: 1.25, icon: 'bayern',
   wirkung: 'Alles läuft um 25 % schneller.', zitat: 'Die sagen auch Semmel. Endlich Verständigung.', frei: (s) => s.lauf >= 2e12 });
-K({ id: 'kulturerbe', name: 'Immaterielles Kulturerbe', kosten: 5e14, art: 'alle', mal: 1.3, bild: 'stephansdom',
+K({ id: 'kulturerbe', name: 'Immaterielles Kulturerbe', kosten: 5e14, art: 'alle', mal: 1.3, icon: 'kulturerbe',
   wirkung: 'Alles läuft um 30 % schneller.', zitat: 'Gleich neben dem Wiener Kaffeehaus. Wo sie hingehört.', frei: (s) => s.lauf >= 2e14 });
 
-K({ id: 'glas', name: 'Gurkerlglas', kosten: 777777, art: 'gold', oefter: 0.75, bild: 'glas',
+K({ id: 'glas', name: 'Gurkerlglas', kosten: 777777, art: 'gold', oefter: 0.75, icon: 'glas',
   wirkung: 'Goldene Gurkerl kommen öfter vorbei.', zitat: 'Ein offenes Glas lockt sie an.', frei: (s) => s.gold >= 3 });
-K({ id: 'fass', name: 'Gurkerlfass', kosten: 7.77e9, art: 'gold', laenger: 1.5, bild: 'fass',
+K({ id: 'fass', name: 'Gurkerlfass', kosten: 7.77e9, art: 'gold', laenger: 1.5, icon: 'fass',
   wirkung: 'Was ein Goldenes Gurkerl auslöst, hält länger.', zitat: 'Im Fass reifen sie nach. Angeblich auch ihre Wirkung.', frei: (s) => s.gold >= 12 });
 
-AKTIONEN.forEach((a) => { if (!a.bild.includes('/')) a.bild = 'assets/icon/' + a.bild + '.webp'; });
+const TIER_FARBEN = ['#a8692e', '#8d969e', '#c9971a', '#2f7d63', '#2f5c9e', '#9e2337', '#6d3d99', '#2b2b30'];
+const ART_FARBEN = { klick: '#5d7c2a', alle: '#b3122e', gold: '#c9961c' };
+const iconSvg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.ICONS || {})[name] || ''}</svg>`;
+const farbe = (a) => (a.art === 'prod' ? TIER_FARBEN[a.stufe] : ART_FARBEN[a.art]);
 const AKTION = Object.fromEntries(AKTIONEN.map((a) => [a.id, a]));
 
 const anzahlGesamt = (s) => s.owned.reduce((a, b) => a + b, 0);
@@ -113,7 +116,7 @@ const STEMPEL = [
   ['frueh', 'Früh­aufsteher', 'Zwischen fünf und sieben Uhr früh Semmeln gemacht.', (s) => s.frueh],
   ['wochenende', 'Wochen­ende', 'Am Wochenende Semmeln gemacht.', (s) => s.wochenende],
 ].map(([id, kurz, text, pruef]) => ({ id, kurz, text, pruef }));
-const STEMPEL_KURZ = { lehrbub: 'Lehrbub', oma: 'Oma', maschine: 'Maschine', greissler: 'Greißler', wuerstelstand: 'Würstel', fleischhauer: 'Fleischer', fabrik: 'Fabrik', pipeline: 'Pipeline', express: 'Express', raumstation: 'Station', zeitmaschine: 'Zeit\u00ADmaschine', universum: 'Universum' };
+const STEMPEL_KURZ = { lehrbub: 'Lehrling', oma: 'Oma', maschine: 'Maschine', greissler: 'Greißler', wuerstelstand: 'Würstel', fleischhauer: 'Fleischer', fabrik: 'Fabrik', pipeline: 'Pipeline', express: 'Express', raumstation: 'Station', zeitmaschine: 'Zeit\u00ADmaschine', universum: 'Universum' };
 PRODUZENTEN.forEach((p) => [1, 50, 100].forEach((n) => STEMPEL.push({
   id: `p-${p.id}-${n}`,
   kurz: n === 1 ? STEMPEL_KURZ[p.id] : `${n}× ${STEMPEL_KURZ[p.id]}`,
@@ -446,7 +449,8 @@ function upsZeichnen() {
       b.type = 'button';
       b.className = 'up art-' + a.art;
       b.dataset.id = a.id;
-      b.innerHTML = `<img src="${a.bild}" alt="" width="54" height="54" loading="lazy">` + (a.art === 'prod' ? `<span class="stufe">${ROEMISCH[a.stufe]}</span>` : '');
+      b.style.setProperty('--farbe', farbe(a));
+      b.innerHTML = iconSvg(a.icon) + (a.art === 'prod' ? `<span class="stufe">${ROEMISCH[a.stufe]}</span>` : '');
       b.setAttribute('aria-label', `${a.name}, ${kurz(a.kosten)} Wurstsemmeln. ${a.wirkung}`);
       b.title = mitMaus.matches ? '' : `${a.name}: ${a.wirkung} (${kurz(a.kosten)})`;
       b.addEventListener('click', () => aktionKaufen(a));
@@ -494,7 +498,7 @@ function tippProduzent(p) {
 }
 function tippAktion(a) {
   const art = { prod: 'Verbesserung', klick: 'Belag und Werkzeug', alle: 'Für den ganzen Betrieb', gold: 'Goldene Gurkerl' }[a.art];
-  return `<div class="tipp-kopf"><img src="${a.bild}" alt=""><div><h4>${esc(a.name)}</h4><div class="tipp-preis${S.bank < a.kosten ? ' zu-teuer' : ''}">${kurz(a.kosten)} Wurstsemmeln</div><div class="tipp-art">${art}${a.art === 'prod' ? ', Stufe ' + ROEMISCH[a.stufe] : ''}</div></div></div><p>${esc(a.wirkung)}</p>${a.zitat ? `<q>${esc(a.zitat)}</q>` : ''}`;
+  return `<div class="tipp-kopf"><span class="tipp-icon" style="--farbe:${farbe(a)}">${iconSvg(a.icon)}</span><div><h4>${esc(a.name)}</h4><div class="tipp-preis${S.bank < a.kosten ? ' zu-teuer' : ''}">${kurz(a.kosten)} Wurstsemmeln</div><div class="tipp-art">${art}${a.art === 'prod' ? ', Stufe ' + ROEMISCH[a.stufe] : ''}</div></div></div><p>${esc(a.wirkung)}</p>${a.zitat ? `<q>${esc(a.zitat)}</q>` : ''}`;
 }
 
 /* --- Betrieb: Reihen --- */
@@ -603,6 +607,7 @@ function klick(x, y) {
   S.klickSemmeln += w;
   klickVerlauf.push([performance.now(), w]);
   knusper();
+  if (window.Semmel3D) window.Semmel3D.druck();
   el.semmel.classList.add('druck');
   clearTimeout(klick._t);
   klick._t = setTimeout(() => el.semmel.classList.remove('druck'), 70);
@@ -950,7 +955,7 @@ function nameOk(n) { return typeof n === 'string' && NAME_RE.test(n.trim()) && n
 function lb(pfad, opts = {}) {
   return fetch(LB.url.replace(/\/+$/, '') + '/rest/v1/' + pfad, {
     ...opts,
-    headers: { apikey: LB.key, Authorization: 'Bearer ' + LB.key, 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    headers: { apikey: LB.key, ...(LB.key.startsWith('eyJ') ? { Authorization: 'Bearer ' + LB.key } : {}), 'Content-Type': 'application/json', ...(opts.headers || {}) },
   });
 }
 
@@ -1234,6 +1239,22 @@ el.neu.addEventListener('click', () => {
 $('#btn-neu-ja').addEventListener('click', () => { $('#dlg-neu').close(); neuAufsperren(); });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) speichern(); else schritt(); });
+
+// Leichte 3D-Neigung zur Maus hin
+let geneigt = null;
+document.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || ruhig.matches) return;
+  const z = e.target.closest && e.target.closest('.up, .liste button, .reihe-betrieb');
+  if (geneigt && geneigt !== z) { geneigt.style.removeProperty('--rx'); geneigt.style.removeProperty('--ry'); geneigt.style.removeProperty('--bx'); }
+  geneigt = z;
+  if (!z) return;
+  const r = z.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+  const staerke = z.classList.contains('up') ? 18 : z.classList.contains('reihe-betrieb') ? 3 : 5;
+  z.style.setProperty('--rx', (-y * staerke).toFixed(2) + 'deg');
+  z.style.setProperty('--ry', (x * staerke).toFixed(2) + 'deg');
+  if (z.classList.contains('reihe-betrieb')) z.style.setProperty('--bx', (50 + x * 12).toFixed(1) + '%');
+}, { passive: true });
 addEventListener('pagehide', speichern);
 
 // Bildnachweise

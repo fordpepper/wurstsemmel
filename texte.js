@@ -59,8 +59,8 @@ window.TEXTE = {
     [(s) => s.alle >= 1e21, 'Zeitreisende aus dem Jahr 3000 bestellen vorsichtshalber schon jetzt.'],
 
     // Personal und Betriebe
-    [(s, h) => h.besitzt('lehrbub'), 'Lehrbub gewinnt den Landeswettbewerb im Semmelaufschneiden.'],
-    [(s, h) => h.besitzt('lehrbub'), 'Lehrbub fragt, ob er die Wurst auch essen darf. Die Antwort ist nein.'],
+    [(s, h) => h.besitzt('lehrbub'), 'Lehrling gewinnt den Landeswettbewerb im Semmelaufschneiden.'],
+    [(s, h) => h.besitzt('lehrbub'), 'Der Lehrling fragt, ob die Wurst auch zum Essen da ist. Die Antwort ist nein.'],
     [(s, h) => h.besitzt('oma'), 'Oma Hermi wird 90 und macht vor dem Mittagessen noch 300 Semmeln.'],
     [(s, h) => h.besitzt('oma'), 'Omas aus ganz Wien gründen einen Semmelverein. Mitgliedsbeitrag: ein Gugelhupf.'],
     [(s, h) => h.besitzt('maschine'), 'Die Aufschnittmaschine läuft seit 72 Stunden. Der Techniker ist beeindruckt.'],
@@ -111,7 +111,7 @@ window.TEXTE = {
     [null, 'I zahl für den Herrn hinter mir mit.'],
     [null, 'Gibt’s des a in Vollkorn? Ah so. Dann normal.'],
     [null, 'Mei Schwiegermutter sagt, die beste in ganz Wien.'],
-    [(s, h) => h.besitzt('lehrbub'), 'Der Lehrbub schneidet scho wieder schief.'],
+    [(s, h) => h.besitzt('lehrbub'), 'Der Lehrling schneidet scho wieder schief.'],
     [(s, h) => h.besitzt('oma'), 'Die Oma macht die besten. Sag’s aber net weiter.'],
     [(s, h) => h.besitzt('maschine'), 'Hörst, die Maschine surrt bis zu mir heraus.'],
     [(s, h) => h.besitzt('greissler'), 'Beim Greißler ums Eck kriegst die jetzt a scho.'],
@@ -129,12 +129,12 @@ window.TEXTE = {
     [(s) => s.ups.includes('pfefferoni'), 'Pfefferoni drauf? Du bist a Wilder.'],
     [(s) => s.ups.includes('kren'), 'Der Kren treibt ma die Tränen in die Augen. Herrlich.'],
     [(s) => s.gold > 0, 'I hab grad a goldenes Gurkerl g’sehn. Ehrlich!'],
-    [(s) => s.neu > 0, 'I war scho da, wie’s nur an Lehrbuben g’habt habt’s.'],
+    [(s) => s.neu > 0, 'I war scho da, wie’s nur an Lehrling g’habt habt’s.'],
   ],
 
   // Kurze Beschreibungen, mehrere pro Betrieb, damit es nicht fad wird
   beschreibung: {
-    lehrbub: ['Schneidet die Semmel meistens auf der richtigen Seite auf.', 'Erstes Lehrjahr. Isst mehr Wurst, als er verkauft.', 'Fleißig, solange der Chef zuschaut.'],
+    lehrbub: ['Schneidet die Semmel meistens auf der richtigen Seite auf.', 'Erstes Lehrjahr. Isst mehr Wurst, als verkauft wird.', 'Fleißig, solange der Chef zuschaut.'],
     oma: ['Streicht Butter drauf, ob du willst oder nicht.', 'Hat schon Semmeln belegt, bevor es Strom gab.', 'Fragt jeden Kunden, ob er eh genug isst.'],
     maschine: ['Surrt den ganzen Tag. Schneidet die Extrawurst hauchdünn.', 'Baujahr 1978. Läuft besser als jede neue.', 'Finger weg vom Messer. Das gilt auch für dich.'],
     greissler: ['Hat seit 1974 offen und kennt jeden beim Namen.', 'Lässt anschreiben. Vergisst nie, wer was schuldet.', 'Klein, eng, voll. Genau richtig.'],
@@ -150,7 +150,7 @@ window.TEXTE = {
 
   // Zusätzliche Namen für Verbesserungen ab Stufe 6
   mehrUps: {
-    lehrbub: ['Gesellenprüfung', 'Eigener Lehrbub für den Lehrbub', 'Ehrenlehrbub der Stadt'],
+    lehrbub: ['Gesellenprüfung', 'Ein Lehrling für den Lehrling', 'Ehrenlehrling der Stadt'],
     oma: ['Enkel helfen mit', 'Strickmuster für Wurstscheiben', 'Seniorenbund-Großauftrag'],
     maschine: ['Kugellager aus Steyr', 'Zweites Messer', 'Maschine mit Gefühl'],
     greissler: ['Lieferdienst mit Moped', 'Greißler am Land', 'Greißler-Gütesiegel'],
