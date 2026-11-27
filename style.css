@@ -61,11 +61,13 @@ img { -webkit-user-drag: none; }
 .app {
   display: grid;
   grid-template-columns: minmax(340px, 31%) minmax(0, 1fr) minmax(340px, 380px);
-  grid-template-areas: "theke betrieb laden";
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "theke menue laden" "theke betrieb laden";
   height: 100vh;
   height: 100dvh;
 }
 .theke { grid-area: theke; }
+.menue { grid-area: menue; }
 .betrieb { grid-area: betrieb; }
 .laden { grid-area: laden; }
 .tabs { display: none; }
@@ -215,7 +217,7 @@ img { -webkit-user-drag: none; }
 
 .betrieb {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   color: var(--hell);
   background: var(--betrieb);
@@ -535,7 +537,7 @@ img { -webkit-user-drag: none; }
 .tipp p { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: #e3ddd2; }
 .tipp .tipp-werte { color: #c8c1b5; font-variant-numeric: tabular-nums; }
 .tipp .tipp-werte b { color: #fff; font-weight: 600; }
-.tipp q { display: block; margin-top: 10px; font-family: var(--serif); font-style: italic; font-size: 14.5px; color: #cfc6b6; quotes: "„" "“"; }
+.tipp .tipp-wirkung { font-weight: 600; font-size: 15px; color: #fff; }
 
 /* ---------- Effekte ---------- */
 
@@ -726,6 +728,17 @@ img { -webkit-user-drag: none; }
 .beste td:first-child { width: 56px; color: var(--text-matt); }
 .beste tr.ich td { background: #fff4cf; font-weight: 600; }
 .beste tr:nth-child(-n+3) td:first-child { color: #a5720c; font-weight: 700; }
+.beste .loeschen {
+  height: 30px; padding: 0 10px; font-size: 13px; font-weight: 600;
+  color: var(--rot); background: #fff; border: 1px solid #e3c4c9; border-radius: 6px;
+}
+.beste .loeschen.scharf { color: #fff; background: var(--rot); border-color: var(--rot); }
+.sync-zeile { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.sync-zeile input { margin-top: 0; flex: 1; text-transform: uppercase; letter-spacing: .06em; }
+.sync-code {
+  flex: 1; padding: 10px 12px; font: 600 20px/1.2 ui-monospace, monospace; letter-spacing: .08em;
+  text-align: center; background: #fff; border: 1px dashed #b9bfb5; border-radius: 8px;
+}
 
 .reihe { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .aktion-knopf {
@@ -800,6 +813,27 @@ textarea { font: 13px/1.4 ui-monospace, monospace; resize: vertical; }
     border-radius: 7px;
   }
   .tabs button[aria-selected="true"] { color: #1f2421; background: var(--laden); }
+  .tabs .mehr { flex: 0 0 46px; display: grid; place-items: center; }
+  .tabs .mehr svg { width: 22px; height: 22px; }
+  .tabs .mehr[aria-expanded="true"] { background: rgba(255,255,255,.12); }
+  .menue {
+    display: none;
+    position: fixed;
+    z-index: 35;
+    right: 8px;
+    top: 54px;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 210px;
+    padding: 6px;
+    border: 1px solid var(--betrieb-linie);
+    border-radius: 10px;
+    box-shadow: 0 14px 30px rgba(0,0,0,.45);
+  }
+  .app.menue-offen .menue { display: flex; }
+  .menue button { text-align: left; height: 42px; }
+  .menue .ton { margin-left: 0; width: auto; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
+  .menue .ton .sr { position: static; width: auto; height: auto; clip-path: none; }
   .app[data-tab="laden"] .betrieb { display: none; }
   .app[data-tab="betrieb"] .laden { display: none; }
   .tipp { display: none !important; }
@@ -811,10 +845,12 @@ textarea { font: 13px/1.4 ui-monospace, monospace; resize: vertical; }
 @media (max-width: 760px) {
   .app {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 46fr) auto minmax(0, 54fr);
-    grid-template-areas: "theke" "tabs" "rechts";
+    grid-template-rows: auto minmax(0, 55fr) minmax(0, 45fr);
+    grid-template-areas: "tabs" "rechts" "theke";
   }
-  .ladenname { margin-top: 8px; padding: 4px 10px; }
+  .theke { box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 -6px 16px rgba(0,0,0,.35); }
+  .ladenname { margin-top: 6px; padding: 2px 10px; }
+  .ladenname-vor { display: none; }
   .ladenname-vor { font-size: 13px; }
   .ladenname-name { font-size: 18px; }
   .zaehler { padding-top: 2px; }
@@ -826,8 +862,7 @@ textarea { font: 13px/1.4 ui-monospace, monospace; resize: vertical; }
   .buehne { padding: 4px 0 8px; }
   .semmel { width: min(86%, 380px, 32vh); }
   .tabs { padding: 6px; }
-  .menue { overflow-x: auto; padding: 6px; }
-  .menue button { padding: 0 10px; font-size: 14px; white-space: nowrap; }
+  .menue { top: 50px; }
   .ticker { min-height: 0; padding: 8px 14px; }
   .ticker p { font-size: 14.5px; }
   .reihe-betrieb { height: 88px; }
@@ -839,7 +874,7 @@ textarea { font: 13px/1.4 ui-monospace, monospace; resize: vertical; }
   .liste img { width: 52px; height: 52px; }
   .liste button { grid-template-columns: 52px minmax(0, 1fr) auto; }
   .stempel { grid-template-columns: repeat(5, 1fr); padding: 10px; }
-  .toasts { left: 50%; translate: -50% 0; bottom: 10px; }
+  .toasts { left: 50%; translate: -50% 0; top: 60px; bottom: auto; }
   .gold { width: 100px; }
 }
 
@@ -851,6 +886,7 @@ textarea { font: 13px/1.4 ui-monospace, monospace; resize: vertical; }
   }
   .betrieb, .laden { grid-area: rechts; }
   .tabs { display: flex; }
+  .menue { grid-area: auto; }
   .ladenname { margin-top: 6px; }
   .ladenname-vor { display: none; }
   .anzahl { font-size: min(40px, calc(175cqi / var(--len, 4))); }

@@ -132,20 +132,20 @@ window.TEXTE = {
     [(s) => s.neu > 0, 'I war scho da, wie’s nur an Lehrling g’habt habt’s.'],
   ],
 
-  // Kurze Beschreibungen, mehrere pro Betrieb, damit es nicht fad wird
+  // Kurze Beschreibungen, schnell zu lesen
   beschreibung: {
-    lehrbub: ['Schneidet die Semmel meistens auf der richtigen Seite auf.', 'Erstes Lehrjahr. Isst mehr Wurst, als verkauft wird.', 'Fleißig, solange der Chef zuschaut.'],
-    oma: ['Streicht Butter drauf, ob du willst oder nicht.', 'Hat schon Semmeln belegt, bevor es Strom gab.', 'Fragt jeden Kunden, ob er eh genug isst.'],
-    maschine: ['Surrt den ganzen Tag. Schneidet die Extrawurst hauchdünn.', 'Baujahr 1978. Läuft besser als jede neue.', 'Finger weg vom Messer. Das gilt auch für dich.'],
-    greissler: ['Hat seit 1974 offen und kennt jeden beim Namen.', 'Lässt anschreiben. Vergisst nie, wer was schuldet.', 'Klein, eng, voll. Genau richtig.'],
-    wuerstelstand: ['Um drei in der Früh die wichtigste Adresse der Stadt.', 'Heißer Leberkäs, kaltes Bier und deine Wurstsemmel.', 'Der Besitzer redet wenig, schneidet aber schnell.'],
-    fleischhauer: ['Macht die Extrawurst noch selber, nach Großvaters Rezept.', 'Weiße Fliesen, blitzblanke Theke, keine Kompromisse.', 'Seit vier Generationen in der Familie.'],
-    fabrik: ['Drei Schichten, ein Förderband, kein Feierabend.', 'Riecht man bis zur Ostautobahn.', 'Jede Semmel wird hier von Hand kontrolliert. Theoretisch.'],
-    pipeline: ['Direkt aus der Steiermark. Durchgehend gekühlt.', 'Läuft über 400 Kilometer. Einmal im Jahr wird sie geputzt.', 'Die Leitung brummt leise. Das ist die Extrawurst.'],
-    express: ['Wien–Bregenz, jeder Waggon bis oben hin voll.', 'Hält nur dort, wo jemand Hunger hat.', 'Speisewagen ist der ganze Zug.'],
-    raumstation: ['Schwerelos belegt. Die Gurkerl schweben noch.', 'Die Crew isst jeden Tag dasselbe und beschwert sich nie.', 'Funkt alle 90 Minuten eine Bestellung zur Erde.'],
-    zeitmaschine: ['Holt Wurstsemmeln von vorgestern. Die sind eh noch gut.', 'Liefert Semmeln, bevor jemand sie bestellt.', 'Bitte nicht der eigenen Großmutter die Semmel wegessen.'],
-    universum: ['Dort ist alles eine Wurstsemmel. Auch du.', 'Unendlich viele Universen, unendlich viele Semmeln.', 'Die Lieferung kommt durch ein Loch im Raum. Ganz normal.'],
+    lehrbub: 'Belegt langsam, aber gern.',
+    oma: 'Macht Semmeln wie früher.',
+    maschine: 'Schneidet Extrawurst im Akkord.',
+    greissler: 'Verkauft am Eck mit.',
+    wuerstelstand: 'Verkauft auch in der Nacht.',
+    fleischhauer: 'Macht die Extrawurst selbst.',
+    fabrik: 'Semmeln vom Förderband.',
+    pipeline: 'Extrawurst direkt aus der Steiermark.',
+    express: 'Liefert in ganz Österreich.',
+    raumstation: 'Belegt Semmeln im Weltall.',
+    zeitmaschine: 'Holt Semmeln aus der Vergangenheit.',
+    universum: 'Semmeln aus anderen Welten.',
   },
 
   // Zusätzliche Namen für Verbesserungen ab Stufe 6

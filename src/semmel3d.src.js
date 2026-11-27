@@ -8,7 +8,6 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const knopf = document.getElementById('semmel');
-const foto = knopf.querySelector('img');
 
 function start() {
   const canvas = document.createElement('canvas');
@@ -90,6 +89,19 @@ function start() {
   const semmel = new Group();
   scene.add(semmel);
 
+  // Nichts an einer echten Semmel ist perfekt rund: Radius und Höhe leicht verbeulen
+  const beule = (th, a, b, c) => 1 + 0.032 * Math.sin(2 * th + a) + 0.022 * Math.sin(3 * th + b) + 0.012 * Math.sin(5 * th + c);
+  function verbeulen(geo, a, b, c, hoehe) {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const th = Math.atan2(z, x);
+      const f = beule(th, a, b, c);
+      p.setXYZ(i, x * f, y + (hoehe ? hoehe * Math.max(0, y) * Math.sin(2 * th + b + 0.7) : 0), z * f);
+    }
+    geo.computeVertexNormals();
+  }
+
   // Planare UV-Projektion von oben (für Kuppel und Boden)
   function uvVonOben(geo, r, spiegeln) {
     const p = geo.attributes.position;
@@ -134,29 +146,34 @@ function start() {
     }
     geoOben.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   }
+  verbeulen(geoOben, 0.4, 1.9, 0.8, 0.09);
   const matOben = new MeshStandardMaterial({ map: texOben, color: 0xd9cfc2, bumpMap: relief, bumpScale: 4, displacementMap: relief, displacementScale: 0.07, displacementBias: -0.04, roughness: 0.66, metalness: 0 });
   const oben = new Mesh(geoOben, matOben);
 
   // Schnittflächen (Krume)
   const matKrume = new MeshStandardMaterial({ map: texKrume, color: 0xe2d2b4, roughness: 0.95, side: DoubleSide });
-  const schnittOben = new Mesh(new CircleGeometry(0.91, 96), matKrume);
-  schnittOben.rotation.x = Math.PI / 2;
+  const geoSchnittOben = new CircleGeometry(0.91, 96);
+  geoSchnittOben.rotateX(Math.PI / 2);
+  verbeulen(geoSchnittOben, 0.4, 1.9, 0.8, 0);
+  const schnittOben = new Mesh(geoSchnittOben, matKrume);
   schnittOben.position.y = -0.03;
 
   const obereHaelfte = new Group();
   obereHaelfte.add(oben, schnittOben);
-  obereHaelfte.position.y = 0.2;
-  obereHaelfte.rotation.z = 0.035;
-  obereHaelfte.rotation.x = -0.025;
+  obereHaelfte.position.set(0.035, 0.2, -0.02);
+  obereHaelfte.rotation.set(-0.04, 0.3, 0.05);
 
   // Untere Hälfte
   const profilUnten = [new Vector2(0.0001, -0.46), new Vector2(0.62, -0.46), new Vector2(0.84, -0.44), new Vector2(0.95, -0.38),
     new Vector2(1.01, -0.27), new Vector2(1.02, -0.14), new Vector2(0.99, -0.04), new Vector2(0.92, 0.0)];
   const geoUnten = new LatheGeometry(profilUnten, 128);
   uvVonOben(geoUnten, 1.08, true);
+  verbeulen(geoUnten, 2.2, 0.3, 1.4, 0);
   const unten = new Mesh(geoUnten, new MeshStandardMaterial({ map: texUnten, color: 0xf4e6d4, bumpMap: texKrume, bumpScale: 0.6, roughness: 0.75 }));
-  const schnittUnten = new Mesh(new CircleGeometry(0.92, 96), matKrume);
-  schnittUnten.rotation.x = -Math.PI / 2;
+  const geoSchnittUnten = new CircleGeometry(0.92, 96);
+  geoSchnittUnten.rotateX(-Math.PI / 2);
+  verbeulen(geoSchnittUnten, 2.2, 0.3, 1.4, 0);
+  const schnittUnten = new Mesh(geoSchnittUnten, matKrume);
   const untereHaelfte = new Group();
   untereHaelfte.add(unten, schnittUnten);
   untereHaelfte.position.y = -0.02;
@@ -167,14 +184,15 @@ function start() {
     const pos = [], uv = [], idx = [];
     const punkt = (i, j, unten) => {
       const th = (j / seg) * Math.PI * 2;
-      const welle = 1 + 0.025 * Math.sin(th * 5 + zufall) + 0.015 * Math.sin(th * 11 + zufall * 2);
+      const welle = 1 + 0.04 * Math.sin(th * 3 + zufall) + 0.025 * Math.sin(th * 7 + zufall * 2) + 0.012 * Math.sin(th * 13 + zufall * 3);
       const rr = r * (i / ringe) * welle;
       const lx = Math.cos(th) * rr, lz = Math.sin(th) * rr;
       const c = Math.cos(drehung), s = Math.sin(drehung);
       const wx = lx * c - lz * s + ox, wz = lx * s + lz * c + oz;
       const d = Math.hypot(wx, wz);
-      let y = hoehe + 0.012 * Math.sin(th * 3 + zufall) * (i / ringe);
-      if (d > 0.93) { const u = d - 0.93; y -= u * 0.3 + u * u * 1.4; }
+      let y = hoehe + 0.018 * Math.sin(th * 3 + zufall) * (i / ringe) + 0.01 * Math.sin(th * 9 + zufall * 1.7) * (i / ringe) ** 2;
+      const lasch = 0.8 + 0.5 * (0.5 + 0.5 * Math.sin(th + zufall));
+      if (d > 0.93) { const u = d - 0.93; y -= (u * 0.3 + u * u * 1.4) * lasch; }
       return [wx, y - (unten ? dicke : 0), wz, 0.5 + lx / (2 * r), 0.5 + lz / (2 * r)];
     };
     const reihe = (unten) => {
@@ -286,7 +304,7 @@ function gurkerlGeometrie() {
   for (let i = 0; i <= 80; i++) {
     const y = -L + (2 * L * i) / 80;
     const t = y / L;
-    const r = 0.43 * Math.pow(Math.max(0, 1 - t * t), 0.42) * (1 - 0.1 * t);
+    const r = 0.43 * Math.pow(Math.max(0, 1 - t * t), 0.42) * (1 - 0.1 * t) * (1 + 0.06 * Math.sin(t * 5.3 + 0.8) + 0.03 * Math.sin(t * 11 + 2));
     profil.push(new Vector2(Math.max(0.0001, r), y));
   }
   const g = new LatheGeometry(profil, 120);
@@ -310,7 +328,10 @@ function gurkerlGeometrie() {
     h *= Math.min(1, r / 0.25);
     const f = (r + h) / r;
     v.x *= f; v.z *= f;
-    v.x += 0.28 * (1 - (v.y / L) ** 2);
+    v.x += 0.28 * (1 - (v.y / L) ** 2) + 0.06 * Math.sin(v.y * 2.3 + 0.5);
+    v.z += 0.05 * Math.sin(v.y * 1.7 + 1.1);
+    const th2 = Math.atan2(v.z, v.x);
+    v.x *= 1 + 0.04 * Math.sin(th2 * 2 + v.y);
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals();

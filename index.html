@@ -39,17 +39,18 @@
     </div>
   </section>
 
+  <nav class="menue" id="menue" aria-label="Menü">
+    <button type="button" id="btn-stempel">Stempelkarte</button>
+    <button type="button" id="btn-beste">Bestenliste</button>
+    <button type="button" id="btn-statistik">Statistik</button>
+    <button type="button" id="btn-optionen">Optionen</button>
+    <button type="button" id="btn-ton" class="ton" aria-pressed="true" title="Ton ein/aus">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="welle" d="M16 8.5c1.2 1 1.8 2.2 1.8 3.5s-.6 2.5-1.8 3.5M18.6 6c2 1.6 3 3.6 3 6s-1 4.4-3 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="aus" d="M16.5 9l5 6m0-6l-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="sr">Ton</span>
+    </button>
+  </nav>
+
   <section class="betrieb" aria-label="Betrieb">
-    <nav class="menue" aria-label="Menü">
-      <button type="button" id="btn-stempel">Stempelkarte</button>
-      <button type="button" id="btn-beste">Bestenliste</button>
-      <button type="button" id="btn-statistik">Statistik</button>
-      <button type="button" id="btn-optionen">Optionen</button>
-      <button type="button" id="btn-ton" class="ton" aria-pressed="true" title="Ton ein/aus">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="welle" d="M16 8.5c1.2 1 1.8 2.2 1.8 3.5s-.6 2.5-1.8 3.5M18.6 6c2 1.6 3 3.6 3 6s-1 4.4-3 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="aus" d="M16.5 9l5 6m0-6l-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span class="sr">Ton</span>
-      </button>
-    </nav>
     <div class="ticker" aria-live="off">
       <p id="ticker"></p>
     </div>
@@ -82,6 +83,9 @@
   <div class="tabs" role="tablist" aria-label="Ansicht">
     <button type="button" role="tab" data-tab="laden" aria-selected="true">Laden</button>
     <button type="button" role="tab" data-tab="betrieb" aria-selected="false">Betrieb</button>
+    <button type="button" class="mehr" id="btn-mehr" aria-expanded="false" aria-controls="menue" aria-label="Menü">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
   </div>
 </div>
 
@@ -115,7 +119,7 @@
   <p class="karte-hinweis" id="beste-status">Wird geladen …</p>
   <div class="beste-wrap">
     <table class="beste">
-      <thead><tr><th scope="col">Platz</th><th scope="col">Name</th><th scope="col" class="zahl">Wurstsemmeln</th><th scope="col" class="zahl">pro Sekunde</th></tr></thead>
+      <thead><tr><th scope="col">Platz</th><th scope="col">Name</th><th scope="col" class="zahl">Wurstsemmeln</th><th scope="col" class="zahl">pro Sekunde</th><th scope="col" id="beste-admin-kopf" hidden><span class="sr">Verwalten</span></th></tr></thead>
       <tbody id="beste"></tbody>
     </table>
   </div>
@@ -147,7 +151,21 @@
     <h2 id="optionen-titel">Optionen</h2>
     <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
   </div>
-  <p class="karte-hinweis">Das Spiel speichert alle paar Sekunden von selbst in diesem Browser.</p>
+  <h3 class="karte-unter">Auf mehreren Geräten spielen</h3>
+  <p class="karte-hinweis">Gib diesen Code auf deinem anderen Gerät ein. Dann spielst du dort mit demselben Spielstand weiter.</p>
+  <div class="sync-zeile">
+    <code class="sync-code" id="sync-code">····-····-····</code>
+    <button type="button" class="aktion-knopf" id="btn-sync-kopieren">Kopieren</button>
+  </div>
+  <label class="feld-label" for="feld-sync">Code von einem anderen Gerät</label>
+  <div class="sync-zeile">
+    <input id="feld-sync" placeholder="ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14">
+    <button type="button" class="aktion-knopf haupt" id="btn-sync-verbinden">Verbinden</button>
+  </div>
+  <p class="karte-klein" id="sync-meldung" role="status"></p>
+
+  <h3 class="karte-unter">Spielstand</h3>
+  <p class="karte-hinweis">Das Spiel speichert von selbst.</p>
   <div class="reihe">
     <button type="button" class="aktion-knopf" id="btn-speichern">Jetzt speichern</button>
     <button type="button" class="aktion-knopf" id="btn-export">Spielstand kopieren</button>

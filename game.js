@@ -34,45 +34,45 @@ const AKTIONEN = [];
 PRODUZENTEN.forEach((p) => p.ups.forEach((name, t) => AKTIONEN.push({
   id: p.id + '-' + t, name, kosten: p.kosten * STUFEN[t][1], art: 'prod', p: p.i, stufe: t,
   icon: p.id,
-  wirkung: `${p.name} schafft doppelt so viel.`,
+  wirkung: `${p.name} ×2`,
   frei: (s) => s.owned[p.i] >= STUFEN[t][0],
 })));
 
 const K = (o) => AKTIONEN.push(o);
 K({ id: 'messer', name: 'Schärferes Messer', kosten: 100, art: 'klick', mal: 2, icon: 'messer',
-  wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Ein stumpfes Messer quetscht die Semmel. Das tut keiner Semmel gut.', frei: (s) => s.klicks >= 15 });
+  wirkung: 'Klick ×2', frei: (s) => s.klicks >= 15 });
 K({ id: 'gurkerl', name: 'Gurkerl dazu', kosten: 600, art: 'klick', mal: 2, icon: 'gurkerl',
-  wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Quer geschnitten, drei Scheiben. Mehr braucht es nicht.', frei: (s) => s.klicks >= 60 || s.lauf >= 400 });
+  wirkung: 'Klick ×2', frei: (s) => s.klicks >= 60 || s.lauf >= 400 });
 K({ id: 'senf', name: 'Süßer Senf', kosten: 9000, art: 'klick', mal: 2, icon: 'senf',
-  wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Süß oder scharf? Süß. Immer süß.', frei: (s) => s.lauf >= 4000 });
+  wirkung: 'Klick ×2', frei: (s) => s.lauf >= 4000 });
 K({ id: 'extrawurst', name: 'Doppelte Extrawurst', kosten: 60000, art: 'klick', mal: 2, icon: 'extrawurst',
-  wirkung: 'Jeder Klick bringt doppelt so viel.', zitat: 'Zwei Blatt statt einem. Die Kundschaft merkt das.', frei: (s) => s.lauf >= 25000 });
+  wirkung: 'Klick ×2', frei: (s) => s.lauf >= 25000 });
 K({ id: 'pfefferoni', name: 'Pfefferoni', kosten: 150000, art: 'klick', anteil: 0.01, icon: 'pfefferoni',
-  wirkung: 'Jeder Klick bringt zusätzlich 1 % deiner Semmeln pro Sekunde.', zitat: 'Für die Mutigen in der Schlange.', frei: (s) => s.lauf >= 60000 });
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 60000 });
 K({ id: 'kren', name: 'Frischer Kren', kosten: 2e7, art: 'klick', anteil: 0.01, icon: 'kren',
-  wirkung: 'Jeder Klick bringt noch einmal 1 % deiner Semmeln pro Sekunde.', zitat: 'Frisch gerieben, bis die Augen tränen.', frei: (s) => s.lauf >= 8e6 });
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 8e6 });
 K({ id: 'kaese', name: 'Emmentaler', kosten: 3e9, art: 'klick', anteil: 0.01, icon: 'kaese',
-  wirkung: 'Jeder Klick bringt noch einmal 1 % deiner Semmeln pro Sekunde.', zitat: 'Die Löcher zählen nicht als Käse.', frei: (s) => s.lauf >= 1e9 });
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 1e9 });
 K({ id: 'zwiebel', name: 'Zwiebelringe', kosten: 5e11, art: 'klick', anteil: 0.01, icon: 'zwiebel',
-  wirkung: 'Jeder Klick bringt noch einmal 1 % deiner Semmeln pro Sekunde.', zitat: 'Rote Zwiebel, hauchdünn. Danach bitte Abstand halten.', frei: (s) => s.lauf >= 2e11 });
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 2e11 });
 
 K({ id: 'sackerl', name: 'Papiersackerl', kosten: 50000, art: 'alle', mal: 1.1, icon: 'sackerl',
-  wirkung: 'Alles läuft um 10 % schneller.', zitat: 'Sackerl dazu? Natürlich, kostet nix.', frei: (s) => s.lauf >= 20000 });
+  wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 20000 });
 K({ id: 'stammtisch', name: 'Stammtisch am Freitag', kosten: 5e6, art: 'alle', mal: 1.1, icon: 'stammtisch',
-  wirkung: 'Alles läuft um 10 % schneller.', zitat: 'Jeden Freitag um sechs. Wer fehlt, zahlt die nächste Runde.', frei: (s) => s.lauf >= 2e6 });
+  wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2e6 });
 K({ id: 'radio', name: 'Werbung im Radio', kosten: 5e8, art: 'alle', mal: 1.15, icon: 'radio',
-  wirkung: 'Alles läuft um 15 % schneller.', zitat: '„Wurstsemmeln. Mehr muss man nicht sagen.“ Der Spot läuft stündlich.', frei: (s) => s.lauf >= 2e8 });
+  wirkung: 'Alles +15 %', frei: (s) => s.lauf >= 2e8 });
 K({ id: 'filialen', name: 'Filialen in ganz Österreich', kosten: 5e10, art: 'alle', mal: 1.2, icon: 'filialen',
-  wirkung: 'Alles läuft um 20 % schneller.', zitat: 'Vom Bodensee bis zum Neusiedler See. Überall die gleiche Semmel.', frei: (s) => s.lauf >= 2e10 });
+  wirkung: 'Alles +20 %', frei: (s) => s.lauf >= 2e10 });
 K({ id: 'bayern', name: 'Export nach Bayern', kosten: 5e12, art: 'alle', mal: 1.25, icon: 'bayern',
-  wirkung: 'Alles läuft um 25 % schneller.', zitat: 'Die sagen auch Semmel. Endlich Verständigung.', frei: (s) => s.lauf >= 2e12 });
+  wirkung: 'Alles +25 %', frei: (s) => s.lauf >= 2e12 });
 K({ id: 'kulturerbe', name: 'Immaterielles Kulturerbe', kosten: 5e14, art: 'alle', mal: 1.3, icon: 'kulturerbe',
-  wirkung: 'Alles läuft um 30 % schneller.', zitat: 'Gleich neben dem Wiener Kaffeehaus. Wo sie hingehört.', frei: (s) => s.lauf >= 2e14 });
+  wirkung: 'Alles +30 %', frei: (s) => s.lauf >= 2e14 });
 
 K({ id: 'glas', name: 'Gurkerlglas', kosten: 777777, art: 'gold', oefter: 0.75, icon: 'glas',
-  wirkung: 'Goldene Gurkerl kommen öfter vorbei.', zitat: 'Ein offenes Glas lockt sie an.', frei: (s) => s.gold >= 3 });
+  wirkung: 'Goldene Gurkerl kommen öfter', frei: (s) => s.gold >= 3 });
 K({ id: 'fass', name: 'Gurkerlfass', kosten: 7.77e9, art: 'gold', laenger: 1.5, icon: 'fass',
-  wirkung: 'Was ein Goldenes Gurkerl auslöst, hält länger.', zitat: 'Im Fass reifen sie nach. Angeblich auch ihre Wirkung.', frei: (s) => s.gold >= 12 });
+  wirkung: 'Gurkerl-Effekte halten länger', frei: (s) => s.gold >= 12 });
 
 const TIER_FARBEN = ['#a8692e', '#8d969e', '#c9971a', '#2f7d63', '#2f5c9e', '#9e2337', '#6d3d99', '#2b2b30'];
 const ART_FARBEN = { klick: '#5d7c2a', alle: '#b3122e', gold: '#c9961c' };
@@ -135,6 +135,9 @@ function neueId() {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 const neuesGeheimnis = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const SYNC_ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const neuerSyncCode = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => SYNC_ZEICHEN[b % 32]).join('');
+const syncAnzeige = (c) => c.match(/.{4}/g).join('-');
 const zufallsName = () => `${zufall(T.namen.adj)} ${zufall(T.namen.nomen)} ${10 + Math.floor(Math.random() * 90)}`;
 
 const neuerStand = () => ({
@@ -150,6 +153,7 @@ const neuerStand = () => ({
   ton: true, menge: 1,
   buffs: [], kassa: [],
   spieler: { id: neueId(), geheim: neuesGeheimnis(), name: zufallsName() },
+  syncCode: neuerSyncCode(),
 });
 
 let S = neuerStand();
@@ -173,6 +177,7 @@ function pruefen(o) {
   const sp = o.spieler;
   if (!sp || typeof sp.id !== 'string' || typeof sp.geheim !== 'string') n.spieler = neuerStand().spieler;
   else n.spieler = { id: sp.id, geheim: sp.geheim, name: nameOk(sp.name) ? sp.name.trim() : zufallsName() };
+  if (typeof n.syncCode !== 'string' || !/^[A-Z0-9]{12}$/.test(n.syncCode)) n.syncCode = neuerSyncCode();
   n.v = VERSION;
   return n;
 }
@@ -383,10 +388,7 @@ const el = {
 };
 function setText(n, t) { if (n._t !== t) { n.textContent = t; n._t = t; } }
 
-const beschreibung = (p) => {
-  const v = T.beschreibung[p.id];
-  return v[Math.floor(Date.now() / 60000 + p.i) % v.length];
-};
+const beschreibung = (p) => T.beschreibung[p.id];
 
 /* --- Laden: Personal und Betriebe --- */
 
@@ -428,7 +430,7 @@ function produzentenZeichnen() {
     z.b.setAttribute('aria-disabled', leistbar ? 'false' : 'true');
     setText(z.stueck, S.owned[p.i] ? nf0.format(S.owned[p.i]) : '');
     setText(z.preis, kurz(kosten));
-    setText(z.info, zustand === 'offen' ? `${beschreibung(p)} +${rate(D.proStueck[p.i])}/s pro Stück.` : 'Noch nicht bekannt. Mach mehr Semmeln.');
+    setText(z.info, zustand === 'offen' ? `${beschreibung(p)} +${rate(D.proStueck[p.i])}/s` : 'Mach mehr Wurstsemmeln.');
     z.b.setAttribute('aria-label', zustand === 'offen'
       ? `${p.name}, ${S.owned[p.i]} gekauft. ${k} Stück kosten ${kurz(kosten)} Wurstsemmeln.`
       : 'Noch nicht freigeschaltet');
@@ -488,17 +490,14 @@ function tippZeichnen() {
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function tippProduzent(p) {
-  if (!sichtbar(p)) return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt="" style="filter:brightness(0);opacity:.4"><div><h4>???</h4><div class="tipp-art">Noch nicht freigeschaltet</div></div></div><p>Mach mehr Wurstsemmeln, dann erfährst du, wer hier als Nächstes anfängt.</p>`;
+  if (!sichtbar(p)) return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt="" style="filter:brightness(0);opacity:.4"><div><h4>???</h4><div class="tipp-art">Noch nicht freigeschaltet</div></div></div><p>Mach mehr Wurstsemmeln.</p>`;
   const k = S.menge, kosten = preis(p, k);
   const je = D.proStueck[p.i], ges = proBetrieb(p.i), gesamt = proSekunde() || 1;
-  const werte = S.owned[p.i]
-    ? `Jeder bringt <b>${rate(je)}</b> pro Sekunde. Deine ${nf0.format(S.owned[p.i])} zusammen <b>${rate(ges)}</b>, das sind <b>${nf1.format(100 * ges / gesamt)} %</b> der Produktion.`
-    : `Jeder bringt <b>${rate(je)}</b> Wurstsemmeln pro Sekunde.`;
-  return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt=""><div><h4>${esc(p.name)}${k > 1 ? ` <span class="tipp-art">×${k}</span>` : ''}</h4><div class="tipp-preis${S.bank < kosten ? ' zu-teuer' : ''}">${kurz(kosten)} Wurstsemmeln</div><div class="tipp-art">${nf0.format(S.owned[p.i])} im Betrieb</div></div></div><p>${esc(beschreibung(p))}</p><p class="tipp-werte">${werte}</p>`;
+  const werte = `<b>+${rate(je)}</b>/s pro Stück` + (S.owned[p.i] ? `<br>Zusammen <b>${rate(ges)}</b>/s (${nf1.format(100 * ges / gesamt)} %)` : '');
+  return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt=""><div><h4>${esc(p.name)}${k > 1 ? ` <span class="tipp-art">×${k}</span>` : ''}</h4><div class="tipp-preis${S.bank < kosten ? ' zu-teuer' : ''}">${kurz(kosten)} Wurstsemmeln</div><div class="tipp-art">${nf0.format(S.owned[p.i])} gekauft</div></div></div><p>${esc(beschreibung(p))}</p><p class="tipp-werte">${werte}</p>`;
 }
 function tippAktion(a) {
-  const art = { prod: 'Verbesserung', klick: 'Belag und Werkzeug', alle: 'Für den ganzen Betrieb', gold: 'Goldene Gurkerl' }[a.art];
-  return `<div class="tipp-kopf"><span class="tipp-icon" style="--farbe:${farbe(a)}">${iconSvg(a.icon)}</span><div><h4>${esc(a.name)}</h4><div class="tipp-preis${S.bank < a.kosten ? ' zu-teuer' : ''}">${kurz(a.kosten)} Wurstsemmeln</div><div class="tipp-art">${art}${a.art === 'prod' ? ', Stufe ' + ROEMISCH[a.stufe] : ''}</div></div></div><p>${esc(a.wirkung)}</p>${a.zitat ? `<q>${esc(a.zitat)}</q>` : ''}`;
+  return `<div class="tipp-kopf"><span class="tipp-icon" style="--farbe:${farbe(a)}">${iconSvg(a.icon)}</span><div><h4>${esc(a.name)}</h4><div class="tipp-preis${S.bank < a.kosten ? ' zu-teuer' : ''}">${kurz(a.kosten)} Wurstsemmeln</div></div></div><p class="tipp-wirkung">${esc(a.wirkung)}</p>`;
 }
 
 /* --- Betrieb: Reihen --- */
@@ -530,7 +529,7 @@ function reihenZeichnen() {
     setText(r.stk, nf0.format(n));
     const ges = proBetrieb(p.i) * buffMal('prod');
     const pz = 100 * ges / gesamt;
-    setText(r.p, `${rate(ges)} Wurstsemmeln pro Sekunde, ${pz < 0.1 ? 'unter 0,1' : nf1.format(pz)} % von allem`);
+    setText(r.p, `${rate(ges)} pro Sekunde (${pz < 0.1 ? 'unter 0,1' : nf1.format(pz)} %)`);
     r.anteil.style.width = (100 * ges / gesamt).toFixed(1) + '%';
   });
   el.reihenLeer.hidden = irgendwer;
@@ -962,7 +961,8 @@ function lb(pfad, opts = {}) {
 
 let zuletztGemeldet = { alle: -1, name: '', t: 0 };
 async function melden(sofort) {
-  if (!lbAktiv() || !aktiv) return;
+  // Erst ab 100 Wurstsemmeln in die Bestenliste, damit neue Geräte keine leeren Einträge anlegen
+  if (!lbAktiv() || !aktiv || S.alle < 100) return;
   const jetzt = Date.now();
   if (!sofort && jetzt - zuletztGemeldet.t < 25000) return;
   if (Math.floor(S.alle) === zuletztGemeldet.alle && S.spieler.name === zuletztGemeldet.name) return;
@@ -993,6 +993,8 @@ async function besteLaden() {
     const r = await lb('bestenliste_oeffentlich?select=id,name,semmeln,pro_sekunde&order=semmeln.desc&limit=100');
     if (!r.ok) throw new Error(r.status);
     const zeilenDaten = await r.json();
+    await adminPruefen();
+    $('#beste-admin-kopf').hidden = !istAdmin;
     tb.textContent = '';
     let ichDrin = false;
     zeilenDaten.forEach((z, i) => {
@@ -1003,6 +1005,18 @@ async function besteLaden() {
       tr.children[1].textContent = z.name;
       tr.children[2].textContent = kurzAb(z.semmeln);
       tr.children[3].textContent = rate(z.pro_sekunde);
+      if (istAdmin) {
+        const td = document.createElement('td');
+        if (z.id !== S.spieler.id) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'loeschen';
+          b.textContent = 'Löschen';
+          b.addEventListener('click', () => eintragLoeschen(z, b));
+          td.append(b);
+        }
+        tr.append(td);
+      }
       tb.append(tr);
     });
     if (!ichDrin) {
@@ -1016,6 +1030,7 @@ async function besteLaden() {
         tr.children[1].textContent = S.spieler.name;
         tr.children[2].textContent = kurzAb(S.alle);
         tr.children[3].textContent = rate(D.basis);
+        if (istAdmin) tr.append(document.createElement('td'));
         tb.append(tr);
       }
     }
@@ -1024,6 +1039,108 @@ async function besteLaden() {
     status.textContent = 'Die Bestenliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
   }
 }
+
+let istAdmin = false;
+async function adminPruefen() {
+  try {
+    const r = await lb('rpc/ist_admin', { method: 'POST', body: JSON.stringify({ p_id: S.spieler.id, p_geheim: S.spieler.geheim }) });
+    istAdmin = r.ok && (await r.json()) === true;
+  } catch (e) { istAdmin = false; }
+}
+async function eintragLoeschen(z, knopf) {
+  if (!knopf.classList.contains('scharf')) {
+    knopf.classList.add('scharf');
+    knopf.textContent = 'Sicher?';
+    setTimeout(() => { knopf.classList.remove('scharf'); knopf.textContent = 'Löschen'; }, 4000);
+    return;
+  }
+  knopf.disabled = true;
+  try {
+    const r = await lb('rpc/admin_loeschen', { method: 'POST', body: JSON.stringify({ p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_ziel: z.id }) });
+    if (!r.ok) throw new Error(r.status);
+    meldung(`<b>Gelöscht:</b> ${esc(z.name)}`);
+  } catch (e) {
+    meldung('<b>Löschen hat nicht geklappt.</b> Versuch es noch einmal.');
+  }
+  besteLaden();
+}
+
+/* ================= Sync zwischen Geräten ================= */
+
+let zuletztSync = { alle: -1, t: 0 };
+let syncLaeuft = false;
+async function syncHoch(erzwingen) {
+  if (!lbAktiv() || !aktiv || syncLaeuft) return;
+  const jetzt = Date.now();
+  if (!erzwingen && Math.floor(S.alle) === zuletztSync.alle && jetzt - zuletztSync.t < 120000) return;
+  syncLaeuft = true;
+  try {
+    S.gespeichert = jetzt;
+    const r = await lb('rpc/stand_speichern', {
+      method: 'POST', keepalive: true,
+      body: JSON.stringify({ p_code: S.syncCode, p_daten: S, p_alle: S.alle, p_erzwingen: !!erzwingen }),
+    });
+    if (r.ok) {
+      zuletztSync = { alle: Math.floor(S.alle), t: jetzt };
+      if ((await r.json()) === 'aelter') { syncLaeuft = false; await syncRunter(); return; }
+    }
+  } catch (e) { /* offline, nächstes Mal */ }
+  syncLaeuft = false;
+}
+
+async function standHolen(code) {
+  const r = await lb('rpc/stand_laden', { method: 'POST', body: JSON.stringify({ p_code: code }) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+function uebernehmen(d, code) {
+  S = pruefen(d);
+  S.syncCode = code;
+  berechnen();
+  const weg = Date.now() - S.gespeichert;
+  if (weg > 60000 && D.basis > 0) verdienen(D.basis * (weg / 1000));
+  zuletzt = Date.now();
+  allesNeu();
+  speichern();
+}
+
+async function syncRunter() {
+  if (!lbAktiv() || !aktiv) return;
+  try {
+    const d = await standHolen(S.syncCode);
+    if (d && (d.alle || 0) > S.alle + 1) {
+      uebernehmen(d, S.syncCode);
+      meldung('<b>Synchronisiert.</b> Dein Spielstand vom anderen Gerät ist jetzt auch hier.');
+    }
+  } catch (e) { /* offline */ }
+}
+
+async function geraetVerbinden() {
+  const meld = $('#sync-meldung');
+  const code = $('#feld-sync').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 12) { meld.textContent = 'Der Code hat 12 Zeichen, zum Beispiel ABCD-EFGH-JKLM.'; return; }
+  if (code === S.syncCode) { meld.textContent = 'Das ist schon der Code von diesem Gerät.'; return; }
+  meld.textContent = 'Wird verbunden …';
+  try {
+    const d = await standHolen(code);
+    if (!d) { meld.textContent = 'Zu diesem Code gibt es keinen Spielstand. Prüf den Code am anderen Gerät.'; return; }
+    if ((d.alle || 0) >= S.alle) {
+      uebernehmen(d, code);
+      meld.textContent = 'Verbunden. Du spielst jetzt mit dem Spielstand vom anderen Gerät.';
+    } else {
+      // Dieses Gerät ist weiter: unseren Stand unter dem Code ablegen
+      S.syncCode = code;
+      speichern();
+      await syncHoch(true);
+      meld.textContent = 'Verbunden. Dieses Gerät war weiter, sein Spielstand gilt jetzt für beide.';
+    }
+    syncCodeZeichnen();
+  } catch (e) {
+    meld.textContent = 'Verbinden hat nicht geklappt. Prüf die Internetverbindung.';
+  }
+}
+function syncCodeZeichnen() { $('#sync-code').textContent = syncAnzeige(S.syncCode); }
 
 /* ================= Schleife ================= */
 
@@ -1074,6 +1191,7 @@ setInterval(() => {
 setInterval(speichern, 5000);
 setInterval(() => tickerWechseln(), 10000);
 setInterval(() => melden(false), 30000);
+setInterval(() => syncHoch(false), 30000);
 
 /* ================= Nur ein Tab ================= */
 
@@ -1127,13 +1245,25 @@ function mengeZeichnen() {
   document.querySelectorAll('.menge button').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.menge) === S.menge)));
 }
 
-document.querySelectorAll('.tabs button').forEach((b) => {
+document.querySelectorAll('.tabs button[data-tab]').forEach((b) => {
   b.addEventListener('click', () => {
     el.app.dataset.tab = b.dataset.tab;
     document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     reihenZeichnen();
   });
 });
+
+const mehr = $('#btn-mehr');
+function menueZu() { el.app.classList.remove('menue-offen'); mehr.setAttribute('aria-expanded', 'false'); }
+mehr.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const offen = !el.app.classList.contains('menue-offen');
+  el.app.classList.toggle('menue-offen', offen);
+  mehr.setAttribute('aria-expanded', String(offen));
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#menue')) menueZu(); });
+$('#menue').addEventListener('click', (e) => { if (e.target.closest('button:not(.ton)')) menueZu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menueZu(); });
 
 function tonZeichnen() { el.ton.setAttribute('aria-pressed', String(S.ton)); }
 el.ton.addEventListener('click', () => {
@@ -1179,10 +1309,17 @@ const optMeldung = $('#optionen-meldung');
 const loeschen = $('#btn-loeschen');
 $('#btn-optionen').addEventListener('click', () => {
   optMeldung.textContent = '';
+  $('#sync-meldung').textContent = lbAktiv() ? '' : 'Sync ist gerade nicht verfügbar.';
+  syncCodeZeichnen();
   loeschen.classList.remove('scharf');
   loeschen.textContent = 'Alles löschen';
   $('#dlg-optionen').showModal();
 });
+$('#btn-sync-kopieren').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(syncAnzeige(S.syncCode)); $('#sync-meldung').textContent = 'Code kopiert.'; }
+  catch (e) { $('#sync-meldung').textContent = 'Kopieren geht hier nicht. Schreib den Code ab.'; }
+});
+$('#btn-sync-verbinden').addEventListener('click', geraetVerbinden);
 $('#btn-speichern').addEventListener('click', () => { speichern(); optMeldung.textContent = 'Gespeichert.'; });
 $('#btn-export').addEventListener('click', async () => {
   speichern();
@@ -1220,12 +1357,14 @@ loeschen.addEventListener('click', () => {
     optMeldung.textContent = 'Noch einmal drücken, dann ist alles weg, auch die Stempel.';
     return;
   }
-  const spieler = S.spieler;
+  const { spieler, syncCode } = S;
   S = neuerStand();
   S.spieler = spieler;
+  S.syncCode = syncCode;
   zuletzt = Date.now();
   allesNeu();
   speichern();
+  syncHoch(true);
   loeschen.classList.remove('scharf');
   loeschen.textContent = 'Alles löschen';
   optMeldung.textContent = 'Alles gelöscht. Frisch aufgesperrt.';
@@ -1239,7 +1378,9 @@ el.neu.addEventListener('click', () => {
 });
 $('#btn-neu-ja').addEventListener('click', () => { $('#dlg-neu').close(); neuAufsperren(); });
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) speichern(); else schritt(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { speichern(); syncHoch(true); } else { schritt(); syncRunter(); }
+});
 
 
 addEventListener('pagehide', speichern);
@@ -1291,6 +1432,7 @@ stempelPruefen();
 document.title = `Wurstsemmeln: ${kurzAb(S.bank)}`;
 requestAnimationFrame(frame);
 setTimeout(() => melden(true), 3000);
+syncRunter().then(() => syncHoch(false));
 
 // Für Tests
 window.Wurstsemmel = {
