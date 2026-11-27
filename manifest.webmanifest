@@ -1,0 +1,10 @@
+{
+  "name": "Wurstsemmel-Clicker",
+  "short_name": "Wurstsemmel",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eef2ef",
+  "theme_color": "#1b3c73",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
