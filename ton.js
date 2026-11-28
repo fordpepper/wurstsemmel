@@ -131,6 +131,20 @@ const G = {
     const g = verstaerker(sfxBus); huelle(g, t, 0.14, 0.003, 0.08); o.connect(g);
     geraeusch(t, 0.03, 'lowpass', 900, 0.8, 0.08, sfxBus);
   },
+  // Flappy Wurstsemmel: Flügelschlag, Punkt, Aufprall
+  flatter() {
+    geraeusch(ac.currentTime, 0.08, 'bandpass', 700 + zufall() * 300, 0.8, 0.16, sfxBus, 0.5);
+  },
+  punkt() {
+    glocke(2349, ac.currentTime, 0.045, 0.5);
+  },
+  platsch() {
+    const t = ac.currentTime;
+    geraeusch(t, 0.22, 'lowpass', 420, 0.7, 0.5, sfxBus);
+    const o = osz('sine', 130, t, t + 0.25);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.2);
+    const g = verstaerker(sfxBus); huelle(g, t, 0.22, 0.004, 0.2); o.connect(g);
+  },
   // Türglocke beim Neu-Aufsperren
   tuer() {
     const t = ac.currentTime;
@@ -247,18 +261,30 @@ const STILE = {
     rhythmen: [[2, 2], [4], [3, 1], [1, 1, 2], [2, 1, 1]] },
 };
 
+// Ein Stil bleibt eine ganze Weile (12 bis 22 Minuten), darin folgen viele Stücke mit neuer Tonart und Melodie
+let satz = null;
 function neuesStueck(vorher) {
-  const stilName = wahl(Object.keys(STILE).filter((s) => !vorher || s !== vorher.stilName || zufall() < 0.25));
+  const jetzt = ac.currentTime;
+  if (!satz || jetzt >= satz.bis) {
+    const name = wahl(Object.keys(STILE).filter((s) => !satz || s !== satz.stilName));
+    const st = STILE[name];
+    satz = { stilName: name, bis: jetzt + (12 + zufall() * 10) * 60, bpm: st.tempo[0] + zufall() * (st.tempo[1] - st.tempo[0]) };
+  }
+  const stilName = satz.stilName;
   const stil = STILE[stilName];
   const moll = zufall() < (stilName === 'ruhig' ? 0.45 : 0.22);
   // neue Tonart nicht zu weit weg von der alten
   const grund = vorher ? 48 + ((vorher.grund - 48 + wahl([5, 7, 2, -2, 3, -5, 0])) % 12 + 12) % 12 : 48 + Math.floor(zufall() * 12);
-  const bpm = stil.tempo[0] + zufall() * (stil.tempo[1] - stil.tempo[0]);
+  const bpm = Math.max(stil.tempo[0], Math.min(stil.tempo[1], satz.bpm * (0.94 + zufall() * 0.12)));
   const melInstr = wahl(stil.melodie);
   const zweitInstr = wahl(stil.melodie.filter((m) => m !== melInstr));
-  const form = wahl(['AABA', 'ABAB', 'AABB', 'ABAC', 'AAB', 'ABA']);
+  // Hauptteil, ein Trio in einer Nachbartonart, dann noch einmal der Anfang
+  const form = wahl(['AABA', 'ABAB', 'AABB', 'ABAC', 'AAB', 'ABA']) + wahl(['DDED', 'DEDE', 'DDE', 'DED']) + 'A';
+  const trio = wahl([5, 5, 7, -3]);
   const teile = {};
-  for (const buchstabe of new Set(form)) teile[buchstabe] = teilKomponieren(stil, moll, buchstabe !== 'A' && zufall() < 0.45 ? wahl([5, 7, -3]) : 0);
+  for (const b of new Set(form)) {
+    teile[b] = teilKomponieren(stil, moll, b === 'D' || b === 'E' ? trio : b !== 'A' && zufall() < 0.45 ? wahl([5, 7, -3]) : 0);
+  }
   const ablauf = [...form].map((b, i) => ({ teil: teile[b], mal: form.slice(0, i).split(b).length - 1 }));
   return { stilName, stil, moll, grund, schlag: 60 / bpm, melInstr, zweitInstr, ablauf, abschnitt: 0, takt: -2 };
 }
@@ -406,7 +432,8 @@ function planen() {
   while (naechste < bis) {
     if (!stueck) { stueck = neuesStueck(null); }
     if (stueck.abschnitt >= stueck.ablauf.length) {
-      naechste += stueck.schlag * stueck.stil.takt + 2.5 + zufall() * 5; // Pause zwischen den Stücken
+      // kurze Pause zwischen den Stücken, eine längere, wenn danach ein anderer Stil kommt
+      naechste += stueck.schlag * stueck.stil.takt + (ac.currentTime >= satz.bis ? 6 + zufall() * 4 : 1.5 + zufall() * 2.5);
       stueck = neuesStueck(stueck);
       continue;
     }
@@ -421,6 +448,7 @@ function musikStarten() {
   musikBus.gain.linearRampToValueAtTime(0.5, ac.currentTime + 3);
   naechste = ac.currentTime + 0.3;
   stueck = null;
+  satz = null;
   planerId = setInterval(planen, 400);
   planen();
 }

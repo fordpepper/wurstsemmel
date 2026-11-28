@@ -2,7 +2,7 @@
 
 Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Betriebe auf und bau dir ein Semmelimperium, vom Lehrbuben bis zum Paralleluniversum.
 
-**Spielen:** https://fordpepper.github.io/wurstsemmel-clicker/
+**Spielen:** https://fordpepper.github.io/wurstsemmel/
 
 ## Was es gibt
 
@@ -20,11 +20,14 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Läuft immer nur in einem Tab, damit sich zwei Tabs nicht gegenseitig den Spielstand überschreiben
 - Online-Bestenliste mit eigenem oder zufälligem Namen; Admins können Einträge löschen
 - Auf mehreren Geräten spielen: den 6-stelligen Code unter Optionen am anderen Gerät eingeben
+- Gruppen: mehrere Leute mit eigenem Namen klicken an derselben Semmel und kaufen gemeinsam ein; Gruppen stehen auch in der Bestenliste
+- Leertaste klickt die Semmel (beim Loslassen)
+- Alles liegt auf einem Schneidbrett aus Buche, das das Spiel selbst mitbringt
 
 ## Bestenliste einrichten (Supabase)
 
 1. Auf https://supabase.com ein kostenloses Projekt anlegen.
-2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase.sql` einfügen und **Run** drücken. Bestehende Projekte bekommen Admin und Sync mit `supabase-update.sql`.
+2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase.sql` einfügen und **Run** drücken. Bestehende Projekte bekommen Admin und Sync mit `supabase-update.sql`, Gruppen mit `supabase-gruppen.sql`.
 3. Unter **Project Settings → API** die *Project URL* und den *anon public* Schlüssel kopieren und in `config.js` eintragen.
 
 Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Schreiben geht nur über die Funktion `punkte_melden`, die Namen prüft, zu häufige Meldungen ignoriert und unplausible Sprünge ablehnt. Ganz betrugssicher ist eine Bestenliste für ein Spiel, das im Browser läuft, nie.

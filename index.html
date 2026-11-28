@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wurstsemmeln: 0</title>
 <meta name="description" content="Klick auf die Wurstsemmel, stell Leute ein und bau dein eigenes Semmelimperium auf. Ein Klickspiel aus Wien.">
-<meta name="theme-color" content="#231913">
+<meta name="theme-color" content="#d4a46a">
 <meta property="og:title" content="Wurstsemmel-Clicker">
 <meta property="og:description" content="Klick auf die Wurstsemmel. Stell Leute ein. Bau ein Semmelimperium.">
 <meta property="og:type" content="website">
@@ -22,8 +22,9 @@
 
   <section class="theke" aria-label="Theke">
     <button type="button" class="ladenname" id="btn-name" title="Namen ändern">
-      <span class="ladenname-vor">Semmelstand von</span>
+      <span class="ladenname-vor" id="ladenname-vor">Semmelstand von</span>
       <span class="ladenname-name"><span id="spielername">…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+      <span class="gruppe-zeile" id="gruppe-zeile" hidden></span>
     </button>
 
     <div class="zaehler">
@@ -160,6 +161,35 @@
   <label class="umschalter"><input type="checkbox" id="opt-musik"><span>Musik</span></label>
   <label class="umschalter"><input type="checkbox" id="opt-geraeusche"><span>Geräusche</span></label>
 
+  <h3 class="karte-unter">Gruppe</h3>
+  <div id="gruppe-aus">
+    <p class="karte-hinweis">Spielt zu mehreren an derselben Semmel: Klicks, Käufe und Semmeln gehören allen, jede und jeder spielt mit dem eigenen Namen. Dein eigener Semmelstand wartet so lange.</p>
+    <div class="sync-zeile">
+      <label class="sync-beschriftung" for="feld-gruppe-name">Neue Gruppe</label>
+      <input id="feld-gruppe-name" class="normal" placeholder="Name der Gruppe" autocomplete="off" spellcheck="false" maxlength="24">
+      <button type="button" class="aktion-knopf haupt" id="btn-gruppe-gruenden">Gründen</button>
+    </div>
+    <div class="sync-zeile">
+      <label class="sync-beschriftung" for="feld-gruppe-code">Gruppen-Code</label>
+      <input id="feld-gruppe-code" placeholder="ABC-DEF" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9">
+      <button type="button" class="aktion-knopf" id="btn-gruppe-beitreten">Beitreten</button>
+    </div>
+  </div>
+  <div id="gruppe-an" hidden>
+    <p class="karte-hinweis">Du spielst in der Gruppe „<b id="gruppe-name"></b>“ als <b id="gruppe-ich"></b>. Wer den Code eingibt, klickt an derselben Semmel mit, auch auf einem anderen Gerät.</p>
+    <div class="sync-zeile">
+      <span class="sync-beschriftung">Gruppen-Code</span>
+      <code class="sync-code" id="gruppe-code">···-···</code>
+      <button type="button" class="aktion-knopf" id="btn-gruppe-kopieren">Kopieren</button>
+    </div>
+    <ul class="mitglieder" id="mitglieder"></ul>
+    <div class="reihe">
+      <button type="button" class="aktion-knopf gefahr" id="btn-gruppe-verlassen">Gruppe verlassen</button>
+    </div>
+  </div>
+  <p class="karte-klein" id="gruppe-meldung" role="status"></p>
+
+  <div id="sync-bereich">
   <h3 class="karte-unter">Auf einem anderen Gerät weiterspielen</h3>
   <p class="karte-hinweis">Gib den Code dieses Geräts am anderen Gerät ein. Dann spielen beide mit demselben Spielstand.</p>
   <div class="sync-zeile">
@@ -173,7 +203,9 @@
     <button type="button" class="aktion-knopf haupt" id="btn-sync-verbinden">Verbinden</button>
   </div>
   <p class="karte-klein" id="sync-meldung" role="status"></p>
+  </div>
 
+  <div id="spielstand-bereich">
   <h3 class="karte-unter">Spielstand</h3>
   <p class="karte-hinweis">Das Spiel speichert von selbst.</p>
   <details class="aufklapp">
@@ -188,10 +220,11 @@
     <button type="button" class="aktion-knopf gefahr" id="btn-loeschen">Alles löschen</button>
   </div>
   <p class="karte-klein" id="optionen-meldung" role="status"></p>
+  </div>
 
   <details class="aufklapp nachweise">
     <summary>Bildnachweise</summary>
-    <p class="karte-klein">Die Fotos stammen von Wikimedia Commons und wurden zugeschnitten und verkleinert; bearbeitete Fotos stehen unter derselben Lizenz wie das Original. Die Icons der Verbesserungen sind von <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (ISC-Lizenz). Die 3D-Semmel, das Wurstsemmel-Symbol, die Musik und die Geräusche sind für dieses Spiel gemacht.</p>
+    <p class="karte-klein">Die Fotos stammen von Wikimedia Commons und wurden zugeschnitten und verkleinert; bearbeitete Fotos stehen unter derselben Lizenz wie das Original. Die Icons der Verbesserungen sind von <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (ISC-Lizenz). Die 3D-Semmel, das Schneidbrett, das Wurstsemmel-Symbol, die Musik und die Geräusche sind für dieses Spiel gemacht.</p>
     <ul id="nachweise"></ul>
   </details>
 </dialog>

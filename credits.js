@@ -15,13 +15,6 @@ window.BILDNACHWEISE = [
   "url": "https://commons.wikimedia.org/wiki/File:Extrawurst.JPG"
  },
  {
-  "wofuer": "Holzbrett im Hintergrund",
-  "titel": "Bamboo cutting board surface texture 2014 01.jpg",
-  "urheber": "Julian Herzog",
-  "lizenz": "CC BY 4.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Bamboo_cutting_board_surface_texture_2014_01.jpg"
- },
- {
   "wofuer": "Lehrling",
   "titel": "Bäckerlehrtochter Swissair LBS SR04-026090.jpg",
   "urheber": "Swissair Photo AG / ETH-Bibliothek Zürich",

@@ -121,8 +121,9 @@ const FS = `
 precision mediump float;
 varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying float vAo; varying vec3 vO; varying vec3 vON;
 uniform sampler2D uTex; uniform sampler2D uDetail; uniform vec3 uTint; uniform vec3 uCam;
-uniform float uSpec; uniform float uGlanz; uniform float uWrap; uniform float uGold; uniform float uSamt; uniform float uPoren;
-float licht(vec3 n, vec3 l) { return max(0.0, (dot(n, l) + uWrap) / (1.0 + uWrap)); }
+uniform float uSpec; uniform float uGlanz; uniform float uWrap; uniform float uGold; uniform float uSamt; uniform float uPoren; uniform vec3 uSss;
+// Licht greift um die Rundung; mit uSss je Farbe verschieden weit (Wurst und Gurkerl lassen etwas Licht durch)
+vec3 licht(vec3 n, vec3 l) { vec3 w = vec3(uWrap) + uSss; return max(vec3(0.0), (vec3(dot(n, l)) + w) / (1.0 + w)); }
 void main() {
   vec3 n = normalize(vN);
   if (!gl_FrontFacing) n = -n;
@@ -151,18 +152,21 @@ void main() {
   farbe += k1 * pow(max(dot(n, h), 0.0), uGlanz) * uSpec * ao;
   // Samtiger Rand wie bei Mehlstaub auf der Kruste
   farbe += basis * k2 * pow(1.0 - nv, 2.5) * uSamt;
+  // dünne Ränder leuchten ein bisschen durch
+  farbe += basis * uSss * k1 * 0.35 * pow(1.0 - nv, 2.0) * max(0.0, dot(-v, l1) * 0.5 + 0.5);
   if (uGold > 0.5) {
     vec3 r = reflect(-v, n);
     vec3 umgebung = mix(vec3(0.12, 0.08, 0.04), vec3(1.15, 1.0, 0.8), smoothstep(-0.15, 0.75, r.y));
     umgebung += vec3(0.35, 0.25, 0.12) * exp(-pow(r.y * 5.0, 2.0));
     umgebung += vec3(0.7, 0.5, 0.25) * exp(-pow((r.x + 0.45) * 2.0, 2.0) - pow((r.y - 0.45) * 1.8, 2.0));
-    farbe = basis * (umgebung * 0.95 + 0.25 * licht(n, l1)) * mix(0.55, 1.0, ao) + k1 * pow(max(dot(n, h), 0.0), uGlanz) * uSpec;
+    farbe = basis * (umgebung * 0.95 + 0.25 * licht(n, l1).r) * mix(0.55, 1.0, ao) + k1 * pow(max(dot(n, h), 0.0), uGlanz) * uSpec;
   }
   farbe *= 0.92;
   farbe = (farbe * (2.51 * farbe + 0.03)) / (farbe * (2.43 * farbe + 0.59) + 0.14);
   gl_FragColor = vec4(sqrt(clamp(farbe, 0.0, 1.0)), 1.0);
 }`;
 
+const NULL3 = new Float32Array(3);
 function bühne(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'low-power' });
   if (!gl) return null;
@@ -179,7 +183,7 @@ function bühne(canvas) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   const U = {};
-  ['uM', 'uVP', 'uNM', 'uTex', 'uDetail', 'uTint', 'uCam', 'uSpec', 'uGlanz', 'uWrap', 'uGold', 'uSamt', 'uPoren'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+  ['uM', 'uVP', 'uNM', 'uTex', 'uDetail', 'uTint', 'uCam', 'uSpec', 'uGlanz', 'uWrap', 'uGold', 'uSamt', 'uPoren', 'uSss'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -229,6 +233,7 @@ function bühne(canvas) {
         gl.uniform3fv(U.uTint, m.tint);
         gl.uniform1f(U.uSpec, m.spec); gl.uniform1f(U.uGlanz, m.glanz); gl.uniform1f(U.uWrap, m.wrap);
         gl.uniform1f(U.uGold, m.gold ? 1 : 0); gl.uniform1f(U.uSamt, m.samt || 0);
+        gl.uniform3fv(U.uSss, m.sss || NULL3);
         gl.bindBuffer(gl.ARRAY_BUFFER, t.vb);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, t.ib);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
@@ -255,31 +260,50 @@ function puffer(canvas, w, h, maxPixel) {
 
 /* ================= Texturen aus dem Code ================= */
 
-// Längs aufgeschnittenes Essiggurkerl: dunkle Schale am Rand, helles Fleisch, Kerne in der Mitte
+// Längs aufgeschnittenes Essiggurkerl: dünne dunkle Schale, glasiges Fleisch, Kernhaus mit zwei Reihen Kernen
 function gurkerlScheibeBild() {
+  const W = 256, H = 128;
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
+  c.width = W; c.height = H;
   const g = c.getContext('2d');
+  const bild = g.createImageData(W, H);
   const z = rng(7);
-  g.fillStyle = '#34401a'; g.fillRect(0, 0, 256, 128);
-  const ell = (rx, ry, farbe) => { g.fillStyle = farbe; g.beginPath(); g.ellipse(128, 64, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
-  ell(124, 61, '#4d5a22');
-  ell(118, 55, '#a3a24e');
-  const v = g.createRadialGradient(128, 64, 8, 128, 64, 120);
-  v.addColorStop(0, '#d8cf8e'); v.addColorStop(0.55, '#bfb86a'); v.addColorStop(1, '#9c9a4a');
-  g.save(); g.scale(1, 0.46); g.fillStyle = v; g.beginPath(); g.arc(128, 139, 116, 0, Math.PI * 2); g.fill(); g.restore();
-  // Kernhaus
-  ell(98, 16, 'rgba(226, 224, 168, .75)');
-  for (let i = 0; i < 26; i++) {
-    const x = 40 + i * 6.8 + (z() - 0.5) * 3, y = 64 + (i % 2 ? 7 : -7) + (z() - 0.5) * 3;
-    g.fillStyle = 'rgba(244, 240, 205, .95)';
-    g.beginPath(); g.ellipse(x, y, 3.2, 2, (z() - 0.5) * 0.6, 0, Math.PI * 2); g.fill();
+  // grobes Rauschen für Flecken und Fasern
+  const gx = 33, gy = 17, gr = Array.from({ length: gx * gy }, z);
+  const rausch = (x, y) => {
+    const fx = x * (gx - 1), fy = y * (gy - 1), x0 = Math.min(gx - 2, fx | 0), y0 = Math.min(gy - 2, fy | 0), u = fx - x0, v = fy - y0;
+    return (gr[y0 * gx + x0] * (1 - u) + gr[y0 * gx + x0 + 1] * u) * (1 - v) + (gr[(y0 + 1) * gx + x0] * (1 - u) + gr[(y0 + 1) * gx + x0 + 1] * u) * v;
+  };
+  const kerne = [];
+  for (let i = 0; i < 22; i++) {
+    const t = (i + 0.5) / 22, x = 0.16 + t * 0.68;
+    kerne.push([x + (z() - 0.5) * 0.015, (i % 2 ? 0.1 : -0.1) * (1 - Math.pow(Math.abs(t - 0.5) * 2, 2) * 0.5) + (z() - 0.5) * 0.03, 0.022 + z() * 0.008]);
   }
-  // Sprenkel
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = `rgba(${z() < 0.5 ? '60,80,20' : '230,230,170'},${0.08 + z() * 0.12})`;
-    g.fillRect(z() * 256, z() * 128, 1 + z() * 2, 1 + z() * 2);
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const x = (px + 0.5) / W, y = (py + 0.5) / H;
+    const dx = x * 2 - 1, dy = y * 2 - 1;
+    const e = Math.hypot(dx, dy * 1.0);
+    const n = rausch(x, y), faser = Math.sin(y * 140 + n * 6) * 0.5 + 0.5;
+    let f;
+    if (e > 0.955) f = mix([52, 60, 24], [70, 80, 34], n);
+    else if (e > 0.9) f = mix([78, 90, 36], [128, 134, 64], (0.955 - e) / 0.055);
+    else {
+      f = mix([150, 152, 72], [196, 188, 118], Math.min(1, (0.9 - e) / 0.55));
+      f = mix(f, [170, 165, 90], n * 0.35);
+      // Kernhaus: länglich, heller und glasig
+      const k = Math.hypot((x - 0.5) / 0.36, dy / 0.34);
+      if (k < 1) f = mix(f, [214, 206, 150], Math.min(1, (1 - k) * 2.2) * 0.75);
+      for (const [kx, ky, r] of kerne) {
+        const d = Math.hypot((x - kx) / r, (dy - ky) / (r * 3.2));
+        if (d < 1) f = mix(f, d > 0.75 ? [176, 168, 112] : [238, 232, 196], 0.85);
+      }
+    }
+    f = mix(f, [f[0] * 0.92, f[1] * 0.95, f[2] * 0.9], faser * 0.5);
+    const i = (py * W + px) * 4;
+    bild.data[i] = f[0]; bild.data[i + 1] = f[1]; bild.data[i + 2] = f[2]; bild.data[i + 3] = 255;
   }
+  g.putImageData(bild, 0, 0);
   return c;
 }
 // Gurkerlhaut für das Goldene Gurkerl: Längsstreifen und Flecken (wird golden eingefärbt)
@@ -339,9 +363,9 @@ async function semmelStarten() {
 
   // Matt: kaum Glanz, weiches Licht, das um die Rundung greift
   const KRUSTE = { tex: texOben, tint: [0.76, 0.62, 0.5], spec: 0.035, glanz: 12, wrap: 0.35, samt: 0.35, detail: texKrume, poren: 0.4 };
-  const KRUME = { tex: texKrume, tint: [0.92, 0.86, 0.74], spec: 0.0, glanz: 4, wrap: 0.5 };
-  const WURST = { tex: texWurst, tint: [0.98, 0.64, 0.62], spec: 0.07, glanz: 18, wrap: 0.55 };
-  const GURKERL = { tex: texGurkerl, tint: [0.86, 0.86, 0.72], spec: 0.1, glanz: 26, wrap: 0.6 };
+  const KRUME = { tex: texKrume, tint: [0.84, 0.77, 0.64], spec: 0.0, glanz: 4, wrap: 0.5 };
+  const WURST = { tex: texWurst, tint: [0.97, 0.58, 0.56], spec: 0.05, glanz: 22, wrap: 0.35, sss: [0.4, 0.1, 0.09] };
+  const GURKERL = { tex: texGurkerl, tint: [0.84, 0.84, 0.7], spec: 0.12, glanz: 40, wrap: 0.3, sss: [0.12, 0.16, 0.04] };
 
   const z = rng(20251127);
   // Keine Semmel ist rund: Radius nach Winkel verbeult, dazu ein bisschen oval
@@ -443,54 +467,76 @@ async function semmelStarten() {
     return [x, -0.02 * (1 - a * a), zz, x * 0.8 + 0.3, zz * 0.8, 0.62 + 0.25 * a];
   }, () => [0, 1, 0]);
 
-  /* --- Belag: Scheiben, die über den Rand hängen --- */
+  /* --- Belag: Scheiben, die über den Rand hängen und dort Falten werfen --- */
+  // Radius der unteren Hälfte auf Höhe y in Richtung phi, damit der Belag außen vorbeihängt statt hinein
+  const kanteY = [], kanteR = [];
+  for (let i = 0; i <= 120; i++) { const [r, y] = profil(profilUnten, 0.45 + 0.55 * i / 120); kanteY.push(y); kanteR.push(r); }
+  const untenRadius = (y, phi) => {
+    let r = kanteR[0];
+    if (y >= kanteY[120]) r = kanteR[120];
+    else for (let i = 1; i <= 120; i++) if (kanteY[i] >= y) { const t = (y - kanteY[i - 1]) / Math.max(1e-6, kanteY[i] - kanteY[i - 1]); r = kanteR[i - 1] + (kanteR[i] - kanteR[i - 1]) * t; break; }
+    return r * beule(phi, ua, ub, uc) * Math.hypot(1.03 * Math.cos(phi), 0.975 * Math.sin(phi));
+  };
+  // Wellen, Durchhängen und Falten hängen nur vom Ort ab, nicht von der Scheibe:
+  // so liegen die Scheiben eines Stapels sauber übereinander und durchdringen sich nicht.
+  function lage3d(x, zz, h, lage, steif, falten, faltTiefe, s) {
+    const d = Math.hypot(x, zz), phi = Math.atan2(zz, x);
+    const oberkante = untenRadius(0, phi);
+    let y = h + 0.011 * Math.sin(x * 3.1 + 0.4) * Math.cos(zz * 2.6 - 0.3) + 0.006 * Math.sin(x * 7.3 - zz * 5.1);
+    let ao = 1, k = 0;
+    // über der Semmel bleibt jede Scheibe liegen, ab der Kante fällt sie, erst sanft, dann steiler
+    const R0 = oberkante - 0.03;
+    if (d > R0) {
+      const q = d - R0;
+      k = Math.min(1, q / 0.12);
+      const fa = Math.sin(phi * falten + s) + 0.4 * Math.sin(phi * falten * 2.13 + s * 1.7);
+      const lasch = 0.8 + 0.45 * (0.5 + 0.5 * Math.sin(phi * 2 + s));
+      y -= (q * q * 5 + q * q * q * 6) * lasch / steif;
+      y += fa * faltTiefe * k * k;
+      ao = 1 - 0.16 * k * (0.5 - 0.5 * fa);
+    }
+    y = Math.max(-0.2 + lage * 0.02, y);
+    // in den Falten etwas zusammengerafft
+    const rafft = 1 - 0.03 * k * (1 + Math.sin(phi * falten + s + 1.57)) / steif;
+    let px = x * rafft, pz = zz * rafft;
+    // außen an der Kruste vorbei
+    if (y < 0.012) {
+      const noetig = untenRadius(y, phi) + 0.028 + lage * 0.014;
+      const dd = Math.hypot(px, pz);
+      if (dd < noetig) { const f = noetig / Math.max(1e-6, dd); px *= f; pz *= f; }
+    }
+    return [px, y, pz, ao];
+  }
   // rx, rz: Halbachsen; (ox, oz): Mitte; h: Höhe; dreh: Ausrichtung; welle: wie stark der Rand wellt
   function scheibe(N, o) {
-    const { rx: ax, rz: az, ox, oz, h, dreh, dicke, welle, s, lage = 0, steif = 1 } = o;
+    const { rx: ax, rz: az, ox, oz, h, dreh, dicke, welle, s, lage = 0, steif = 1, falten = 9, faltTiefe = 0.03, faltS = 0.7, uv = 0 } = o;
     const c = Math.cos(dreh), sn = Math.sin(dreh);
     const punkt = (a, b, unterseite) => {
       const th = b * Math.PI * 2;
       const wl = 1 + welle * (0.05 * Math.sin(th * 3 + s) + 0.03 * Math.sin(th * 7 + s * 2) + 0.015 * Math.sin(th * 13 + s * 3));
       const lx = Math.cos(th) * ax * a * wl, lz = Math.sin(th) * az * a * wl;
-      const x = lx * c - lz * sn + ox, zz = lx * sn + lz * c + oz;
-      const d = Math.hypot(x, zz);
-      let y = h + 0.009 * Math.sin(th * 3 + s) * a + 0.006 * Math.sin(th * 9 + s * 1.7) * a * a;
-      // über dem Rand fällt die Scheibe nach unten, an manchen Stellen mehr
-      const lasch = 0.75 + 0.5 * (0.5 + 0.5 * Math.sin(th + s));
-      if (d > 0.9) { const q = d - 0.9; y -= (q * 0.6 + q * q * 3) * lasch / steif; }
-      y = Math.max(-0.17 + lage * 0.02, y);
-      if (unterseite) y -= dicke;
-      // nicht in die untere Hälfte hineinhängen: außen an der Kruste vorbei
-      let px = x, pz = zz;
-      if (d > 0.6) {
-        // sanft überblenden, sonst entstehen Knicke
-        const f = Math.min(1, Math.max(0, (0.03 - y) / 0.08));
-        const rand = 1.0 + 0.05 * Math.min(1, -Math.min(0, y) / 0.15) + lage * 0.025;
-        if (d < rand) { const k = 1 + (rand / d - 1) * f; px *= k; pz *= k; }
-      }
-      return [px, y, pz, 0.5 + Math.cos(th) * a * 0.5, 0.5 + Math.sin(th) * a * 0.5];
+      const [x, y, zz, ao] = lage3d(lx * c - lz * sn + ox, lx * sn + lz * c + oz, h, lage, steif, falten, faltTiefe, faltS);
+      return [x, unterseite ? y - dicke : y, zz, uv + 0.5 + Math.cos(th) * a * 0.5, uv * 0.7 + 0.5 + Math.sin(th) * a * 0.5, ao * (0.82 + 0.18 * a)];
     };
-    const ao = (a) => 0.78 + 0.22 * a;
-    const mitte = () => [ox, h + 1, oz];
-    gitter(N, 14, 120, true, (a, b) => [...punkt(a, b, false), ao(a)], (x, y, zz) => [0, 1, 0]);
-    gitter(N, 14, 120, true, (a, b) => [...punkt(a, b, true), 0.55], () => [0, -1, 0]);
-    gitter(N, 2, 120, true, (a, b) => {
+    gitter(N, 24, 200, true, (a, b) => punkt(a, b, false), () => [0, 1, 0]);
+    gitter(N, 24, 200, true, (a, b) => { const p = punkt(a, b, true); p[5] *= 0.6; return p; }, () => [0, -1, 0]);
+    // Schnittkante
+    gitter(N, 2, 200, true, (a, b) => {
       const p = punkt(1, b, false), q = punkt(1, b, true);
-      const t = a;
-      return [p[0], p[1] + (q[1] - p[1]) * t, p[2], p[3], p[4], 0.7];
+      return [p[0], p[1] + (q[1] - p[1]) * a, p[2], p[3] * 0.985 + 0.0075, p[4] * 0.985 + 0.0075, p[5] * 0.8];
     }, (x, y, zz) => [x - ox, 0, zz - oz]);
-    return mitte;
   }
   const wurst = neuesNetz();
-  // vier Scheiben, jede in eine andere Richtung verschoben: rundherum Wurst, an ein paar Stellen hängt sie heraus
-  [[0.92, 0.5, 0.18, 0.04, 0.3, 1.2], [0.9, 2.1, 0.16, 0.072, 2.1, 3.4], [0.9, 3.7, 0.17, 0.104, 4.0, 5.1], [0.9, 5.3, 0.15, 0.136, 5.2, 0.7]].forEach(([r, w, weit, h, dreh, s], lage) => {
-    scheibe(wurst, { rx: r * (0.98 + z() * 0.05), rz: r * (0.95 + z() * 0.05), ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h, dreh, dicke: 0.02, welle: 1, s, lage });
-  });
+  // fünf Scheiben, jede in eine andere Richtung verschoben: rundherum Wurst, an ein paar Stellen hängt sie weit heraus
+  for (let k = 0; k < 5; k++) {
+    const w = 0.5 + k * 2.51 + (z() - 0.5) * 0.4, r = 0.97 + z() * 0.05, weit = 0.1 + z() * 0.06;
+    scheibe(wurst, { rx: r, rz: r * (0.95 + z() * 0.05), ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h: 0.014 + k * 0.026, dreh: z() * 6.28, dicke: 0.02, welle: 1, s: z() * 6.28, lage: k, uv: k * 0.37 });
+  }
 
   const gurkerl = neuesNetz();
   // längs geschnittene Gurkerlscheiben, die seitlich herausschauen
-  [[0.35, 0.78, 0.17], [2.45, 0.76, 0.172], [5.2, 0.74, 0.168]].forEach(([w, weit, h], k) => {
-    scheibe(gurkerl, { rx: 0.5, rz: 0.17 + k * 0.01, ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h, dreh: -w + 0.15 * (z() - 0.5), dicke: 0.03, welle: 0.25, s: k * 2.1, lage: 4, steif: 3 });
+  [[0.35, 0.74, 0.15], [2.45, 0.72, 0.152], [4.6, 0.7, 0.148]].forEach(([w, weit, h], k) => {
+    scheibe(gurkerl, { rx: 0.56, rz: 0.16 + k * 0.012, ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h, dreh: -w + 0.15 * (z() - 0.5), dicke: 0.026, welle: 0.15, s: k * 2.1, lage: 5, steif: 9, faltTiefe: 0.006 });
   });
 
   B.teil(oben, KRUSTE);
@@ -510,7 +556,7 @@ async function semmelStarten() {
     if (w === w0 && h === h0 && VP) return;
     w0 = w; h0 = h;
     puffer(canvas, w, h, 9e5);
-    VP = mal(perspektive(29.5 * Math.PI / 180, w / Math.max(1, h), 0.1, 50), V);
+    VP = mal(perspektive(29.5 * Math.PI / 180, w / Math.max(1, h), 2.4, 7), V);
     zeichnen(performance.now());
   }
 

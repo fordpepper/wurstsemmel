@@ -152,7 +152,7 @@ const neuerStand = () => ({
   nacht: false, frueh: false, wochenende: false,
   beginn: Date.now(), laufBeginn: Date.now(),
   gespeichert: Date.now(),
-  geraeusche: true, musik: true, menge: 1,
+  geraeusche: true, musik: true, menge: 1, flappy: 0,
   buffs: [], kassa: [],
   spieler: { id: neueId(), geheim: neuesGeheimnis(), name: zufallsName() },
   syncCode: neuerSyncCode(), altCode: '',
@@ -166,7 +166,7 @@ function pruefen(o) {
   if (!o || typeof o !== 'object') throw new Error('kein Spielstand');
   for (const k of Object.keys(n)) if (k in o) n[k] = o[k];
   const zahl = (x) => (typeof x === 'number' && isFinite(x) && x >= 0 ? x : 0);
-  ['bank', 'lauf', 'alle', 'klicks', 'klickSemmeln', 'stamm', 'gold', 'neu', 'gefangen'].forEach((k) => { n[k] = zahl(n[k]); });
+  ['bank', 'lauf', 'alle', 'klicks', 'klickSemmeln', 'stamm', 'gold', 'neu', 'gefangen', 'flappy'].forEach((k) => { n[k] = zahl(n[k]); });
   ['beginn', 'laufBeginn', 'gespeichert'].forEach((k) => { n[k] = zahl(n[k]) || Date.now(); });
   n.owned = PRODUZENTEN.map((_, i) => Math.floor(zahl(Array.isArray(o.owned) ? o.owned[i] : 0)));
   n.ups = Array.isArray(n.ups) ? [...new Set(n.ups.filter((id) => AKTION[id]))] : [];
@@ -193,15 +193,45 @@ function pruefen(o) {
 function laden() {
   try {
     const roh = localStorage.getItem(SPEICHER);
-    if (roh) S = pruefen(JSON.parse(roh));
+    S = roh ? pruefen(JSON.parse(roh)) : neuerStand();
   } catch (e) { S = neuerStand(); }
 }
+// In einer Gruppe liegt der Stand unter einem eigenen Schlüssel; der eigene Spielstand bleibt unberührt
+const GRUPPE_SPEICHER = 'wurstsemmel-gruppe';
+let G = null;
+function gruppeLaden() {
+  try {
+    const o = JSON.parse(localStorage.getItem(GRUPPE_SPEICHER) || 'null');
+    if (!o || !o.g || !/^[A-Z0-9]{6}$/.test(o.g.code)) return;
+    const eigen = S;
+    S = pruefen(o.s);
+    Object.assign(S, persoenlich(eigen));
+    G = { code: o.g.code, name: String(o.g.name || 'Gruppe'), version: -1, ops: Array.isArray(o.g.ops) ? o.g.ops : [], mitglieder: [], beitraege: {} };
+  } catch (e) { G = null; }
+}
+// Was immer zum Gerät gehört, auch in der Gruppe
+const persoenlich = (x) => ({ spieler: x.spieler, geraeusche: x.geraeusche, musik: x.musik, menge: x.menge, flappy: x.flappy, syncCode: x.syncCode, altCode: x.altCode });
 
 let aktiv = true;
 function speichern() {
   if (!aktiv) return;
   S.gespeichert = Date.now();
-  try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch (e) { /* voll oder gesperrt */ }
+  try {
+    if (G) localStorage.setItem(GRUPPE_SPEICHER, JSON.stringify({ g: { code: G.code, name: G.name, ops: G.ops }, s: S }));
+    else localStorage.setItem(SPEICHER, JSON.stringify(S));
+  } catch (e) { /* voll oder gesperrt */ }
+}
+// Eine Aktion für die Gruppe merken; Semmeln und Klicks werden zusammengefasst
+function gOp(op) {
+  if (!G) return;
+  if (op.t === 'plus') {
+    const l = G.ops[G.ops.length - 1];
+    const neu = l && l.t === 'plus' ? l : { t: 'plus', n: 0, k: 0, ks: 0, gold: 0, gef: 0 };
+    neu.n += op.n || 0; neu.k += op.k || 0; neu.ks += op.ks || 0; neu.gold += op.gold || 0; neu.gef += op.gef || 0;
+    if (neu !== l) G.ops.push(neu);
+    return;
+  }
+  G.ops.push(op);
 }
 
 function kassa(text, betrag) {
@@ -422,11 +452,14 @@ let upsOffen = false;
 function upsKlappen() {
   const erste = el.ups.firstElementChild;
   if (!erste || !erste.offsetHeight) { upsMehr.hidden = true; return; }
+  // auf niedrigen Bildschirmen nur eine Reihe, damit Platz für den Laden bleibt
+  const zeigen = innerHeight < 700 ? 1 : 2;
   el.ups.style.setProperty('--kachel', erste.offsetHeight + 'px');
+  el.ups.style.setProperty('--reihen', zeigen);
   el.ups.classList.add('offen');
   const reihen = Math.round((el.ups.scrollHeight + 5) / (erste.offsetHeight + 5));
   el.ups.classList.toggle('offen', upsOffen);
-  upsMehr.hidden = reihen <= 2;
+  upsMehr.hidden = reihen <= zeigen;
   upsMehr.textContent = upsOffen ? 'Weniger zeigen' : `Alle ${el.ups.children.length} zeigen`;
   upsMehr.setAttribute('aria-expanded', String(upsOffen));
 }
@@ -504,6 +537,7 @@ function reihenZeichnen() {
     setBreite(r.anteil, (100 * ges / gesamt).toFixed(1) + '%');
   });
   if (el.reihenLeer.hidden !== irgendwer) el.reihenLeer.hidden = irgendwer;
+  setText(el.reihenLeer, G ? 'Noch arbeitet hier niemand außer euch. Stellt im Laden den ersten Lehrling ein.' : 'Noch arbeitet hier niemand außer dir. Stell im Laden deinen ersten Lehrling ein.');
 }
 
 /* --- Zähler --- */
@@ -565,9 +599,11 @@ function allesZeichnen() {
 
 function zeitStempel() {
   const d = new Date(), h = d.getHours(), w = d.getDay();
-  if (h < 4) S.nacht = true;
-  if (h >= 5 && h < 7) S.frueh = true;
-  if (w === 0 || w === 6) S.wochenende = true;
+  const neu = {};
+  if (h < 4 && !S.nacht) S.nacht = neu.nacht = true;
+  if (h >= 5 && h < 7 && !S.frueh) S.frueh = neu.frueh = true;
+  if ((w === 0 || w === 6) && !S.wochenende) S.wochenende = neu.wochenende = true;
+  if (G && Object.keys(neu).length) gOp({ t: 'flags', ...neu });
 }
 
 function klick(x, y) {
@@ -575,6 +611,7 @@ function klick(x, y) {
   verdienen(w);
   S.klicks++;
   S.klickSemmeln += w;
+  gOp({ t: 'plus', n: w, k: 1, ks: w });
   klickVerlauf.push([performance.now(), w]);
   Ton.knusper();
   if (window.Semmel3D) window.Semmel3D.druck();
@@ -584,6 +621,36 @@ function klick(x, y) {
   plusZeigen(x, y, '+' + rate(w), buffMal('klick') > 1 ? 'gross' : '');
   if (!ruhig.matches) broesel(x, y);
   zaehlerZeichnen();
+}
+
+// Flappy Wurstsemmel: ein Flügelschlag zählt wie n Klicks
+function mehrfachKlick(n) {
+  const w = klickWert() * n;
+  verdienen(w);
+  S.klicks += n;
+  S.klickSemmeln += w;
+  gOp({ t: 'plus', n: w, k: n, ks: w });
+  klickVerlauf.push([performance.now(), w]);
+  zeitStempel();
+  zaehlerZeichnen();
+  return w;
+}
+let flappyLaedt = false;
+function flappyOeffnen() {
+  if (!aktiv || flappyLaedt) return;
+  const api = {
+    belohnen: mehrfachKlick, kurz: kurzAb,
+    ton: (n) => Ton[n](),
+    rekord: () => S.flappy,
+    rekordSetzen: (n) => { S.flappy = n; speichern(); },
+  };
+  if (window.Flappy) { window.Flappy.oeffnen(api); return; }
+  flappyLaedt = true;
+  const sc = document.createElement('script');
+  sc.src = 'flappy.js';
+  sc.onload = () => { flappyLaedt = false; window.Flappy.oeffnen(api); };
+  sc.onerror = () => { flappyLaedt = false; };
+  document.head.append(sc);
 }
 
 function plusZeigen(x, y, text, klasse) {
@@ -636,6 +703,7 @@ function kaufen(p) {
   const k = S.menge;
   const kosten = preis(p, k);
   if (S.bank < kosten) { Ton.nein(); return; }
+  gOp({ t: 'kauf', i: p.i, k, vorher: S.owned[p.i], kosten });
   S.bank -= kosten;
   S.owned[p.i] += k;
   kassa(`${k > 1 ? k + '× ' : ''}${p.name} gekauft`, -kosten);
@@ -651,6 +719,7 @@ function kaufen(p) {
 function aktionKaufen(a) {
   if (S.ups.includes(a.id)) return;
   if (S.bank < a.kosten) { Ton.nein(); return; }
+  gOp({ t: 'up', id: a.id, kosten: a.kosten });
   S.bank -= a.kosten;
   S.ups.push(a.id);
   kassa(`Verbesserung „${a.name}“`, -a.kosten);
@@ -695,6 +764,7 @@ function goldWeg(b) {
 
 function goldGeklickt(e, b) {
   S.gold++;
+  gOp({ t: 'plus', gold: 1 });
   Ton.gold();
   goldEffekt(Math.random(), e.clientX || innerWidth / 2, e.clientY || innerHeight / 2);
   goldWeg(b);
@@ -708,6 +778,7 @@ function goldEffekt(r, x, y) {
   if (r < 0.38) {
     const menge = Math.min(S.bank * 0.15, proSekunde() * 900) + 13;
     verdienen(menge);
+    gOp({ t: 'plus', n: menge });
     kassa('Trinkgeld vom Goldenen Gurkerl', menge);
     plusZeigen(x, y, '+' + kurz(menge), 'gross');
     meldung(`<b>Trinkgeld!</b> ${zufall(T.gold.trinkgeld).replace('{n}', kurz(menge))}`, 'gold-toast');
@@ -763,6 +834,7 @@ function semmelregen() {
         verdienen(g);
         regenSumme += g;
         S.gefangen++;
+        gOp({ t: 'plus', n: g, gef: 1 });
         Ton.fang();
         plusZeigen(e.clientX, e.clientY, '+' + kurz(g), 'gross');
         b.remove();
@@ -779,6 +851,7 @@ function stempelPruefen() {
   const neu = STEMPEL.filter((st) => !S.stempel.includes(st.id) && st.pruef(S));
   if (!neu.length) return;
   for (const st of neu) S.stempel.push(st.id);
+  gOp({ t: 'stempel', ids: neu.map((st) => st.id) });
   if (neu.length === 1) meldung(`<b>Neuer Stempel:</b> ${neu[0].text} Ab jetzt 1 % mehr.`);
   else meldung(`<b>${neu.length} neue Stempel!</b> Ab jetzt ${neu.length} % mehr. Schau auf deine Stempelkarte.`);
   Ton.stempel();
@@ -862,7 +935,8 @@ function neuAufsperren() {
     nacht: S.nacht, frueh: S.frueh, wochenende: S.wochenende, kassa: S.kassa, spieler: S.spieler, syncCode: S.syncCode,
   };
   const verloren = S.bank;
-  S = Object.assign(neuerStand(), behalten, { stamm: S.stamm + plus, neu: S.neu + 1, laufBeginn: Date.now() });
+  gOp({ t: 'neu' });
+  S = Object.assign(neuerStand(), behalten, { stamm: S.stamm + plus, neu: S.neu + 1, laufBeginn: Date.now(), flappy: S.flappy });
   kassa('Neu aufgesperrt, Kassa geleert', -verloren);
   allesNeu();
   stempelPruefen();
@@ -890,6 +964,15 @@ const hilfe = () => {
   return { std: d.getHours(), wtag: d.getDay(), ps: proSekunde(), besitzt: (id) => S.owned[PROD[id].i] > 0 };
 };
 const zuletztGezeigt = [];
+// Die Leiste hat eine feste Höhe, damit darunter nichts springt: lange Meldungen werden kleiner geschrieben
+const tickerBox = el.ticker.parentNode;
+function tickerEinpassen() {
+  el.ticker.classList.remove('eng', 'enger');
+  const platz = tickerBox.clientHeight - 8;
+  if (el.ticker.offsetHeight > platz) el.ticker.classList.add('eng');
+  if (el.ticker.offsetHeight > platz) el.ticker.classList.add('enger');
+}
+addEventListener('resize', () => tickerEinpassen());
 function tickerWechseln(sofort) {
   let quelle, text;
   if (S.alle < 1) {
@@ -911,6 +994,7 @@ function tickerWechseln(sofort) {
     el.ticker.innerHTML = '';
     const q = document.createElement('span'); q.className = 'quelle'; q.textContent = quelle;
     el.ticker.append(q, document.createTextNode(text));
+    tickerEinpassen();
     el.ticker.classList.remove('weg');
   };
   if (sofort || ruhig.matches) { setzen(); return; }
@@ -935,7 +1019,7 @@ function lb(pfad, opts = {}) {
 let zuletztGemeldet = { alle: -1, name: '', t: 0 };
 async function melden(sofort) {
   // Erst ab 100 Wurstsemmeln in die Bestenliste, damit neue Geräte keine leeren Einträge anlegen
-  if (!lbAktiv() || !aktiv || S.alle < 100) return;
+  if (!lbAktiv() || !aktiv || G || S.alle < 100) return;
   const jetzt = Date.now();
   if (!sofort && jetzt - zuletztGemeldet.t < 50000) return;
   if (Math.floor(S.alle) === zuletztGemeldet.alle && S.spieler.name === zuletztGemeldet.name) return;
@@ -963,7 +1047,7 @@ async function besteLaden() {
   status.textContent = 'Wird geladen …';
   await melden(true);
   try {
-    const r = await lb('bestenliste_oeffentlich?select=id,name,semmeln,pro_sekunde&order=semmeln.desc&limit=100');
+    const r = await lb('bestenliste_oeffentlich?select=*&order=semmeln.desc&limit=100');
     if (!r.ok) throw new Error(r.status);
     const zeilenDaten = await r.json();
     await adminPruefen();
@@ -976,6 +1060,13 @@ async function besteLaden() {
       tr.innerHTML = '<td></td><td></td><td class="zahl"></td><td class="zahl"></td>';
       tr.children[0].textContent = i + 1;
       tr.children[1].textContent = z.name;
+      if (typeof z.mitglieder === 'number') {
+        const art = document.createElement('span');
+        art.className = 'art';
+        art.textContent = `Gruppe · ${z.mitglieder}`;
+        tr.children[1].append(art);
+        if (G && z.name === G.name) { tr.className = 'ich'; }
+      }
       tr.children[2].textContent = kurzAb(z.semmeln);
       tr.children[3].textContent = rate(z.pro_sekunde);
       if (istAdmin) {
@@ -992,7 +1083,7 @@ async function besteLaden() {
       }
       tb.append(tr);
     });
-    if (!ichDrin) {
+    if (!ichDrin && !G) {
       const c = await lb(`bestenliste_oeffentlich?select=id&semmeln=gt.${Math.floor(S.alle)}`, { method: 'HEAD', headers: { Prefer: 'count=exact' } });
       const anzahl = Number((c.headers.get('content-range') || '').split('/')[1]);
       if (isFinite(anzahl)) {
@@ -1007,7 +1098,9 @@ async function besteLaden() {
         tb.append(tr);
       }
     }
-    status.textContent = `Gezählt werden alle Wurstsemmeln, die du je gemacht hast. Du spielst als „${S.spieler.name}“.`;
+    status.textContent = G
+      ? `Gezählt werden alle Wurstsemmeln, die je gemacht wurden. Du spielst gerade in der Gruppe „${G.name}“.`
+      : `Gezählt werden alle Wurstsemmeln, die du je gemacht hast. Du spielst als „${S.spieler.name}“.`;
   } catch (e) {
     status.textContent = 'Die Bestenliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
   }
@@ -1044,7 +1137,7 @@ let zuletztSync = { alle: -1, t: 0 };
 let syncLaeuft = false;
 // modus: 'normal' (höchstens alle 2 Minuten ohne Fortschritt), 'sofort', 'erzwingen' (auch wenn der Server weiter ist)
 async function syncHoch(modus = 'normal') {
-  if (!lbAktiv() || !aktiv || syncLaeuft) return false;
+  if (!lbAktiv() || !aktiv || G || syncLaeuft) return false;
   const jetzt = Date.now();
   if (modus === 'normal' && Math.floor(S.alle) === zuletztSync.alle && jetzt - zuletztSync.t < 600000) return true;
   syncLaeuft = true;
@@ -1097,7 +1190,7 @@ async function verbinden(code) {
 }
 
 async function syncRunter() {
-  if (!lbAktiv() || !aktiv) return;
+  if (!lbAktiv() || !aktiv || G) return;
   try {
     const d = await standHolen(S.syncCode);
     if (d && typeof d.umzug === 'string') { await verbinden(d.umzug); return; }
@@ -1111,7 +1204,7 @@ async function syncRunter() {
 // Alter 12-Zeichen-Code: Spielstand unter dem neuen, kurzen Code ablegen und unter dem alten
 // einen Hinweis hinterlassen, damit andere Geräte automatisch mitwandern
 async function codeUmziehen() {
-  if (!S.altCode || !lbAktiv() || !aktiv) return;
+  if (!S.altCode || !lbAktiv() || !aktiv || G) return;
   const alt = S.altCode;
   try {
     const d = await standHolen(alt);
@@ -1147,6 +1240,214 @@ async function geraetVerbinden() {
 }
 function syncCodeZeichnen() { $('#sync-code').textContent = syncAnzeige(S.syncCode); }
 
+/* ================= Gruppe ================= */
+
+// Mehrere Leute an derselben Semmel. Jedes Gerät schickt seine Klicks und Käufe, der Server führt sie
+// der Reihe nach aus, rechnet die Produktion dazu und schickt den gemeinsamen Stand zurück.
+const GRUPPEN_FELDER = ['owned', 'ups', 'stempel', 'stamm', 'neu', 'klicks', 'klickSemmeln', 'gold', 'gefangen', 'nacht', 'frueh', 'wochenende', 'beginn', 'laufBeginn'];
+let gruppeLaeuft = false, gruppeZuletzt = 0;
+
+const gruppeRpc = (name, daten, keepalive) => lb('rpc/' + name, { method: 'POST', keepalive: !!keepalive, body: JSON.stringify(daten) });
+// rate: Produktion pro Sekunde, mit der der Server bis zur nächsten Meldung weiterrechnet
+const gruppeTun = (code, ops, version, keepalive, rate = D.basis || 0) => gruppeRpc('gruppe_tun', {
+  p_code: code, p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_name: S.spieler.name, p_ops: ops, p_rate: rate, p_version: version,
+}, keepalive);
+
+async function gruppeAbgleich(keepalive) {
+  if (!G || !lbAktiv() || !aktiv || gruppeLaeuft) return;
+  gruppeLaeuft = true;
+  const gruppe = G, ops = G.ops;
+  G.ops = [];
+  try {
+    const r = await gruppeTun(gruppe.code, ops, gruppe.version, keepalive);
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (G !== gruppe) return;
+    if (d === null) { gruppeVerlassen(false); meldung('<b>Die Gruppe gibt es nicht mehr.</b> Du spielst wieder deinen eigenen Semmelstand.'); return; }
+    gruppeUebernehmen(d, ops);
+  } catch (e) {
+    if (G === gruppe) G.ops = ops.concat(G.ops);
+  } finally {
+    gruppeLaeuft = false;
+    gruppeZuletzt = Date.now();
+  }
+}
+
+function gruppeUebernehmen(d, gesendet) {
+  const vorStamm = S.stamm;
+  if (d.stand) {
+    const neu = {};
+    for (const k of GRUPPEN_FELDER) if (k in d.stand) neu[k] = d.stand[k];
+    const behalten = { buffs: S.buffs, kassa: S.kassa, ...persoenlich(S) };
+    S = pruefen({ ...S, ...neu });
+    Object.assign(S, behalten);
+    // was inzwischen hier passiert ist, gleich wieder draufrechnen
+    for (const op of G.ops) {
+      if (op.t === 'kauf') S.owned[op.i] += op.k;
+      else if (op.t === 'up' && !S.ups.includes(op.id)) S.ups.push(op.id);
+      else if (op.t === 'stempel') for (const id of op.ids) if (!S.stempel.includes(id)) S.stempel.push(id);
+    }
+    G.version = d.version;
+  }
+  let plus = 0, aus = 0;
+  const z = { klicks: 0, klickSemmeln: 0, gold: 0, gefangen: 0 };
+  for (const op of G.ops) {
+    if (op.t === 'plus') { plus += op.n; z.klicks += op.k; z.klickSemmeln += op.ks; z.gold += op.gold; z.gefangen += op.gef; }
+    else if (op.t === 'kauf' || op.t === 'up') aus += op.kosten;
+  }
+  S.bank = Math.max(0, d.bank + plus - aus);
+  S.lauf = d.lauf + plus;
+  S.alle = d.alle + plus;
+  for (const k of Object.keys(z)) if (d.zahlen && typeof d.zahlen[k] === 'number') S[k] = d.zahlen[k] + z[k];
+  zuletzt = Date.now();
+  if (d.abgelehnt && d.abgelehnt.length) {
+    meldung('<b>Hat nicht geklappt.</b> Jemand aus der Gruppe hat gerade dasselbe gekauft oder die Semmeln ausgegeben.');
+    Ton.nein();
+  }
+  if (S.stamm > vorStamm && !gesendet.some((o) => o.t === 'neu')) meldung('<b>Die Gruppe hat neu aufgesperrt.</b> Mehr Stammkunden für alle.');
+  // was die anderen seit dem letzten Mal gemacht haben, fliegt kurz über die Semmel
+  const r = el.semmel.getBoundingClientRect();
+  for (const [name, b, , ich] of d.mitglieder || []) {
+    const alt = G.beitraege[name];
+    G.beitraege[name] = b;
+    if (ich || alt === undefined || b - alt < 1 || document.hidden) continue;
+    plusZeigen(r.left + r.width * (0.2 + Math.random() * 0.6), r.top + r.height * (0.15 + Math.random() * 0.3), `${name} +${kurz(b - alt)}`, 'andere');
+  }
+  G.mitglieder = d.mitglieder || [];
+  G.name = d.name || G.name;
+  allesZeichnen();
+  gruppeZeichnen();
+}
+
+const gruppeMeldung = $('#gruppe-meldung');
+async function gruppeBetreten(code) {
+  // die Produktion des eigenen Stands gehört nicht in die Gruppe: Rate erst einmal unverändert lassen
+  const r = await gruppeTun(code, [], -1, false, -1);
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  if (!d) return false;
+  speichern(); // der eigene Stand bleibt so liegen, wie er ist
+  const eigen = persoenlich(S);
+  G = { code, name: d.name, version: -1, ops: [], mitglieder: [], beitraege: {} };
+  S = Object.assign(neuerStand(), eigen, { buffs: [], kassa: [] });
+  gruppeUebernehmen(d, []);
+  zuletzt = Date.now();
+  gruppeZuletzt = Date.now();
+  angezeigteRate = 0;
+  klickVerlauf.length = 0;
+  allesNeu();
+  speichern();
+  tickerWechseln(true);
+  return true;
+}
+
+async function gruppeGruenden() {
+  const name = $('#feld-gruppe-name').value.trim().replace(/\s+/g, ' ');
+  if (!nameOk(name)) { gruppeMeldung.textContent = 'Der Gruppenname braucht 2 bis 24 Buchstaben oder Ziffern.'; return; }
+  gruppeMeldung.textContent = 'Wird gegründet …';
+  try {
+    const leer = neuerStand(), stand = {};
+    for (const k of GRUPPEN_FELDER) stand[k] = leer[k];
+    for (let versuch = 0; versuch < 3; versuch++) {
+      const code = neuerSyncCode();
+      const r = await gruppeRpc('gruppe_gruenden', { p_code: code, p_name: name, p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_spieler_name: S.spieler.name, p_stand: stand });
+      if (!r.ok) throw new Error(r.status);
+      if ((await r.json()) === 'vergeben') continue;
+      await gruppeBetreten(code);
+      $('#feld-gruppe-name').value = '';
+      gruppeMeldung.textContent = 'Gruppe gegründet. Schick den Code an alle, die mitmachen sollen.';
+      return;
+    }
+    throw new Error('kein Code frei');
+  } catch (e) {
+    gruppeMeldung.textContent = e.message === '404' ? 'Gruppen sind auf dem Server noch nicht eingerichtet.' : 'Gründen hat nicht geklappt. Prüf die Internetverbindung.';
+  }
+}
+
+async function gruppeBeitreten() {
+  const code = $('#feld-gruppe-code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) { gruppeMeldung.textContent = 'Der Gruppen-Code hat 6 Zeichen, zum Beispiel ABC-DEF.'; return; }
+  gruppeMeldung.textContent = 'Wird verbunden …';
+  try {
+    if (!(await gruppeBetreten(code))) { gruppeMeldung.textContent = 'Zu diesem Code gibt es keine Gruppe.'; return; }
+    $('#feld-gruppe-code').value = '';
+    gruppeMeldung.textContent = `Du bist jetzt in der Gruppe „${G.name}“.`;
+  } catch (e) {
+    gruppeMeldung.textContent = e.message === '404' ? 'Gruppen sind auf dem Server noch nicht eingerichtet.' : 'Beitreten hat nicht geklappt. Prüf die Internetverbindung.';
+  }
+}
+
+// Zurück zum eigenen Spielstand; die Zeit dazwischen hat der eigene Betrieb weitergearbeitet
+function gruppeVerlassen(amServer) {
+  if (!G) return;
+  if (amServer) {
+    gruppeTun(G.code, G.ops, G.version, true).catch(() => {});
+    gruppeRpc('gruppe_verlassen', { p_code: G.code, p_spieler: S.spieler.id, p_geheim: S.spieler.geheim }, true).catch(() => {});
+  }
+  const eigen = persoenlich(S);
+  G = null;
+  try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ }
+  laden();
+  Object.assign(S, eigen, { flappy: Math.max(S.flappy, eigen.flappy) });
+  berechnen();
+  const weg = Date.now() - S.gespeichert;
+  if (weg > 1000 && D.basis > 0) {
+    const menge = D.basis * weg / 1000;
+    verdienen(menge);
+    kassa(`Während der Gruppe (${dauerNom(weg)})`, menge);
+    meldung(`<b>Zurück am eigenen Stand.</b> Deine Leute haben inzwischen ${mitWort(menge)} gemacht.`);
+  }
+  zuletzt = Date.now();
+  angezeigteRate = 0;
+  klickVerlauf.length = 0;
+  allesNeu();
+  speichern();
+  tickerWechseln(true);
+  syncRunter();
+}
+
+function gruppeZeichnen() {
+  const vor = $('#ladenname-vor'), zeile = $('#gruppe-zeile');
+  if (G) {
+    const da = G.mitglieder.filter((m) => m[2]).length;
+    setText(vor, 'Gemeinsamer Semmelstand');
+    setText(el.name, G.name);
+    setText(zeile, `Du bist ${S.spieler.name}${G.mitglieder.length ? ` · ${da} von ${G.mitglieder.length} da` : ''}`);
+  } else {
+    setText(vor, 'Semmelstand von');
+    setText(el.name, S.spieler.name);
+  }
+  zeile.hidden = !G;
+  $('#btn-name').title = G ? 'Gruppe ansehen' : 'Namen ändern';
+  if ($('#dlg-optionen').open) gruppeTeilZeichnen();
+}
+
+function gruppeTeilZeichnen() {
+  $('#gruppe-aus').hidden = !!G;
+  $('#gruppe-an').hidden = !G;
+  $('#sync-bereich').hidden = !!G;
+  $('#spielstand-bereich').hidden = !!G;
+  if (!G) return;
+  setText($('#gruppe-name'), G.name);
+  setText($('#gruppe-ich'), S.spieler.name);
+  setText($('#gruppe-code'), syncAnzeige(G.code));
+  const ul = $('#mitglieder');
+  const schluessel = JSON.stringify(G.mitglieder);
+  if (ul._k === schluessel) return;
+  ul._k = schluessel;
+  ul.textContent = '';
+  for (const [name, beitrag, da, ich] of G.mitglieder) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="punkt"></span><span class="wer"></span><span class="beitrag"></span>';
+    li.children[0].classList.toggle('da', da);
+    li.children[0].title = da ? 'Gerade da' : 'Gerade nicht da';
+    li.children[1].textContent = name + (ich ? ' (du)' : '');
+    li.children[1].classList.toggle('ich', ich);
+    li.children[2].textContent = kurzAb(beitrag);
+    ul.append(li);
+  }
+}
+
 /* ================= Schleife ================= */
 
 let zuletzt = Date.now();
@@ -1157,6 +1458,13 @@ function schritt() {
   zuletzt = jetzt;
   if (dt <= 0) return;
   // Länger als zwei Minuten nichts passiert (Rechner im Ruhezustand): voll nachrechnen, ohne Gurkerl-Effekte
+  if (G) {
+    // In der Gruppe rechnet der Server die Produktion; hier nur anzeigen und Gurkerl-Extras melden
+    const basis = D.basis * dt, mit = dt > 120 ? basis : proSekunde() * dt;
+    verdienen(mit);
+    if (mit > basis) gOp({ t: 'plus', n: mit - basis });
+    return;
+  }
   if (dt > 120) {
     const menge = D.basis * dt;
     if (menge > 0) {
@@ -1182,6 +1490,10 @@ setInterval(() => {
   rateZeichnen();
   goldPruefen();
   if (tippQuelle) tippZeichnen();
+  if (G && !gruppeLaeuft && !document.hidden) {
+    const andere = G.mitglieder.some((m) => m[2] && !m[3]);
+    if (Date.now() - gruppeZuletzt > (G.ops.length ? 1500 : andere ? 3000 : 12000)) gruppeAbgleich();
+  }
   if (takte % 12 === 0) {
     reihenZeichnen();
     const titel = `Wurstsemmeln: ${kurzAb(S.bank)}`;
@@ -1213,12 +1525,15 @@ try {
       $('#anderer-tab').hidden = false;
       document.querySelectorAll('dialog[open]').forEach((d) => d.close());
       // den Stand gleich mitschicken: localStorage kommt im anderen Tab nicht immer sofort an
-      kanal.postMessage({ typ: 'abgegeben', an: m.tab, stand: JSON.stringify(S) });
+      kanal.postMessage({ typ: 'abgegeben', an: m.tab, stand: JSON.stringify(S), gruppe: G && { code: G.code, name: G.name, ops: G.ops } });
+      if (G) G.ops = [];
     } else if (m.typ === 'abgegeben' && m.an === tabId) {
       try { S = pruefen(JSON.parse(m.stand)); } catch (err) { return; }
+      G = m.gruppe ? { code: m.gruppe.code, name: m.gruppe.name, version: -1, ops: m.gruppe.ops || [], mitglieder: [], beitraege: {} } : null;
       berechnen();
       const weg = Date.now() - S.gespeichert;
-      if (weg > 0 && D.basis > 0) verdienen(D.basis * weg / 1000);
+      if (weg > 0 && D.basis > 0) { verdienen(D.basis * weg / 1000); }
+      gruppeZuletzt = 0;
       zuletzt = Date.now();
       $('#dlg-zurueck').close();
       allesNeu();
@@ -1241,19 +1556,34 @@ el.semmel.addEventListener('pointerdown', (e) => {
   zeitStempel();
   klick(e.clientX, e.clientY);
 });
+function tastenKlick() {
+  zeitStempel();
+  const r = el.semmel.getBoundingClientRect();
+  klick(r.left + r.width / 2, r.top + r.height * 0.4);
+}
 el.semmel.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
-    e.preventDefault();
-    const r = el.semmel.getBoundingClientRect();
-    klick(r.left + r.width / 2, r.top + r.height * 0.4);
-  }
+  if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); tastenKlick(); }
 });
 el.semmel.addEventListener('click', (e) => e.preventDefault());
-el.semmel.addEventListener('contextmenu', (e) => e.preventDefault());
+// Rechtsklick auf die Semmel: Flappy Wurstsemmel
+el.semmel.addEventListener('contextmenu', (e) => { e.preventDefault(); flappyOeffnen(); });
+
+// Leertaste klickt überall auf die Semmel, aber erst beim Loslassen (gedrückt halten zählt einmal).
+// In Eingabefeldern und offenen Dialogen bleibt sie normal.
+const leertaste = (e) => e.code === 'Space' || e.key === ' ';
+const tastenFrei = (e) => !(e.target.closest && e.target.closest('input, textarea, select, [contenteditable], dialog[open]'));
+document.addEventListener('keydown', (e) => {
+  if (leertaste(e) && tastenFrei(e)) e.preventDefault();
+}, true);
+document.addEventListener('keyup', (e) => {
+  if (!leertaste(e) || !tastenFrei(e)) return;
+  e.preventDefault();
+  if (aktiv && !document.querySelector('dialog[open]')) tastenKlick();
+}, true);
 
 // Gedrückt gehaltene Tasten sollen nicht im Laden dauernd kaufen
 document.addEventListener('keydown', (e) => {
-  if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.laden')) e.preventDefault();
+  if (e.repeat && e.key === 'Enter' && e.target.closest && e.target.closest('.laden')) e.preventDefault();
 }, true);
 
 document.querySelectorAll('.menge button').forEach((b) => {
@@ -1323,7 +1653,7 @@ function nameDialog() {
   $('#dlg-name').showModal();
   $('#feld-name').select();
 }
-$('#btn-name').addEventListener('click', nameDialog);
+$('#btn-name').addEventListener('click', () => (G ? optionenOeffnen() : nameDialog()));
 $('#btn-name2').addEventListener('click', () => { $('#dlg-beste').close(); nameDialog(); });
 $('#btn-name-zufall').addEventListener('click', () => { $('#feld-name').value = zufallsName(); $('#feld-name').focus(); });
 $('#form-name').addEventListener('submit', (e) => {
@@ -1334,21 +1664,47 @@ $('#form-name').addEventListener('submit', (e) => {
     return;
   }
   S.spieler.name = n;
-  setText(el.name, n);
+  gruppeZeichnen();
   speichern();
   melden(true);
 });
 
 const optMeldung = $('#optionen-meldung');
 const loeschen = $('#btn-loeschen');
-$('#btn-optionen').addEventListener('click', () => {
+function optionenOeffnen() {
   optMeldung.textContent = '';
   $('#sync-meldung').textContent = lbAktiv() ? '' : 'Sync ist gerade nicht verfügbar.';
+  gruppeMeldung.textContent = lbAktiv() ? '' : 'Gruppen sind gerade nicht verfügbar.';
   syncCodeZeichnen();
   tonZeichnen();
   loeschen.classList.remove('scharf');
   loeschen.textContent = 'Alles löschen';
+  $('#mitglieder')._k = null;
   $('#dlg-optionen').showModal();
+  gruppeTeilZeichnen();
+}
+$('#btn-optionen').addEventListener('click', optionenOeffnen);
+$('#btn-gruppe-gruenden').addEventListener('click', gruppeGruenden);
+$('#feld-gruppe-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') gruppeGruenden(); });
+$('#btn-gruppe-beitreten').addEventListener('click', gruppeBeitreten);
+$('#feld-gruppe-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') gruppeBeitreten(); });
+$('#btn-gruppe-kopieren').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(syncAnzeige(G.code)); gruppeMeldung.textContent = 'Code kopiert.'; }
+  catch (e) { gruppeMeldung.textContent = 'Kopieren geht hier nicht. Schreib den Code ab.'; }
+});
+const verlassenKnopf = $('#btn-gruppe-verlassen');
+verlassenKnopf.addEventListener('click', () => {
+  if (!verlassenKnopf.classList.contains('scharf')) {
+    verlassenKnopf.classList.add('scharf');
+    verlassenKnopf.textContent = 'Wirklich verlassen?';
+    setTimeout(() => { verlassenKnopf.classList.remove('scharf'); verlassenKnopf.textContent = 'Gruppe verlassen'; }, 4000);
+    return;
+  }
+  verlassenKnopf.classList.remove('scharf');
+  verlassenKnopf.textContent = 'Gruppe verlassen';
+  gruppeVerlassen(true);
+  gruppeTeilZeichnen();
+  gruppeMeldung.textContent = 'Du spielst wieder deinen eigenen Semmelstand.';
 });
 $('#btn-sync-kopieren').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(syncAnzeige(S.syncCode)); $('#sync-meldung').textContent = 'Code kopiert.'; }
@@ -1416,7 +1772,7 @@ el.neu.addEventListener('click', () => {
 $('#btn-neu-ja').addEventListener('click', () => { $('#dlg-neu').close(); neuAufsperren(); });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { speichern(); syncHoch('sofort'); } else { schritt(); syncRunter(); }
+  if (document.hidden) { speichern(); syncHoch('sofort'); gruppeAbgleich(true); } else { schritt(); syncRunter(); gruppeZuletzt = 0; }
 });
 addEventListener('pagehide', speichern);
 
@@ -1439,7 +1795,7 @@ function allesNeu() {
   mengeZeichnen();
   tonZeichnen();
   tonEinstellen();
-  setText(el.name, S.spieler.name);
+  gruppeZeichnen();
   allesZeichnen();
   buffsZeichnen();
   neuZeichnen();
@@ -1447,6 +1803,7 @@ function allesNeu() {
 }
 
 laden();
+gruppeLaden();
 produzentenBauen();
 reihenBauen();
 allesNeu();
@@ -1454,7 +1811,7 @@ allesNeu();
 // Zeit seit dem letzten Speichern voll nachrechnen, auch wenn der Tab nur kurz zu war
 const weg = Date.now() - S.gespeichert;
 zuletzt = Date.now();
-if (weg > 1000 && D.basis > 0) {
+if (!G && weg > 1000 && D.basis > 0) {
   const menge = D.basis * (weg / 1000);
   verdienen(menge);
   if (weg > 60000) {
@@ -1472,12 +1829,13 @@ stempelPruefen();
 zaehlerZeichnen();
 document.title = `Wurstsemmeln: ${kurzAb(S.bank)}`;
 setTimeout(() => melden(true), 3000);
-(S.altCode ? codeUmziehen() : syncRunter()).then(() => syncHoch());
+if (G) gruppeAbgleich();
+else (S.altCode ? codeUmziehen() : syncRunter()).then(() => syncHoch());
 
 // Für Tests
 window.Wurstsemmel = {
   get S() { return S; }, set S(v) { S = pruefen(v); allesNeu(); },
-  D: () => D, zahl, kurz, allesNeu, proSekunde, klickRate,
+  D: () => D, zahl, kurz, allesNeu, proSekunde, klickRate, get G() { return G; }, gruppeAbgleich,
   goldJetzt: () => { naechstesGold = 0; goldPruefen(); }, semmelregen,
   goldEffekt: (r) => { goldEffekt(r, innerWidth / 2, innerHeight / 2); allesZeichnen(); },
 };
