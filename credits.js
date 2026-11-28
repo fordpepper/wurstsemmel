@@ -1,14 +1,7 @@
 // Bildnachweise: alle Fotos von Wikimedia Commons, zugeschnitten, verkleinert oder als Textur verwendet.
 window.BILDNACHWEISE = [
  {
-  "wofuer": "Die Wurstsemmel (Foto) und der Semmelregen",
-  "titel": "Sandwich wurstbrot-wurstbroetchen 2871.JPG",
-  "urheber": "Philippus01",
-  "lizenz": "CC BY-SA 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Sandwich_wurstbrot-wurstbroetchen_2871.JPG"
- },
- {
-  "wofuer": "Kaisersemmel-Oberfläche der 3D-Semmel",
+  "wofuer": "Kruste der 3D-Semmel",
   "titel": "Kaisersemmel-.jpg",
   "urheber": "Kobako",
   "lizenz": "CC BY-SA 2.5",
@@ -27,13 +20,6 @@ window.BILDNACHWEISE = [
   "urheber": "Julian Herzog",
   "lizenz": "CC BY 4.0",
   "url": "https://commons.wikimedia.org/wiki/File:Bamboo_cutting_board_surface_texture_2014_01.jpg"
- },
- {
-  "wofuer": "Goldenes Gurkerl",
-  "titel": "Polish style pickled cucumbers IMGP0464.jpg",
-  "urheber": "Nikodem Nijaki",
-  "lizenz": "CC BY-SA 3.0",
-  "url": "https://commons.wikimedia.org/wiki/File:Polish_style_pickled_cucumbers_IMGP0464.jpg"
  },
  {
   "wofuer": "Lehrling",

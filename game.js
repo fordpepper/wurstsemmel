@@ -136,8 +136,10 @@ function neueId() {
 }
 const neuesGeheimnis = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const SYNC_ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const neuerSyncCode = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => SYNC_ZEICHEN[b % 32]).join('');
-const syncAnzeige = (c) => c.match(/.{4}/g).join('-');
+const neuerSyncCode = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => SYNC_ZEICHEN[b % 32]).join('');
+const syncAnzeige = (c) => (c.length === 6 ? c.slice(0, 3) + '-' + c.slice(3) : c.match(/.{4}/g).join('-'));
+// Der Server nimmt Codes mit 12 Zeichen und speichert nur deren Hash: ein kurzer Code wird dafür verdoppelt
+const serverCode = (c) => (c.length === 6 ? c + c : c);
 const zufallsName = () => `${zufall(T.namen.adj)} ${zufall(T.namen.nomen)} ${10 + Math.floor(Math.random() * 90)}`;
 
 const neuerStand = () => ({
@@ -150,10 +152,10 @@ const neuerStand = () => ({
   nacht: false, frueh: false, wochenende: false,
   beginn: Date.now(), laufBeginn: Date.now(),
   gespeichert: Date.now(),
-  ton: true, menge: 1,
+  geraeusche: true, musik: true, menge: 1,
   buffs: [], kassa: [],
   spieler: { id: neueId(), geheim: neuesGeheimnis(), name: zufallsName() },
-  syncCode: neuerSyncCode(),
+  syncCode: neuerSyncCode(), altCode: '',
 });
 
 let S = neuerStand();
@@ -172,12 +174,18 @@ function pruefen(o) {
   n.buffs = Array.isArray(n.buffs) ? n.buffs.filter((b) => b && b.bis > Date.now()) : [];
   n.kassa = Array.isArray(n.kassa) ? n.kassa.slice(-30) : [];
   n.menge = [1, 10, 100].includes(n.menge) ? n.menge : 1;
-  n.ton = n.ton !== false;
+  // ältere Spielstände hatten nur einen Schalter für alles
+  if (!('geraeusche' in o) && o.ton === false) { n.geraeusche = false; n.musik = false; }
+  n.geraeusche = n.geraeusche !== false;
+  n.musik = n.musik !== false;
   ['nacht', 'frueh', 'wochenende'].forEach((k) => { n[k] = n[k] === true; });
   const sp = o.spieler;
   if (!sp || typeof sp.id !== 'string' || typeof sp.geheim !== 'string') n.spieler = neuerStand().spieler;
   else n.spieler = { id: sp.id, geheim: sp.geheim, name: nameOk(sp.name) ? sp.name.trim() : zufallsName() };
-  if (typeof n.syncCode !== 'string' || !/^[A-Z0-9]{12}$/.test(n.syncCode)) n.syncCode = neuerSyncCode();
+  // Früher hatte der Sync-Code 12 Zeichen. So einer wird beim Start auf einen kurzen umgezogen.
+  if (typeof n.syncCode === 'string' && /^[A-Z0-9]{12}$/.test(n.syncCode)) { n.altCode = n.syncCode; n.syncCode = neuerSyncCode(); }
+  if (typeof n.syncCode !== 'string' || !/^[A-Z0-9]{6}$/.test(n.syncCode)) n.syncCode = neuerSyncCode();
+  if (typeof n.altCode !== 'string' || !/^[A-Z0-9]{12}$/.test(n.altCode)) n.altCode = '';
   n.v = VERSION;
   return n;
 }
@@ -312,69 +320,9 @@ function dauerNom(ms) {
 
 /* ================= Ton ================= */
 
-let ac = null;
-let rauschen = null;
-function audio() {
-  if (!S.ton) return null;
-  if (!ac) {
-    try {
-      ac = new (window.AudioContext || window.webkitAudioContext)();
-      const len = ac.sampleRate * 0.25;
-      rauschen = ac.createBuffer(1, len, ac.sampleRate);
-      const d = rauschen.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      ac._out = ac.createGain(); ac._out.gain.value = 0.5; ac._out.connect(ac.destination);
-    } catch (e) { return null; }
-  }
-  if (ac.state === 'suspended') ac.resume();
-  return ac;
-}
-
-function knusper() {
-  const a = audio(); if (!a) return;
-  const t = a.currentTime;
-  const bisse = 2 + (Math.random() < 0.5 ? 1 : 0);
-  for (let k = 0; k < bisse; k++) {
-    const t0 = t + k * (0.018 + Math.random() * 0.02);
-    const q = a.createBufferSource(); q.buffer = rauschen;
-    q.playbackRate.value = 0.8 + Math.random() * 0.5;
-    const f = a.createBiquadFilter(); f.type = 'bandpass';
-    f.frequency.value = 1400 + Math.random() * 2600; f.Q.value = 0.9;
-    const g = a.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.32 - k * 0.07, t0 + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05 + Math.random() * 0.03);
-    q.connect(f).connect(g).connect(a._out);
-    q.start(t0, Math.random() * 0.15, 0.1);
-  }
-}
-function ton(freqs, typ = 'triangle', abstand = 0.07, laenge = 0.35, laut = 0.16) {
-  const a = audio(); if (!a) return;
-  const t = a.currentTime;
-  freqs.forEach((fr, i) => {
-    const o = a.createOscillator(); o.type = typ; o.frequency.value = fr;
-    const g = a.createGain();
-    const t0 = t + i * abstand;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(laut, t0 + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + laenge);
-    o.connect(g).connect(a._out);
-    o.start(t0); o.stop(t0 + laenge + 0.05);
-  });
-}
-const kassaTon = () => ton([1318.5, 1975.5], 'triangle', 0.06, 0.28, 0.12);
-const kassaKlein = () => ton([987.8, 1318.5], 'sine', 0.05, 0.2, 0.1);
-const goldTon = () => ton([784, 988, 1175, 1568], 'sine', 0.06, 0.5, 0.12);
-const fangTon = () => ton([1568 + Math.random() * 300], 'sine', 0, 0.12, 0.08);
-function stempelTon() {
-  const a = audio(); if (!a) return;
-  const t = a.currentTime;
-  const q = a.createBufferSource(); q.buffer = rauschen;
-  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
-  const g = a.createGain();
-  g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-  q.connect(f).connect(g).connect(a._out); q.start(t, 0, 0.15);
-}
+// Geräusche und Musik kommen aus ton.js
+const Ton = window.Ton;
+const tonEinstellen = () => Ton.einstellen({ geraeusche: S.geraeusche, musik: S.musik });
 
 /* ================= Oberfläche ================= */
 
@@ -386,7 +334,10 @@ const el = {
   reihen: $('#reihen'), reihenLeer: $('#reihen-leer'),
   neu: $('#btn-neu'), ton: $('#btn-ton'), name: $('#spielername'), tipp: $('#tipp'),
 };
+// Nur ändern, was sich wirklich ändert: spart Neuberechnungen im Browser
 function setText(n, t) { if (n._t !== t) { n.textContent = t; n._t = t; } }
+function setAttr(n, k, v) { const m = '_' + k; if (n[m] !== v) { n.setAttribute(k, v); n[m] = v; } }
+function setBreite(n, v) { if (n._w !== v) { n.style.width = v; n._w = v; } }
 
 const beschreibung = (p) => T.beschreibung[p.id];
 
@@ -427,11 +378,11 @@ function produzentenZeichnen() {
     const k = S.menge;
     const kosten = preis(p, k);
     const leistbar = zustand === 'offen' && S.bank >= kosten;
-    z.b.setAttribute('aria-disabled', leistbar ? 'false' : 'true');
+    setAttr(z.b, 'aria-disabled', leistbar ? 'false' : 'true');
     setText(z.stueck, S.owned[p.i] ? nf0.format(S.owned[p.i]) : '');
     setText(z.preis, kurz(kosten));
     setText(z.info, zustand === 'offen' ? `${beschreibung(p)} +${rate(D.proStueck[p.i])}/s` : 'Mach mehr Wurstsemmeln.');
-    z.b.setAttribute('aria-label', zustand === 'offen'
+    setAttr(z.b, 'aria-label', zustand === 'offen'
       ? `${p.name}, ${S.owned[p.i]} gekauft. ${k} Stück kosten ${kurz(kosten)} Wurstsemmeln.`
       : 'Noch nicht freigeschaltet');
   });
@@ -460,9 +411,27 @@ function upsZeichnen() {
       el.ups.append(b);
     }
     el.upsBereich.hidden = frei.length === 0;
+    upsKlappen();
   }
-  for (const b of el.ups.children) b.setAttribute('aria-disabled', S.bank >= AKTION[b.dataset.id].kosten ? 'false' : 'true');
+  for (const b of el.ups.children) setAttr(b, 'aria-disabled', S.bank >= AKTION[b.dataset.id].kosten ? 'false' : 'true');
 }
+
+// Viele Verbesserungen: nur zwei Reihen zeigen, damit der Laden nicht zu scrollen beginnt
+const upsMehr = $('#btn-ups-mehr');
+let upsOffen = false;
+function upsKlappen() {
+  const erste = el.ups.firstElementChild;
+  if (!erste || !erste.offsetHeight) { upsMehr.hidden = true; return; }
+  el.ups.style.setProperty('--kachel', erste.offsetHeight + 'px');
+  el.ups.classList.add('offen');
+  const reihen = Math.round((el.ups.scrollHeight + 5) / (erste.offsetHeight + 5));
+  el.ups.classList.toggle('offen', upsOffen);
+  upsMehr.hidden = reihen <= 2;
+  upsMehr.textContent = upsOffen ? 'Weniger zeigen' : `Alle ${el.ups.children.length} zeigen`;
+  upsMehr.setAttribute('aria-expanded', String(upsOffen));
+}
+upsMehr.addEventListener('click', () => { upsOffen = !upsOffen; upsKlappen(); });
+addEventListener('resize', () => upsKlappen());
 
 /* --- Tooltip --- */
 
@@ -494,10 +463,10 @@ function tippProduzent(p) {
   const k = S.menge, kosten = preis(p, k);
   const je = D.proStueck[p.i], ges = proBetrieb(p.i), gesamt = proSekunde() || 1;
   const werte = `<b>+${rate(je)}</b>/s pro Stück` + (S.owned[p.i] ? `<br>Zusammen <b>${rate(ges)}</b>/s (${nf1.format(100 * ges / gesamt)} %)` : '');
-  return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt=""><div><h4>${esc(p.name)}${k > 1 ? ` <span class="tipp-art">×${k}</span>` : ''}</h4><div class="tipp-preis${S.bank < kosten ? ' zu-teuer' : ''}">${kurz(kosten)} Wurstsemmeln</div><div class="tipp-art">${nf0.format(S.owned[p.i])} gekauft</div></div></div><p>${esc(beschreibung(p))}</p><p class="tipp-werte">${werte}</p>`;
+  return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt=""><div><h4>${esc(p.name)}${k > 1 ? ` <span class="tipp-art">×${k}</span>` : ''}</h4><div class="preis${S.bank < kosten ? ' zu-teuer' : ''}">${kurz(kosten)}</div><div class="tipp-art">${nf0.format(S.owned[p.i])} gekauft</div></div></div><p>${esc(beschreibung(p))}</p><p class="tipp-werte">${werte}</p>`;
 }
 function tippAktion(a) {
-  return `<div class="tipp-kopf"><span class="tipp-icon" style="--farbe:${farbe(a)}">${iconSvg(a.icon)}</span><div><h4>${esc(a.name)}</h4><div class="tipp-preis${S.bank < a.kosten ? ' zu-teuer' : ''}">${kurz(a.kosten)} Wurstsemmeln</div></div></div><p class="tipp-wirkung">${esc(a.wirkung)}</p>`;
+  return `<div class="tipp-kopf"><span class="tipp-icon" style="--farbe:${farbe(a)}">${iconSvg(a.icon)}</span><div><h4>${esc(a.name)}</h4><div class="preis${S.bank < a.kosten ? ' zu-teuer' : ''}">${kurz(a.kosten)}</div></div></div><p class="tipp-wirkung">${esc(a.wirkung)}</p>`;
 }
 
 /* --- Betrieb: Reihen --- */
@@ -508,7 +477,6 @@ function reihenBauen() {
     const d = document.createElement('article');
     d.className = 'reihe-betrieb';
     d.hidden = true;
-    d.style.backgroundImage = `url(assets/banner/${p.id}.webp)`;
     d.innerHTML = `<div><span class="stk"></span><div><h3></h3><p></p></div></div><span class="anteil"></span>`;
     d.querySelector('h3').textContent = p.name;
     el.reihen.append(d);
@@ -521,18 +489,21 @@ function reihenZeichnen() {
   PRODUZENTEN.forEach((p) => {
     const r = reihen[p.i];
     const n = S.owned[p.i];
-    r.d.hidden = n === 0;
+    if (r.d.hidden !== (n === 0)) r.d.hidden = n === 0;
     if (!n) { r.war = 0; return; }
     irgendwer = true;
-    if (r.war === 0) { r.d.classList.remove('neu'); void r.d.offsetWidth; r.d.classList.add('neu'); }
+    if (r.war === 0) {
+      if (!r.d.style.backgroundImage) r.d.style.backgroundImage = `url(assets/banner/${p.id}.webp)`;
+      r.d.classList.remove('neu'); void r.d.offsetWidth; r.d.classList.add('neu');
+    }
     r.war = n;
     setText(r.stk, nf0.format(n));
     const ges = proBetrieb(p.i) * buffMal('prod');
     const pz = 100 * ges / gesamt;
     setText(r.p, `${rate(ges)} pro Sekunde (${pz < 0.1 ? 'unter 0,1' : nf1.format(pz)} %)`);
-    r.anteil.style.width = (100 * ges / gesamt).toFixed(1) + '%';
+    setBreite(r.anteil, (100 * ges / gesamt).toFixed(1) + '%');
   });
-  el.reihenLeer.hidden = irgendwer;
+  if (el.reihenLeer.hidden !== irgendwer) el.reihenLeer.hidden = irgendwer;
 }
 
 /* --- Zähler --- */
@@ -549,7 +520,7 @@ function rateZeichnen() {
   angezeigteRate += (ziel - angezeigteRate) * 0.35;
   if (Math.abs(ziel - angezeigteRate) < 0.05) angezeigteRate = ziel;
   setText(el.rate, rate(angezeigteRate));
-  el.rateZeile.title = `Davon ${rate(proSekunde())} vom Betrieb und ${rate(klickRate())} durch Klicken`;
+  setAttr(el.rateZeile, 'title', `Davon ${rate(proSekunde())} vom Betrieb und ${rate(klickRate())} durch Klicken`);
 }
 
 function buffsZeichnen() {
@@ -571,14 +542,14 @@ function buffsZeichnen() {
     const b = S.buffs[i];
     const rest = Math.max(0, b.bis - jetzt);
     setText(d.firstChild, `${b.name} ×${nf0.format(b.mal)}, noch ${Math.ceil(rest / 1000)} s`);
-    d.lastChild.style.width = (100 * rest / b.dauer).toFixed(1) + '%';
+    setBreite(d.lastChild, (100 * rest / b.dauer).toFixed(1) + '%');
   });
   if (S.buffs.length !== vorher) allesZeichnen();
 }
 
 function neuZeichnen() {
   const plus = neueStammkunden();
-  el.neu.hidden = plus < 1;
+  if (el.neu.hidden !== plus < 1) el.neu.hidden = plus < 1;
   if (plus >= 1) setText(el.neu, `Neu aufsperren: ${nf0.format(plus)} ${plus === 1 ? 'neuer Stammkunde' : 'neue Stammkunden'}`);
 }
 
@@ -605,7 +576,7 @@ function klick(x, y) {
   S.klicks++;
   S.klickSemmeln += w;
   klickVerlauf.push([performance.now(), w]);
-  knusper();
+  Ton.knusper();
   if (window.Semmel3D) window.Semmel3D.druck();
   el.semmel.classList.add('druck');
   clearTimeout(klick._t);
@@ -664,11 +635,11 @@ function kaufen(p) {
   if (!sichtbar(p)) return;
   const k = S.menge;
   const kosten = preis(p, k);
-  if (S.bank < kosten) return;
+  if (S.bank < kosten) { Ton.nein(); return; }
   S.bank -= kosten;
   S.owned[p.i] += k;
   kassa(`${k > 1 ? k + '× ' : ''}${p.name} gekauft`, -kosten);
-  kassaTon();
+  Ton.kauf();
   ausgabeZeigen(kosten);
   const z = zeilen[p.i];
   z.b.classList.remove('gekauft'); void z.b.offsetWidth; z.b.classList.add('gekauft');
@@ -678,11 +649,12 @@ function kaufen(p) {
 }
 
 function aktionKaufen(a) {
-  if (S.ups.includes(a.id) || S.bank < a.kosten) return;
+  if (S.ups.includes(a.id)) return;
+  if (S.bank < a.kosten) { Ton.nein(); return; }
   S.bank -= a.kosten;
   S.ups.push(a.id);
   kassa(`Verbesserung „${a.name}“`, -a.kosten);
-  kassaKlein();
+  Ton.verbesserung();
   ausgabeZeigen(a.kosten);
   tippAus();
   allesZeichnen();
@@ -708,6 +680,7 @@ function goldPruefen() {
   document.body.append(b);
   if (window.Gurkerl3D) b._aus = window.Gurkerl3D.erzeuge(b);
   goldEl = b;
+  Ton.goldDa();
   b._weg = setTimeout(() => goldWeg(b), 13000 * D.laenger);
 }
 
@@ -722,7 +695,7 @@ function goldWeg(b) {
 
 function goldGeklickt(e, b) {
   S.gold++;
-  goldTon();
+  Ton.gold();
   goldEffekt(Math.random(), e.clientX || innerWidth / 2, e.clientY || innerHeight / 2);
   goldWeg(b);
   allesZeichnen();
@@ -772,7 +745,7 @@ function semmelregen() {
       b.type = 'button';
       b.className = 'fallsemmel';
       b.setAttribute('aria-label', 'Semmel fangen');
-      b.innerHTML = '<img src="assets/semmel.webp" alt="" draggable="false">';
+      b.innerHTML = '<img src="assets/semmel-klein.webp" alt="" draggable="false">';
       const w = innerWidth < 760 ? 58 : 70;
       b.style.width = w + 'px';
       b.style.left = Math.random() * (innerWidth - w) + 'px';
@@ -790,7 +763,7 @@ function semmelregen() {
         verdienen(g);
         regenSumme += g;
         S.gefangen++;
-        fangTon();
+        Ton.fang();
         plusZeigen(e.clientX, e.clientY, '+' + kurz(g), 'gross');
         b.remove();
         clearTimeout(semmelregen._t);
@@ -808,7 +781,7 @@ function stempelPruefen() {
   for (const st of neu) S.stempel.push(st.id);
   if (neu.length === 1) meldung(`<b>Neuer Stempel:</b> ${neu[0].text} Ab jetzt 1 % mehr.`);
   else meldung(`<b>${neu.length} neue Stempel!</b> Ab jetzt ${neu.length} % mehr. Schau auf deine Stempelkarte.`);
-  stempelTon();
+  Ton.stempel();
   allesZeichnen();
 }
 
@@ -823,7 +796,7 @@ function stempelkarteZeichnen() {
     li.title = hat ? st.text : `Noch offen: ${st.text}`;
     li.setAttribute('aria-label', (hat ? 'Gestempelt: ' : 'Noch offen: ') + st.text);
     const d = document.createElement('span');
-    d.className = 'abdruck';
+    d.className = hat && st.kurz.replace(/\u00AD/g, '').length > 7 ? 'abdruck lang' : 'abdruck';
     d.style.setProperty('--dreh', ((Math.sin(i * 3.7) * 14) | 0) + 'deg');
     d.textContent = hat ? st.kurz : (i + 1);
     li.append(d);
@@ -885,8 +858,8 @@ function neuAufsperren() {
   if (plus < 1) return;
   const behalten = {
     alle: S.alle, klicks: S.klicks, klickSemmeln: S.klickSemmeln, stempel: S.stempel,
-    gold: S.gold, gefangen: S.gefangen, beginn: S.beginn, ton: S.ton, menge: S.menge,
-    nacht: S.nacht, frueh: S.frueh, wochenende: S.wochenende, kassa: S.kassa, spieler: S.spieler,
+    gold: S.gold, gefangen: S.gefangen, beginn: S.beginn, geraeusche: S.geraeusche, musik: S.musik, menge: S.menge,
+    nacht: S.nacht, frueh: S.frueh, wochenende: S.wochenende, kassa: S.kassa, spieler: S.spieler, syncCode: S.syncCode,
   };
   const verloren = S.bank;
   S = Object.assign(neuerStand(), behalten, { stamm: S.stamm + plus, neu: S.neu + 1, laufBeginn: Date.now() });
@@ -895,7 +868,7 @@ function neuAufsperren() {
   stempelPruefen();
   speichern();
   melden(true);
-  kassaTon();
+  Ton.tuer();
   meldung(`<b>Neu aufgesperrt.</b> ${nf0.format(S.stamm)} Stammkunden halten dir die Treue.`);
 }
 
@@ -964,7 +937,7 @@ async function melden(sofort) {
   // Erst ab 100 Wurstsemmeln in die Bestenliste, damit neue Geräte keine leeren Einträge anlegen
   if (!lbAktiv() || !aktiv || S.alle < 100) return;
   const jetzt = Date.now();
-  if (!sofort && jetzt - zuletztGemeldet.t < 25000) return;
+  if (!sofort && jetzt - zuletztGemeldet.t < 50000) return;
   if (Math.floor(S.alle) === zuletztGemeldet.alle && S.spieler.name === zuletztGemeldet.name) return;
   zuletztGemeldet = { alle: Math.floor(S.alle), name: S.spieler.name, t: jetzt };
   try {
@@ -1069,27 +1042,31 @@ async function eintragLoeschen(z, knopf) {
 
 let zuletztSync = { alle: -1, t: 0 };
 let syncLaeuft = false;
-async function syncHoch(erzwingen) {
-  if (!lbAktiv() || !aktiv || syncLaeuft) return;
+// modus: 'normal' (höchstens alle 2 Minuten ohne Fortschritt), 'sofort', 'erzwingen' (auch wenn der Server weiter ist)
+async function syncHoch(modus = 'normal') {
+  if (!lbAktiv() || !aktiv || syncLaeuft) return false;
   const jetzt = Date.now();
-  if (!erzwingen && Math.floor(S.alle) === zuletztSync.alle && jetzt - zuletztSync.t < 120000) return;
+  if (modus === 'normal' && Math.floor(S.alle) === zuletztSync.alle && jetzt - zuletztSync.t < 600000) return true;
   syncLaeuft = true;
+  let ok = false;
   try {
     S.gespeichert = jetzt;
     const r = await lb('rpc/stand_speichern', {
       method: 'POST', keepalive: true,
-      body: JSON.stringify({ p_code: S.syncCode, p_daten: S, p_alle: S.alle, p_erzwingen: !!erzwingen }),
+      body: JSON.stringify({ p_code: serverCode(S.syncCode), p_daten: S, p_alle: S.alle, p_erzwingen: modus === 'erzwingen' }),
     });
     if (r.ok) {
+      ok = true;
       zuletztSync = { alle: Math.floor(S.alle), t: jetzt };
-      if ((await r.json()) === 'aelter') { syncLaeuft = false; await syncRunter(); return; }
+      if ((await r.json()) === 'aelter') { syncLaeuft = false; await syncRunter(); return true; }
     }
   } catch (e) { /* offline, nächstes Mal */ }
   syncLaeuft = false;
+  return ok;
 }
 
 async function standHolen(code) {
-  const r = await lb('rpc/stand_laden', { method: 'POST', body: JSON.stringify({ p_code: code }) });
+  const r = await lb('rpc/stand_laden', { method: 'POST', body: JSON.stringify({ p_code: serverCode(code) }) });
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
@@ -1097,18 +1074,33 @@ async function standHolen(code) {
 function uebernehmen(d, code) {
   S = pruefen(d);
   S.syncCode = code;
+  S.altCode = '';
   berechnen();
   const weg = Date.now() - S.gespeichert;
-  if (weg > 60000 && D.basis > 0) verdienen(D.basis * (weg / 1000));
+  if (weg > 1000 && D.basis > 0) verdienen(D.basis * (weg / 1000));
   zuletzt = Date.now();
   allesNeu();
   speichern();
+}
+
+// Mit einem Code verbinden: wer weiter ist, dessen Spielstand gilt dann für beide
+async function verbinden(code) {
+  const d = await standHolen(code);
+  if (d && typeof d.umzug === 'string') return verbinden(d.umzug);
+  if (!d) return 'leer';
+  if ((d.alle || 0) >= S.alle) { uebernehmen(d, code); return 'uebernommen'; }
+  S.syncCode = code;
+  S.altCode = '';
+  speichern();
+  await syncHoch('erzwingen');
+  return 'hochgeladen';
 }
 
 async function syncRunter() {
   if (!lbAktiv() || !aktiv) return;
   try {
     const d = await standHolen(S.syncCode);
+    if (d && typeof d.umzug === 'string') { await verbinden(d.umzug); return; }
     if (d && (d.alle || 0) > S.alle + 1) {
       uebernehmen(d, S.syncCode);
       meldung('<b>Synchronisiert.</b> Dein Spielstand vom anderen Gerät ist jetzt auch hier.');
@@ -1116,25 +1108,38 @@ async function syncRunter() {
   } catch (e) { /* offline */ }
 }
 
+// Alter 12-Zeichen-Code: Spielstand unter dem neuen, kurzen Code ablegen und unter dem alten
+// einen Hinweis hinterlassen, damit andere Geräte automatisch mitwandern
+async function codeUmziehen() {
+  if (!S.altCode || !lbAktiv() || !aktiv) return;
+  const alt = S.altCode;
+  try {
+    const d = await standHolen(alt);
+    if (d && typeof d.umzug === 'string') { S.altCode = ''; await verbinden(d.umzug); return; }
+    if (d && (d.alle || 0) > S.alle + 1) uebernehmen(d, S.syncCode);
+    if (!(await syncHoch('erzwingen'))) return;
+    const r = await lb('rpc/stand_speichern', {
+      method: 'POST',
+      body: JSON.stringify({ p_code: alt, p_daten: { umzug: S.syncCode }, p_alle: 1e300, p_erzwingen: true }),
+    });
+    if (r.ok) { S.altCode = ''; speichern(); }
+  } catch (e) { /* nächstes Mal */ }
+}
+
 async function geraetVerbinden() {
   const meld = $('#sync-meldung');
   const code = $('#feld-sync').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 12) { meld.textContent = 'Der Code hat 12 Zeichen, zum Beispiel ABCD-EFGH-JKLM.'; return; }
-  if (code === S.syncCode) { meld.textContent = 'Das ist schon der Code von diesem Gerät.'; return; }
+  if (code.length !== 6 && code.length !== 12) { meld.textContent = 'Der Code hat 6 Zeichen, zum Beispiel ABC-DEF.'; return; }
+  if (code === S.syncCode) { meld.textContent = 'Das ist der Code von diesem Gerät. Gib ihn am anderen Gerät ein.'; return; }
   meld.textContent = 'Wird verbunden …';
   try {
-    const d = await standHolen(code);
-    if (!d) { meld.textContent = 'Zu diesem Code gibt es keinen Spielstand. Prüf den Code am anderen Gerät.'; return; }
-    if ((d.alle || 0) >= S.alle) {
-      uebernehmen(d, code);
-      meld.textContent = 'Verbunden. Du spielst jetzt mit dem Spielstand vom anderen Gerät.';
-    } else {
-      // Dieses Gerät ist weiter: unseren Stand unter dem Code ablegen
-      S.syncCode = code;
-      speichern();
-      await syncHoch(true);
-      meld.textContent = 'Verbunden. Dieses Gerät war weiter, sein Spielstand gilt jetzt für beide.';
-    }
+    const was = await verbinden(code);
+    meld.textContent = {
+      leer: 'Zu diesem Code gibt es keinen Spielstand. Prüf den Code am anderen Gerät.',
+      uebernommen: 'Verbunden. Du spielst jetzt mit dem Spielstand vom anderen Gerät.',
+      hochgeladen: 'Verbunden. Dieses Gerät war weiter, sein Spielstand gilt jetzt für beide.',
+    }[was];
+    if (was !== 'leer') $('#feld-sync').value = '';
     syncCodeZeichnen();
   } catch (e) {
     meld.textContent = 'Verbinden hat nicht geklappt. Prüf die Internetverbindung.';
@@ -1151,7 +1156,7 @@ function schritt() {
   const dt = (jetzt - zuletzt) / 1000;
   zuletzt = jetzt;
   if (dt <= 0) return;
-  // Länger als eine Minute nichts passiert (Rechner im Ruhezustand): voll nachrechnen, ohne Gurkerl-Effekte
+  // Länger als zwei Minuten nichts passiert (Rechner im Ruhezustand): voll nachrechnen, ohne Gurkerl-Effekte
   if (dt > 120) {
     const menge = D.basis * dt;
     if (menge > 0) {
@@ -1164,54 +1169,71 @@ function schritt() {
   verdienen(proSekunde() * dt);
 }
 
-function frame() {
-  schritt();
-  zaehlerZeichnen();
-  requestAnimationFrame(frame);
-}
-
+// Ein einziger Takt für alles: zehnmal pro Sekunde der Zähler, seltener der Rest
 let takte = 0;
 setInterval(() => {
   if (!aktiv) return;
   schritt();
-  takte++;
+  zaehlerZeichnen();
+  if (++takte % 3) return;
   produzentenZeichnen();
   upsZeichnen();
   buffsZeichnen();
   rateZeichnen();
   goldPruefen();
   if (tippQuelle) tippZeichnen();
-  if (takte % 4 === 0) {
+  if (takte % 12 === 0) {
     reihenZeichnen();
-    document.title = `Wurstsemmeln: ${kurzAb(S.bank)}`;
+    const titel = `Wurstsemmeln: ${kurzAb(S.bank)}`;
+    if (document.title !== titel) document.title = titel;
     stempelPruefen();
     neuZeichnen();
   }
-}, 250);
+}, 100);
 setInterval(speichern, 5000);
 setInterval(() => tickerWechseln(), 10000);
-setInterval(() => melden(false), 30000);
-setInterval(() => syncHoch(false), 30000);
+setInterval(() => melden(false), 60000);
+// Spielstand für andere Geräte: alle drei Minuten und sofort beim Wegschalten (siehe visibilitychange)
+setInterval(() => syncHoch(), 180000);
 
 /* ================= Nur ein Tab ================= */
 
+// Ein neuer Tab meldet sich, der alte speichert, hält an und gibt Bescheid; dann lädt der neue den frischen Stand
 const tabId = neueId();
 let kanal = null;
 try {
   kanal = new BroadcastChannel('wurstsemmel-clicker');
   kanal.onmessage = (e) => {
-    if (e.data && e.data.typ === 'da' && e.data.tab !== tabId && aktiv) {
+    const m = e.data || {};
+    if (m.typ === 'da' && m.tab !== tabId && aktiv) {
       speichern();
       aktiv = false;
       if (goldEl) goldEl.remove();
+      Ton.einstellen({ geraeusche: false, musik: false });
       $('#anderer-tab').hidden = false;
       document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      // den Stand gleich mitschicken: localStorage kommt im anderen Tab nicht immer sofort an
+      kanal.postMessage({ typ: 'abgegeben', an: m.tab, stand: JSON.stringify(S) });
+    } else if (m.typ === 'abgegeben' && m.an === tabId) {
+      try { S = pruefen(JSON.parse(m.stand)); } catch (err) { return; }
+      berechnen();
+      const weg = Date.now() - S.gespeichert;
+      if (weg > 0 && D.basis > 0) verdienen(D.basis * weg / 1000);
+      zuletzt = Date.now();
+      $('#dlg-zurueck').close();
+      allesNeu();
+      speichern();
     }
   };
 } catch (e) { /* alter Browser */ }
 $('#btn-hier').addEventListener('click', () => location.reload());
 
 /* ================= Eingaben ================= */
+
+// Browser spielen Ton erst nach der ersten Eingabe
+const entsperren = () => { Ton.entsperren(); removeEventListener('pointerdown', entsperren, true); removeEventListener('keydown', entsperren, true); };
+addEventListener('pointerdown', entsperren, true);
+addEventListener('keydown', entsperren, true);
 
 el.semmel.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
@@ -1248,8 +1270,9 @@ function mengeZeichnen() {
 document.querySelectorAll('.tabs button[data-tab]').forEach((b) => {
   b.addEventListener('click', () => {
     el.app.dataset.tab = b.dataset.tab;
-    document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll('.tabs button[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
     reihenZeichnen();
+    upsKlappen();
   });
 });
 
@@ -1262,15 +1285,27 @@ mehr.addEventListener('click', (e) => {
   mehr.setAttribute('aria-expanded', String(offen));
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('#menue')) menueZu(); });
-$('#menue').addEventListener('click', (e) => { if (e.target.closest('button:not(.ton)')) menueZu(); });
+$('#menue').addEventListener('click', (e) => { if (e.target.closest('button:not(.schalter)')) menueZu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menueZu(); });
 
-function tonZeichnen() { el.ton.setAttribute('aria-pressed', String(S.ton)); }
-el.ton.addEventListener('click', () => {
-  S.ton = !S.ton;
+const btnMusik = $('#btn-musik'), optMusik = $('#opt-musik'), optGeraeusche = $('#opt-geraeusche');
+function tonZeichnen() {
+  el.ton.setAttribute('aria-pressed', String(S.geraeusche));
+  btnMusik.setAttribute('aria-pressed', String(S.musik));
+  optGeraeusche.checked = S.geraeusche;
+  optMusik.checked = S.musik;
+}
+function tonSetzen(geraeusche, musik) {
+  S.geraeusche = geraeusche;
+  S.musik = musik;
   tonZeichnen();
-  if (S.ton) kassaKlein();
-});
+  tonEinstellen();
+  speichern();
+}
+el.ton.addEventListener('click', () => { tonSetzen(!S.geraeusche, S.musik); Ton.verbesserung(); });
+btnMusik.addEventListener('click', () => tonSetzen(S.geraeusche, !S.musik));
+optGeraeusche.addEventListener('change', () => tonSetzen(optGeraeusche.checked, S.musik));
+optMusik.addEventListener('change', () => tonSetzen(S.geraeusche, optMusik.checked));
 
 document.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('click', (e) => {
@@ -1281,7 +1316,6 @@ document.querySelectorAll('dialog').forEach((d) => {
 $('#btn-stempel').addEventListener('click', () => { stempelkarteZeichnen(); $('#dlg-stempel').showModal(); });
 $('#btn-statistik').addEventListener('click', () => { statistikZeichnen(); $('#dlg-statistik').showModal(); });
 $('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); besteLaden(); });
-$('#btn-beste-neu').addEventListener('click', besteLaden);
 
 function nameDialog() {
   $('#feld-name').value = S.spieler.name;
@@ -1296,7 +1330,7 @@ $('#form-name').addEventListener('submit', (e) => {
   const n = $('#feld-name').value.trim().replace(/\s+/g, ' ');
   if (!nameOk(n)) {
     e.preventDefault();
-    $('#name-meldung').textContent = 'Der Name braucht 2 bis 24 Zeichen und darf nur Buchstaben, Ziffern, Leerzeichen, Punkt und Bindestrich enthalten.';
+    $('#name-meldung').textContent = 'Erlaubt sind 2 bis 24 Buchstaben, Ziffern, Leerzeichen, Punkte und Bindestriche.';
     return;
   }
   S.spieler.name = n;
@@ -1311,6 +1345,7 @@ $('#btn-optionen').addEventListener('click', () => {
   optMeldung.textContent = '';
   $('#sync-meldung').textContent = lbAktiv() ? '' : 'Sync ist gerade nicht verfügbar.';
   syncCodeZeichnen();
+  tonZeichnen();
   loeschen.classList.remove('scharf');
   loeschen.textContent = 'Alles löschen';
   $('#dlg-optionen').showModal();
@@ -1320,31 +1355,35 @@ $('#btn-sync-kopieren').addEventListener('click', async () => {
   catch (e) { $('#sync-meldung').textContent = 'Kopieren geht hier nicht. Schreib den Code ab.'; }
 });
 $('#btn-sync-verbinden').addEventListener('click', geraetVerbinden);
-$('#btn-speichern').addEventListener('click', () => { speichern(); optMeldung.textContent = 'Gespeichert.'; });
+$('#feld-sync').addEventListener('keydown', (e) => { if (e.key === 'Enter') geraetVerbinden(); });
 $('#btn-export').addEventListener('click', async () => {
   speichern();
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
   const feld = $('#feld-import');
   try {
     await navigator.clipboard.writeText(code);
-    optMeldung.textContent = 'Der Spielstand ist in der Zwischenablage. Heb ihn gut auf.';
+    optMeldung.textContent = 'Der Spielstand ist in der Zwischenablage.';
   } catch (e) {
     feld.value = code;
     feld.select();
-    optMeldung.textContent = 'Der Spielstand steht jetzt im Feld unten. Kopier ihn von dort.';
+    optMeldung.textContent = 'Der Spielstand steht im Feld. Kopier ihn von dort.';
   }
 });
 $('#btn-import').addEventListener('click', () => {
   const code = $('#feld-import').value.trim();
-  if (!code) { optMeldung.textContent = 'Das Feld ist leer. Füg zuerst einen Spielstand ein.'; return; }
+  if (!code) { optMeldung.textContent = 'Füg zuerst einen Spielstand in das Feld ein.'; return; }
   try {
     const o = JSON.parse(decodeURIComponent(escape(atob(code))));
+    const { syncCode } = S;
     S = pruefen(o);
+    S.syncCode = syncCode;
+    S.altCode = '';
     S.gespeichert = Date.now();
     zuletzt = Date.now();
     kassa('Spielstand geladen', 0);
     allesNeu();
     speichern();
+    syncHoch('erzwingen');
     optMeldung.textContent = 'Spielstand geladen.';
   } catch (e) {
     optMeldung.textContent = 'Das ist kein gültiger Spielstand. Kopier ihn noch einmal vollständig.';
@@ -1357,14 +1396,12 @@ loeschen.addEventListener('click', () => {
     optMeldung.textContent = 'Noch einmal drücken, dann ist alles weg, auch die Stempel.';
     return;
   }
-  const { spieler, syncCode } = S;
-  S = neuerStand();
-  S.spieler = spieler;
-  S.syncCode = syncCode;
+  const { spieler, syncCode, geraeusche, musik } = S;
+  S = Object.assign(neuerStand(), { spieler, syncCode, geraeusche, musik });
   zuletzt = Date.now();
   allesNeu();
   speichern();
-  syncHoch(true);
+  syncHoch('erzwingen');
   loeschen.classList.remove('scharf');
   loeschen.textContent = 'Alles löschen';
   optMeldung.textContent = 'Alles gelöscht. Frisch aufgesperrt.';
@@ -1379,10 +1416,8 @@ el.neu.addEventListener('click', () => {
 $('#btn-neu-ja').addEventListener('click', () => { $('#dlg-neu').close(); neuAufsperren(); });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { speichern(); syncHoch(true); } else { schritt(); syncRunter(); }
+  if (document.hidden) { speichern(); syncHoch('sofort'); } else { schritt(); syncRunter(); }
 });
-
-
 addEventListener('pagehide', speichern);
 
 // Bildnachweise
@@ -1403,6 +1438,7 @@ function allesNeu() {
   el.buffs._k = null;
   mengeZeichnen();
   tonZeichnen();
+  tonEinstellen();
   setText(el.name, S.spieler.name);
   allesZeichnen();
   buffsZeichnen();
@@ -1415,24 +1451,28 @@ produzentenBauen();
 reihenBauen();
 allesNeu();
 
-// Zeit seit dem letzten Speichern voll nachrechnen
+// Zeit seit dem letzten Speichern voll nachrechnen, auch wenn der Tab nur kurz zu war
 const weg = Date.now() - S.gespeichert;
 zuletzt = Date.now();
-if (weg > 60000 && D.basis > 0) {
+if (weg > 1000 && D.basis > 0) {
   const menge = D.basis * (weg / 1000);
   verdienen(menge);
-  kassa(`Abwesend (${dauerNom(weg)})`, menge);
-  $('#zurueck-text').textContent = zufall(T.zurueck).replace('{zeit}', dauerNom(weg)).replace('{n}', mitWort(menge));
-  $('#dlg-zurueck').showModal();
+  if (weg > 60000) {
+    kassa(`Abwesend (${dauerNom(weg)})`, menge);
+    $('#zurueck-text').textContent = zufall(T.zurueck).replace('{zeit}', dauerNom(weg)).replace('{n}', mitWort(menge));
+    $('#dlg-zurueck').showModal();
+  } else if (weg > 5000) {
+    meldung(`<b>Während du weg warst:</b> +${kurzAb(menge)} ${semmelWort(menge)}.`);
+  }
 }
 speichern();
 if (kanal) kanal.postMessage({ typ: 'da', tab: tabId });
 tickerWechseln(true);
 stempelPruefen();
+zaehlerZeichnen();
 document.title = `Wurstsemmeln: ${kurzAb(S.bank)}`;
-requestAnimationFrame(frame);
 setTimeout(() => melden(true), 3000);
-syncRunter().then(() => syncHoch(false));
+(S.altCode ? codeUmziehen() : syncRunter()).then(() => syncHoch());
 
 // Für Tests
 window.Wurstsemmel = {

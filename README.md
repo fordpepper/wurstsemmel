@@ -7,7 +7,8 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 ## Was es gibt
 
 - 12 Arten von Personal und Betrieben mit je 8 Verbesserungen, dazu Beläge, Werkzeug und Verbesserungen für den ganzen Betrieb
-- Eine echte 3D-Wurstsemmel (three.js), die sich dreht, mit Fotos als Oberfläche
+- Eine 3D-Wurstsemmel mit Extrawurst und Gurkerl, die sich dreht (eigene kleine WebGL-Darstellung, ohne Bibliothek)
+- Musik, die laufend neu komponiert wird und sich auch nach Stunden nicht wiederholt, dazu Geräusche; alles live erzeugt, keine Tondateien
 - Fotos für Personal und Betriebe, Icons für die Verbesserungen (Bildnachweise im Spiel unter Optionen)
 - Goldene Gurkerl mit fünf verschiedenen Wirkungen, darunter ein Semmelregen
 - Stadtnachrichten und Sprüche aus der Schlange, die sich nach Spielstand, Tageszeit und Wochentag richten
@@ -18,7 +19,7 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Kassabuch mit den letzten Ein- und Ausgaben
 - Läuft immer nur in einem Tab, damit sich zwei Tabs nicht gegenseitig den Spielstand überschreiben
 - Online-Bestenliste mit eigenem oder zufälligem Namen; Admins können Einträge löschen
-- Auf mehreren Geräten spielen: Sync-Code unter Optionen auf dem anderen Gerät eingeben
+- Auf mehreren Geräten spielen: den 6-stelligen Code unter Optionen am anderen Gerät eingeben
 
 ## Bestenliste einrichten (Supabase)
 
@@ -30,4 +31,4 @@ Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Schrei
 
 ## Technik
 
-HTML, CSS und JavaScript ohne Framework. Nur die 3D-Semmel wird gebündelt: `src/semmel3d.src.js` wird mit esbuild samt three.js zu `semmel3d.js` (`npm i three esbuild`, dann `esbuild src/semmel3d.src.js --bundle --minify --format=esm --outfile=semmel3d.js`). Ohne WebGL zeigt das Spiel das Foto. Schriften: Archivo und Source Serif 4 (SIL Open Font License), lokal in `fonts/`. Fotos von Wikimedia Commons, Details in `credits.js`. Icons von Lucide (ISC, siehe `LICENSE-lucide.txt`).
+HTML, CSS und JavaScript ohne Framework und ohne Build-Schritt. `semmel3d.js` zeichnet Semmel und Goldenes Gurkerl mit WebGL (nur solange sichtbar, höchstens 30 Bilder pro Sekunde); ohne WebGL zeigt das Spiel ein Bild. `ton.js` erzeugt Musik und Geräusche mit der Web Audio API. Schriften: Archivo und Source Serif 4 (SIL Open Font License), auf die gebrauchten Zeichen verkleinert, in `fonts/`. Fotos von Wikimedia Commons, Details in `credits.js`. Icons von Lucide (ISC, siehe `LICENSE-lucide.txt`).
