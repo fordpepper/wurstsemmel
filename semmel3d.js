@@ -207,13 +207,22 @@ function bühne(canvas) {
     teil(N, mat) {
       if (!N.n) normalen(N);
       const anzahl = N.p.length / 3;
+      if (anzahl > 65535) throw new Error('Netz zu groß für 16-Bit-Indizes');
       const d = new Float32Array(anzahl * 9);
       for (let k = 0; k < anzahl; k++) {
         d.set([N.p[k * 3], N.p[k * 3 + 1], N.p[k * 3 + 2], N.n[k * 3], N.n[k * 3 + 1], N.n[k * 3 + 2], N.uv[k * 2], N.uv[k * 2 + 1], N.ao[k]], k * 9);
       }
       const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(N.i), gl.STATIC_DRAW);
-      teile.push({ vb, ib, anzahl: N.i.length, mat });
+      const t = { vb, ib, anzahl: N.i.length, mat };
+      teile.push(t);
+      return t;
+    },
+    entfernen(t) {
+      const i = teile.indexOf(t);
+      if (i < 0) return;
+      teile.splice(i, 1);
+      gl.deleteBuffer(t.vb); gl.deleteBuffer(t.ib);
     },
     zeichnen(M, VP, auge) {
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -259,6 +268,91 @@ function puffer(canvas, w, h, maxPixel) {
 }
 
 /* ================= Texturen aus dem Code ================= */
+
+// Wertrauschen auf einem groben Gitter, weich verbunden; x, y in [0, 1]
+function rauschen(z, gx, gy) {
+  const gr = Array.from({ length: gx * gy }, z);
+  return (x, y) => {
+    const fx = x * (gx - 1), fy = y * (gy - 1), x0 = Math.min(gx - 2, fx | 0), y0 = Math.min(gy - 2, fy | 0), u = fx - x0, v = fy - y0;
+    return (gr[y0 * gx + x0] * (1 - u) + gr[y0 * gx + x0 + 1] * u) * (1 - v) + (gr[(y0 + 1) * gx + x0] * (1 - u) + gr[(y0 + 1) * gx + x0 + 1] * u) * v;
+  };
+}
+const mischen = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// Rundes Bild für eine Scheibe: f(r, x, y) mit r = Abstand zur Mitte (1 = Rand), liefert [r, g, b]
+function scheibenBild(N, f) {
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d');
+  const bild = g.createImageData(N, N);
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    const x = (px + 0.5) / N, y = (py + 0.5) / N;
+    const farbe = f(Math.hypot(x * 2 - 1, y * 2 - 1), x, y, py * N + px);
+    const i = (py * N + px) * 4;
+    bild.data[i] = farbe[0]; bild.data[i + 1] = farbe[1]; bild.data[i + 2] = farbe[2]; bild.data[i + 3] = 255;
+  }
+  g.putImageData(bild, 0, 0);
+  return c;
+}
+// kleine runde Flecken (Fett, Löcher, Brösel): Karte mit dem Abstand zur Fleckmitte (0 bis 1), sonst -1
+function flecken(z, n, rMin, rMax, N = 256) {
+  const k = new Float32Array(N * N).fill(-1);
+  for (let j = 0; j < n; j++) {
+    const fx = z() * N, fy = z() * N, r = (rMin + z() * (rMax - rMin)) * N;
+    for (let y = Math.max(0, Math.floor(fy - r)); y <= Math.min(N - 1, Math.ceil(fy + r)); y++) {
+      for (let x = Math.max(0, Math.floor(fx - r)); x <= Math.min(N - 1, Math.ceil(fx + r)); x++) {
+        const d = Math.hypot(x + 0.5 - fx, y + 0.5 - fy) / r;
+        if (d < 1 && (k[y * N + x] < 0 || d < k[y * N + x])) k[y * N + x] = d;
+      }
+    }
+  }
+  return k;
+}
+
+// Leberkäse: rosa-beige mit feinen Poren, außen die braune Kruste vom Wecken
+function leberkasBild() {
+  const z = rng(31), n = rauschen(z, 24, 24), poren = flecken(z, 500, 0.002, 0.006);
+  return scheibenBild(256, (r, x, y, i) => {
+    const v = n(x, y);
+    if (r > 0.9) return mischen([112, 62, 32], [150, 88, 48], v);
+    let f = mischen([196, 122, 100], [212, 140, 118], v);
+    if (r > 0.84) f = mischen(f, [178, 118, 84], (r - 0.84) / 0.06);
+    if (poren[i] >= 0) f = mischen(f, [184, 120, 104], 0.6);
+    return f;
+  });
+}
+// Salami: dunkelrot, weiße Fettstücke, dünne Haut
+function salamiBild() {
+  const z = rng(41), n = rauschen(z, 32, 32), fett = flecken(z, 260, 0.005, 0.013), dunkel = flecken(z, 160, 0.005, 0.014);
+  return scheibenBild(256, (r, x, y, i) => {
+    if (r > 0.95) return [74, 34, 30];
+    let f = mischen([118, 34, 36], [146, 50, 48], n(x, y));
+    if (dunkel[i] >= 0) f = mischen(f, [96, 22, 26], 0.7);
+    const d = fett[i];
+    if (d >= 0) f = mischen([226, 196, 184], [190, 140, 130], d * d);
+    return f;
+  });
+}
+// Emmentaler: hellgelb mit Löchern (dunkler, am Rand schattig)
+function kaeseBild() {
+  const z = rng(53), n = rauschen(z, 16, 16), loecher = flecken(z, 14, 0.03, 0.075);
+  return scheibenBild(256, (r, x, y, i) => {
+    let f = mischen([236, 190, 86], [244, 204, 108], n(x, y));
+    const d = loecher[i];
+    if (d >= 0) f = mischen([170, 120, 40], [214, 164, 70], d * d);
+    return f;
+  });
+}
+// Panier: goldbraun, gröbere dunkle und helle Brösel
+function schnitzelBild() {
+  const z = rng(67), n = rauschen(z, 40, 40), m = rauschen(z, 10, 10), dunkel = flecken(z, 420, 0.004, 0.012), hell = flecken(z, 380, 0.003, 0.01);
+  return scheibenBild(256, (r, x, y, i) => {
+    let f = mischen([150, 84, 30], [198, 130, 54], n(x, y) * 0.6 + m(x, y) * 0.4);
+    if (dunkel[i] >= 0) f = mischen(f, [122, 70, 30], 0.75);
+    else if (hell[i] >= 0) f = mischen(f, [240, 196, 118], 0.7);
+    if (r > 0.94) f = mischen(f, [140, 84, 36], 0.5);
+    return f;
+  });
+}
 
 // Längs aufgeschnittenes Essiggurkerl: dünne dunkle Schale, glasiges Fleisch, Kernhaus mit zwei Reihen Kernen
 function gurkerlScheibeBild() {
@@ -509,42 +603,82 @@ async function semmelStarten() {
   }
   // rx, rz: Halbachsen; (ox, oz): Mitte; h: Höhe; dreh: Ausrichtung; welle: wie stark der Rand wellt
   function scheibe(N, o) {
-    const { rx: ax, rz: az, ox, oz, h, dreh, dicke, welle, s, lage = 0, steif = 1, falten = 9, faltTiefe = 0.03, faltS = 0.7, uv = 0 } = o;
+    const { rx: ax, rz: az, ox, oz, h, dreh, dicke, welle, s, lage = 0, steif = 1, falten = 9, faltTiefe = 0.03, faltS = 0.7, uv = 0, ecke = 0, ringe = 24, ecken = 200 } = o;
     const c = Math.cos(dreh), sn = Math.sin(dreh);
     const punkt = (a, b, unterseite) => {
       const th = b * Math.PI * 2;
-      const wl = 1 + welle * (0.05 * Math.sin(th * 3 + s) + 0.03 * Math.sin(th * 7 + s * 2) + 0.015 * Math.sin(th * 13 + s * 3));
+      let wl = 1 + welle * (0.05 * Math.sin(th * 3 + s) + 0.03 * Math.sin(th * 7 + s * 2) + 0.015 * Math.sin(th * 13 + s * 3));
+      // eckig (Käse, Leberkäse): Superellipse statt Kreis
+      if (ecke) wl *= Math.pow(Math.pow(Math.abs(Math.cos(th)), ecke) + Math.pow(Math.abs(Math.sin(th)), ecke), -1 / ecke);
       const lx = Math.cos(th) * ax * a * wl, lz = Math.sin(th) * az * a * wl;
       const [x, y, zz, ao] = lage3d(lx * c - lz * sn + ox, lx * sn + lz * c + oz, h, lage, steif, falten, faltTiefe, faltS);
       return [x, unterseite ? y - dicke : y, zz, uv + 0.5 + Math.cos(th) * a * 0.5, uv * 0.7 + 0.5 + Math.sin(th) * a * 0.5, ao * (0.82 + 0.18 * a)];
     };
-    gitter(N, 24, 200, true, (a, b) => punkt(a, b, false), () => [0, 1, 0]);
-    gitter(N, 24, 200, true, (a, b) => { const p = punkt(a, b, true); p[5] *= 0.6; return p; }, () => [0, -1, 0]);
+    gitter(N, ringe, ecken, true, (a, b) => punkt(a, b, false), () => [0, 1, 0]);
+    gitter(N, ringe, ecken, true, (a, b) => { const p = punkt(a, b, true); p[5] *= 0.6; return p; }, () => [0, -1, 0]);
     // Schnittkante
-    gitter(N, 2, 200, true, (a, b) => {
+    gitter(N, 2, ecken, true, (a, b) => {
       const p = punkt(1, b, false), q = punkt(1, b, true);
       return [p[0], p[1] + (q[1] - p[1]) * a, p[2], p[3] * 0.985 + 0.0075, p[4] * 0.985 + 0.0075, p[5] * 0.8];
     }, (x, y, zz) => [x - ox, 0, zz - oz]);
   }
-  const wurst = neuesNetz();
-  // fünf Scheiben, jede in eine andere Richtung verschoben: rundherum Wurst, an ein paar Stellen hängt sie weit heraus
-  for (let k = 0; k < 5; k++) {
-    const w = 0.5 + k * 2.51 + (z() - 0.5) * 0.4, r = 0.97 + z() * 0.05, weit = 0.1 + z() * 0.06;
-    scheibe(wurst, { rx: r, rz: r * (0.95 + z() * 0.05), ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h: 0.014 + k * 0.026, dreh: z() * 6.28, dicke: 0.02, welle: 1, s: z() * 6.28, lage: k, uv: k * 0.37 });
+  // Jeder Belag ist eine Liste aus [Netz, Material]
+  const BELAEGE = {
+    extrawurst() {
+      const z = rng(20251128);
+      const wurst = neuesNetz();
+      // fünf Scheiben, jede in eine andere Richtung verschoben: rundherum Wurst, an ein paar Stellen hängt sie weit heraus
+      for (let k = 0; k < 5; k++) {
+        const w = 0.5 + k * 2.51 + (z() - 0.5) * 0.4, r = 0.97 + z() * 0.05, weit = 0.1 + z() * 0.06;
+        scheibe(wurst, { rx: r, rz: r * (0.95 + z() * 0.05), ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h: 0.014 + k * 0.026, dreh: z() * 6.28, dicke: 0.02, welle: 1, s: z() * 6.28, lage: k, uv: k * 0.37 });
+      }
+      const gurkerl = neuesNetz();
+      // längs geschnittene Gurkerlscheiben, die seitlich herausschauen
+      [[0.35, 0.74, 0.15], [2.45, 0.72, 0.152], [4.6, 0.7, 0.148]].forEach(([w, weit, h], k) => {
+        scheibe(gurkerl, { rx: 0.56, rz: 0.16 + k * 0.012, ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h, dreh: -w + 0.15 * (z() - 0.5), dicke: 0.026, welle: 0.15, s: k * 2.1, lage: 5, steif: 9, faltTiefe: 0.006 });
+      });
+      return [[wurst, WURST], [gurkerl, GURKERL]];
+    },
+    leberkas() {
+      const N = neuesNetz();
+      scheibe(N, { rx: 1.04, rz: 0.94, ox: 0.04, oz: -0.02, h: 0.16, dreh: 0.35, dicke: 0.14, welle: 0.25, s: 1, lage: 0, steif: 40, falten: 0, faltTiefe: 0, ecke: 5 });
+      return [[N, { tex: B.textur(leberkasBild(), false), tint: [0.95, 0.86, 0.82], spec: 0.05, glanz: 20, wrap: 0.35, sss: [0.28, 0.08, 0.06] }]];
+    },
+    salami() {
+      const z = rng(77), N = neuesNetz();
+      // ein Kranz aus zehn Scheiben, die über den Rand schauen, abwechselnd oben und unten; innen ein paar mehr
+      const orte = [];
+      for (let k = 0; k < 10; k++) { const w = k * 0.628 + (z() - 0.5) * 0.2, r = 0.76 + z() * 0.06; orte.push([Math.cos(w) * r, Math.sin(w) * r, k % 2]); }
+      for (let k = 0; k < 4; k++) { const w = k * 1.57 + 0.4; orte.push([Math.cos(w) * 0.36, Math.sin(w) * 0.36, 2]); }
+      orte.forEach(([ox, oz, lage], k) => scheibe(N, { rx: 0.4 + z() * 0.03, rz: 0.4 + z() * 0.03, ox, oz, h: 0.016 + lage * 0.019, dreh: z() * 6.28, dicke: 0.015, welle: 0.2, s: z() * 6.28, lage, steif: 3, falten: 0, faltTiefe: 0, uv: k * 0.21, ringe: 12, ecken: 96 }));
+      return [[N, { tex: B.textur(salamiBild(), true), tint: [0.92, 0.84, 0.84], spec: 0.1, glanz: 30, wrap: 0.3, sss: [0.3, 0.04, 0.04] }]];
+    },
+    kaese() {
+      const N = neuesNetz();
+      scheibe(N, { rx: 0.86, rz: 0.86, ox: 0.03, oz: 0.02, h: 0.016, dreh: 0.2, dicke: 0.018, welle: 0.1, s: 1, lage: 0, steif: 1.6, falten: 0, faltTiefe: 0, ecke: 6 });
+      scheibe(N, { rx: 0.86, rz: 0.86, ox: -0.04, oz: -0.03, h: 0.04, dreh: 0.98, dicke: 0.018, welle: 0.1, s: 3, lage: 1, steif: 1.6, falten: 0, faltTiefe: 0, ecke: 6, uv: 0.41 });
+      return [[N, { tex: B.textur(kaeseBild(), true), tint: [0.94, 0.9, 0.82], spec: 0.07, glanz: 24, wrap: 0.4, sss: [0.2, 0.16, 0.03] }]];
+    },
+    schnitzel() {
+      const N = neuesNetz();
+      scheibe(N, { rx: 1.2, rz: 1.04, ox: 0.06, oz: 0.02, h: 0.07, dreh: 0.4, dicke: 0.055, welle: 2.2, s: 2, lage: 0, steif: 1.4, falten: 6, faltTiefe: 0.03 });
+      return [[N, { tex: B.textur(schnitzelBild(), false), tint: [0.92, 0.84, 0.74], spec: 0.03, glanz: 14, wrap: 0.3, detail: texKrume, poren: 0.6 }]];
+    },
+  };
+  let belagTeile = [], belagJetzt = '';
+  function belagSetzen(name) {
+    if (!BELAEGE[name]) name = 'extrawurst';
+    if (name === belagJetzt) return;
+    belagJetzt = name;
+    for (const t of belagTeile) B.entfernen(t);
+    belagTeile = BELAEGE[name]().map(([N, m]) => B.teil(N, m));
+    if (VP) zeichnen(performance.now());
   }
-
-  const gurkerl = neuesNetz();
-  // längs geschnittene Gurkerlscheiben, die seitlich herausschauen
-  [[0.35, 0.74, 0.15], [2.45, 0.72, 0.152], [4.6, 0.7, 0.148]].forEach(([w, weit, h], k) => {
-    scheibe(gurkerl, { rx: 0.56, rz: 0.16 + k * 0.012, ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h, dreh: -w + 0.15 * (z() - 0.5), dicke: 0.026, welle: 0.15, s: k * 2.1, lage: 5, steif: 9, faltTiefe: 0.006 });
-  });
 
   B.teil(oben, KRUSTE);
   B.teil(schnittOben, KRUME);
   B.teil(unten, KRUSTE);
   B.teil(schnittUnten, KRUME);
-  B.teil(wurst, WURST);
-  B.teil(gurkerl, GURKERL);
 
   /* --- Kamera und Bewegung --- */
   const auge = [0, 1.75, 4.15];
@@ -571,7 +705,8 @@ async function semmelStarten() {
   });
   knopf.addEventListener('pointerleave', () => { zielX = 0; zielZ = 0; wecken(); });
 
-  window.Semmel3D = { druck() { druckV -= 7; drall += 1.3; wecken(); } };
+  window.Semmel3D = { druck() { druckV -= 7; drall += 1.3; wecken(); }, belag: belagSetzen };
+  belagSetzen(window.SemmelBelag);
 
   function bewegen(jetzt) {
     const dt = Math.min(0.05, (jetzt - zuletzt) / 1000);

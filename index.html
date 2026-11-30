@@ -45,6 +45,7 @@
     <button type="button" id="btn-stempel">Stempelkarte</button>
     <button type="button" id="btn-beste">Bestenliste</button>
     <button type="button" id="btn-statistik">Statistik</button>
+    <button type="button" id="btn-belag">Belag</button>
     <button type="button" id="btn-optionen">Optionen</button>
     <span class="menue-rest"></span>
     <button type="button" class="schalter" id="btn-musik" aria-pressed="true" title="Musik an oder aus">
@@ -68,7 +69,10 @@
     <section class="ups-bereich" id="ups-bereich" hidden>
       <div class="laden-kopf">
         <h2 class="laden-titel">Verbesserungen</h2>
-        <button type="button" class="ups-mehr" id="btn-ups-mehr" aria-controls="ups" aria-expanded="false" hidden></button>
+        <span class="laden-knoepfe">
+          <button type="button" class="ups-mehr" id="btn-ups-mehr" aria-controls="ups" aria-expanded="false" hidden></button>
+          <button type="button" class="ups-alle" id="btn-ups-alle">Kaufen</button>
+        </span>
       </div>
       <div class="ups" id="ups"></div>
     </section>
@@ -79,6 +83,7 @@
         <button type="button" data-menge="1" aria-pressed="true">×1</button>
         <button type="button" data-menge="10" aria-pressed="false">×10</button>
         <button type="button" data-menge="100" aria-pressed="false">×100</button>
+        <button type="button" data-menge="0" aria-pressed="false" title="So viele, wie sich ausgehen">Max</button>
       </div>
     </div>
     <ul class="liste" id="produzenten"></ul>
@@ -106,6 +111,15 @@
   <ol class="stempel" id="stempel"></ol>
 </dialog>
 
+<dialog class="karte" id="dlg-belag" aria-labelledby="belag-titel">
+  <div class="karte-kopf">
+    <h2 id="belag-titel">Was kommt in die Semmel?</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <p class="karte-hinweis">Neue Beläge kommen dazu, je mehr Wurstsemmeln du machst. Sie sind nur fürs Auge.</p>
+  <ul class="belaege" id="belaege"></ul>
+</dialog>
+
 <dialog class="karte" id="dlg-statistik" aria-labelledby="statistik-titel">
   <div class="karte-kopf">
     <h2 id="statistik-titel">Statistik</h2>
@@ -131,6 +145,11 @@
   </div>
   <div class="reihe">
     <button type="button" class="aktion-knopf" id="btn-name2">Namen ändern</button>
+  </div>
+  <div class="admin" id="admin-bereich" hidden>
+    <h3 class="karte-unter">Verwalten</h3>
+    <label class="umschalter"><input type="checkbox" id="opt-pruefung"><span>Schummel-Schutz</span></label>
+    <p class="karte-klein" id="admin-meldung" role="status">Ist er an, rechnet der Server jeden Stand selbst nach. Löschen sperrt den Spieler auch.</p>
   </div>
 </dialog>
 
@@ -191,7 +210,7 @@
 
   <div id="sync-bereich">
   <h3 class="karte-unter">Auf einem anderen Gerät weiterspielen</h3>
-  <p class="karte-hinweis">Gib den Code dieses Geräts am anderen Gerät ein. Dann spielen beide mit demselben Spielstand.</p>
+  <p class="karte-hinweis">Gib den Code dieses Geräts am anderen Gerät ein. Dann spielen beide denselben Stand.</p>
   <div class="sync-zeile">
     <span class="sync-beschriftung">Dein Code</span>
     <code class="sync-code" id="sync-code">···-···</code>
@@ -207,15 +226,7 @@
 
   <div id="spielstand-bereich">
   <h3 class="karte-unter">Spielstand</h3>
-  <p class="karte-hinweis">Das Spiel speichert von selbst.</p>
-  <details class="aufklapp">
-    <summary>Spielstand als Text sichern oder laden</summary>
-    <div class="reihe">
-      <button type="button" class="aktion-knopf" id="btn-export">Als Text kopieren</button>
-      <button type="button" class="aktion-knopf" id="btn-import">Text laden</button>
-    </div>
-    <textarea id="feld-import" rows="3" spellcheck="false" aria-label="Spielstand als Text" placeholder="Hier einen kopierten Spielstand einfügen"></textarea>
-  </details>
+  <p class="karte-hinweis">Das Spiel speichert von selbst, auch am Server.</p>
   <div class="reihe">
     <button type="button" class="aktion-knopf gefahr" id="btn-loeschen">Alles löschen</button>
   </div>

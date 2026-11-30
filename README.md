@@ -21,16 +21,19 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Online-Bestenliste mit eigenem oder zufälligem Namen; Admins können Einträge löschen
 - Auf mehreren Geräten spielen: den 6-stelligen Code unter Optionen am anderen Gerät eingeben
 - Gruppen: mehrere Leute mit eigenem Namen klicken an derselben Semmel und kaufen gemeinsam ein; Gruppen stehen auch in der Bestenliste
+- Spielstände liegen am Server, der selbst nachrechnet (Produktion, Preise, Klicks, Goldene Gurkerl): Punkte lassen sich nicht im Browser verändern. Admins können den Schutz aus- und einschalten und Spieler löschen und sperren
+- Fünf Beläge zum Freispielen: Extrawurst, Leberkäse, Salami, Emmentaler, Schnitzel
+- Kaufen in Mengen von 1, 10, 100 oder so viele, wie sich ausgehen; alle leistbaren Verbesserungen auf einmal
 - Leertaste klickt die Semmel (beim Loslassen)
 - Alles liegt auf einem Schneidbrett aus Buche, das das Spiel selbst mitbringt
 
 ## Bestenliste einrichten (Supabase)
 
 1. Auf https://supabase.com ein kostenloses Projekt anlegen.
-2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase.sql` einfügen und **Run** drücken. Bestehende Projekte bekommen Admin und Sync mit `supabase-update.sql`, Gruppen mit `supabase-gruppen.sql`.
+2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase.sql` einfügen und **Run** drücken. Danach `supabase-update.sql` (Admin) und `supabase-server.sql` (Spielstände am Server, Gruppen, neue Bestenliste).
 3. Unter **Project Settings → API** die *Project URL* und den *anon public* Schlüssel kopieren und in `config.js` eintragen.
 
-Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Schreiben geht nur über die Funktion `punkte_melden`, die Namen prüft, zu häufige Meldungen ignoriert und unplausible Sprünge ablehnt. Ganz betrugssicher ist eine Bestenliste für ein Spiel, das im Browser läuft, nie.
+Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Der Browser meldet nur, was passiert ist (Klicks, Käufe, Goldene Gurkerl); `stand_tun` rechnet daraus selbst, begrenzt Klicks auf 20 pro Sekunde und Gurkerl auf eines alle 25 Sekunden. Ein Autoklicker im Rahmen dieser Grenzen bleibt möglich.
 
 ## Technik
 
