@@ -378,7 +378,8 @@ begin
     begin
       select b.semmeln * 1.02 + 1e6 into grenze from public.bestenliste b
        where b.id = p_spieler and b.geheim_hash = encode(digest(p_geheim, 'sha256'), 'hex');
-      grenze := case when public.pruefung_an() then coalesce(grenze, 1e7) else 1e300 end;
+      -- höchstens 100 Billionen: so viel hat ehrlich noch niemand (der Höchste hatte 4 Billionen)
+      grenze := case when public.pruefung_an() then least(coalesce(grenze, 1e7), 1e14) else 1e300 end;
       alle := least(greatest(0, coalesce((p_import->>'alle')::float8, 0)), grenze);
       lauf := least(greatest(0, coalesce((p_import->>'lauf')::float8, 0)), alle);
       bank := least(greatest(0, coalesce((p_import->>'bank')::float8, 0)), lauf);
@@ -743,10 +744,10 @@ grant execute on function public.admin_pruefung(uuid, text, boolean) to anon, au
 revoke all on function public.pruefung_an() from public, anon, authenticated;
 
 /* ---------- Geschummelte Einträge der alten Bestenliste ---------- */
--- Matej und SchnitzelTerminator67: rund 100.000 Mal so viel wie der höchste ehrliche Stand, in zwei Tagen
--- nicht zu schaffen. Sie werden gelöscht und gesperrt. Wer das nicht will: diese zwei Zeilen vor dem Ausführen löschen.
-delete from public.bestenliste where id in ('a77a76a8-673f-4885-8f37-c58fbb4fd69f', 'ac9ce64e-924d-45fb-acbe-98f1a0b39e67');
-insert into public.gesperrt (spieler) values ('a77a76a8-673f-4885-8f37-c58fbb4fd69f'), ('ac9ce64e-924d-45fb-acbe-98f1a0b39e67') on conflict do nothing;
+-- Matej, SchnitzelTerminator67 und Drachenlord: 100.000 Mal bis unendlich viel mehr als der höchste ehrliche Stand.
+-- Sie werden gelöscht und gesperrt. Wer das nicht will: diese zwei Zeilen vor dem Ausführen löschen.
+delete from public.bestenliste where id in ('a77a76a8-673f-4885-8f37-c58fbb4fd69f', 'ac9ce64e-924d-45fb-acbe-98f1a0b39e67', 'c428c411-195b-4b04-9274-a2dfed864dd5');
+insert into public.gesperrt (spieler) values ('a77a76a8-673f-4885-8f37-c58fbb4fd69f'), ('ac9ce64e-924d-45fb-acbe-98f1a0b39e67'), ('c428c411-195b-4b04-9274-a2dfed864dd5') on conflict do nothing;
 
 /* ---------- Chat ---------- */
 -- Ein Kanal für alle und einer pro Gruppe. Höchstens eine Nachricht alle 3 Sekunden, 200 Zeichen.
