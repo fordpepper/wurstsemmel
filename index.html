@@ -168,6 +168,10 @@
     <h3 class="karte-unter">Verwalten</h3>
     <label class="umschalter"><input type="checkbox" id="opt-pruefung"><span>Schummel-Schutz</span></label>
     <p class="karte-klein" id="admin-meldung" role="status">Ist er an, rechnet der Server jeden Stand selbst nach. Löschen sperrt den Spieler auch.</p>
+    <div class="reihe">
+      <button type="button" class="aktion-knopf" id="btn-neuladen">Alle Spiele neu laden</button>
+    </div>
+    <p class="karte-klein">Lädt bei allen, die gerade spielen, die Seite neu, zum Beispiel nach einem Update. Dauert bis zu 15 Sekunden.</p>
   </div>
 </dialog>
 
@@ -180,10 +184,38 @@
     <p class="karte-hinweis">Steht über der Theke und in der Bestenliste. 2 bis 24 Zeichen.</p>
     <label class="feld-label" for="feld-name">Name</label>
     <input id="feld-name" maxlength="24" autocomplete="off" spellcheck="false">
+    <label class="feld-label" for="feld-marke">Dein Schild <span class="feld-zusatz">(freiwillig, bis 16 Zeichen)</span></label>
+    <input id="feld-marke" maxlength="16" autocomplete="off" spellcheck="false" placeholder="zum Beispiel Semmelfan">
+    <p class="karte-klein">Steht neben deinem Namen in der Bestenliste und im Chat.</p>
     <p class="karte-klein" id="name-meldung" role="status"></p>
     <div class="reihe">
       <button type="submit" class="aktion-knopf haupt">Speichern</button>
       <button type="button" class="aktion-knopf" id="btn-name-zufall">Zufälliger Name</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="karte" id="dlg-schild" aria-labelledby="schild-titel">
+  <form method="dialog" id="form-schild">
+    <div class="karte-kopf">
+      <h2 id="schild-titel">Schild vergeben</h2>
+      <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+    </div>
+    <p class="karte-hinweis">Für <b id="schild-wer"></b>. Das Schild kann nur ein Admin ändern.</p>
+    <label class="feld-label" for="feld-schild">Text</label>
+    <input id="feld-schild" maxlength="16" autocomplete="off" placeholder="zum Beispiel VIP">
+    <div class="farben" role="radiogroup" aria-label="Farbe">
+      <label><input type="radio" name="schild-farbe" value="gold" checked><span class="marke marke-farbe-gold">Gold</span></label>
+      <label><input type="radio" name="schild-farbe" value="rot"><span class="marke marke-farbe-rot">Rot</span></label>
+      <label><input type="radio" name="schild-farbe" value="gruen"><span class="marke marke-farbe-gruen">Grün</span></label>
+      <label><input type="radio" name="schild-farbe" value="blau"><span class="marke marke-farbe-blau">Blau</span></label>
+      <label><input type="radio" name="schild-farbe" value="lila"><span class="marke marke-farbe-lila">Lila</span></label>
+      <label><input type="radio" name="schild-farbe" value="schwarz"><span class="marke marke-farbe-schwarz">Schwarz</span></label>
+    </div>
+    <p class="karte-klein" id="schild-meldung" role="status"></p>
+    <div class="reihe">
+      <button type="submit" class="aktion-knopf haupt">Vergeben</button>
+      <button type="button" class="aktion-knopf gefahr" id="btn-schild-weg">Schild entfernen</button>
     </div>
   </form>
 </dialog>

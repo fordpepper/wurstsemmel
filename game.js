@@ -206,7 +206,7 @@ function pruefen(o) {
   ['nacht', 'frueh', 'wochenende'].forEach((k) => { n[k] = n[k] === true; });
   const sp = o.spieler;
   if (!sp || typeof sp.id !== 'string' || typeof sp.geheim !== 'string') n.spieler = neuerStand().spieler;
-  else n.spieler = { id: sp.id, geheim: sp.geheim, name: nameOk(sp.name) ? sp.name.trim() : zufallsName() };
+  else n.spieler = { id: sp.id, geheim: sp.geheim, name: nameOk(sp.name) ? sp.name.trim() : zufallsName(), marke: typeof sp.marke === 'string' ? sp.marke.slice(0, 16) : '' };
   if (typeof n.syncCode !== 'string' || !/^[A-Z0-9]{6}$/.test(n.syncCode)) n.syncCode = neuerSyncCode();
   n.v = VERSION;
   return n;
@@ -1152,7 +1152,17 @@ async function melden(sofort) {
 }
 
 // Kleine Schilder neben dem Namen: Level mit Titel, Admin, Gruppe, du
-function marken(tr, semmeln, { du = false, admin = false, gruppe = null } = {}) {
+// eigene und vom Admin vergebene Schilder ([{ t, f, a }])
+function schilder(box, liste) {
+  for (const m of liste || []) {
+    const x = document.createElement('span');
+    x.className = 'marke ' + (m.a ? 'marke-farbe-' + m.f : 'marke-eigen');
+    x.textContent = m.t;
+    if (m.a) x.title = 'Vom Admin vergeben';
+    box.append(x);
+  }
+}
+function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null } = {}) {
   const box = document.createElement('span');
   box.className = 'marken';
   const marke = (text, klasse, titelText) => {
@@ -1165,6 +1175,7 @@ function marken(tr, semmeln, { du = false, admin = false, gruppe = null } = {}) 
   const n = level(semmeln);
   marke(`Lv ${n} · ${titel(n)}`, 'marke-level marke-l' + Math.min(6, Math.floor(n / 5)), `Level ${n}`);
   if (admin) marke('Admin', 'marke-admin');
+  schilder(box, eigene);
   if (gruppe !== null) marke(`Gruppe · ${gruppe}`, 'marke-gruppe');
   if (du) marke('Du', 'marke-du');
   tr.children[1].append(box);
@@ -1205,9 +1216,18 @@ async function besteLaden() {
       const ichs = z.id === meineId;
       if (ichs) ichDrin = true;
       const tr = zeile(i + 1, z.name, z.semmeln, z.pro_sekunde, ichs ? 'ich' : '');
-      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null });
+      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken });
       if (istAdmin) {
         const td = document.createElement('td');
+        td.className = 'verwalten';
+        if (z.mitglieder === null || z.mitglieder === undefined) {
+          const s1 = document.createElement('button');
+          s1.type = 'button';
+          s1.className = 'loeschen schild';
+          s1.textContent = 'Schild';
+          s1.addEventListener('click', () => schildDialog(z.name, { p_stand: z.id, p_nachricht: null }));
+          td.append(s1);
+        }
         if (!ichs) {
           const b = document.createElement('button');
           b.type = 'button';
@@ -1260,6 +1280,52 @@ optPruefung.addEventListener('change', async () => {
   }
 });
 
+// Admin: Schild vergeben
+let schildZiel = null;
+function schildDialog(name, ziel) {
+  schildZiel = ziel;
+  $('#schild-wer').textContent = name;
+  $('#feld-schild').value = '';
+  $('#schild-meldung').textContent = '';
+  $('#dlg-schild').showModal();
+  $('#feld-schild').focus();
+}
+async function schildSenden(text) {
+  const farbe = (document.querySelector('input[name="schild-farbe"]:checked') || {}).value || 'gold';
+  try {
+    await rpc('admin_marke', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, ...schildZiel, p_text: text, p_farbe: farbe }).then(antwort);
+    $('#dlg-schild').close();
+    meldung(text ? `<b>Schild vergeben:</b> ${esc(text)}` : '<b>Schild entfernt.</b>');
+    if ($('#dlg-beste').open) besteLaden();
+    if (chat.offen) { chat.liste[chat.kanal] = []; chat.letzte[chat.kanal] = 0; chatLaden(); }
+  } catch (e) { $('#schild-meldung').textContent = 'Hat nicht geklappt. Ist der Server-Teil eingerichtet?'; }
+}
+$('#form-schild').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('#feld-schild').value.trim();
+  if (!t) { $('#schild-meldung').textContent = 'Schreib zuerst, was draufstehen soll.'; return; }
+  schildSenden(t);
+});
+$('#btn-schild-weg').addEventListener('click', () => schildSenden(''));
+
+// Admin: alle offenen Spiele neu laden
+const neuKnopf = $('#btn-neuladen');
+neuKnopf.addEventListener('click', async () => {
+  if (!neuKnopf.classList.contains('scharf')) {
+    neuKnopf.classList.add('scharf', 'gefahr');
+    neuKnopf.textContent = 'Wirklich bei allen neu laden?';
+    setTimeout(() => { neuKnopf.classList.remove('scharf', 'gefahr'); neuKnopf.textContent = 'Alle Spiele neu laden'; }, 4000);
+    return;
+  }
+  neuKnopf.classList.remove('scharf', 'gefahr');
+  neuKnopf.textContent = 'Alle Spiele neu laden';
+  try {
+    await rpc('admin_neuladen', { p_id: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
+    adminMeldung.textContent = 'Erledigt. Alle offenen Spiele laden in den nächsten Sekunden neu, auch dieses.';
+    zuletztAbgleich = 0;
+  } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Ist der Server-Teil eingerichtet?'; }
+});
+
 let istAdmin = false;
 async function adminPruefen() {
   try {
@@ -1268,6 +1334,7 @@ async function adminPruefen() {
   } catch (e) { istAdmin = false; }
   $('#admin-bereich').hidden = !istAdmin;
   optPruefung.disabled = lokal;
+  neuKnopf.disabled = lokal;
   if (istAdmin && lokal) adminMeldung.textContent = 'Der Schalter geht, sobald supabase-server.sql in Supabase ausgeführt ist. Bis dahin ist kein Schutz aktiv.';
   if (istAdmin && !lokal) pruefungAbfragen(null).catch(() => { optPruefung.disabled = true; });
 }
@@ -1367,6 +1434,7 @@ async function abgleich(keepalive) {
 const buffName = (art) => (art === 'prod' ? 'Gurkerl-Rausch' : art === 'klick' ? 'Mittagsansturm'
   : (PRODUZENTEN[Number(art.slice(1))] || PRODUZENTEN[0]).name.split(' ')[0] + ' im Schwung');
 
+let neuladenSeit = null;
 function standUebernehmen(d, gesendet) {
   G.id = d.id;
   G.name = d.name || G.name;
@@ -1383,6 +1451,16 @@ function standUebernehmen(d, gesendet) {
     G.mitglieder = d.mitglieder || [];
   };
   // Schummel-Schutz aus: der Browser rechnet selbst, der Server merkt sich nur den Stand
+  // Admin hat „Alle Spiele neu laden“ gedrückt
+  if (typeof d.neuladen === 'number') {
+    if (neuladenSeit === null) neuladenSeit = d.neuladen;
+    else if (d.neuladen > neuladenSeit) {
+      neuladenSeit = Infinity;
+      meldung('<b>Neue Version.</b> Das Spiel lädt gleich neu.');
+      speichern();
+      setTimeout(() => location.reload(), 1500);
+    }
+  }
   if (vertrauen()) { andereZeigen(); gruppeZeichnen(); return; }
 
   const vorStamm = S.stamm;
@@ -1661,6 +1739,7 @@ function chatZeichnen(nachUnten) {
     const marke = (text, klasse) => { const x = document.createElement('span'); x.className = 'marke ' + klasse; x.textContent = text; marken.append(x); };
     marke(`Lv ${m.level}`, 'marke-level marke-l' + Math.min(6, Math.floor(m.level / 5)));
     if (m.admin) marke('Admin', 'marke-admin');
+    schilder(marken, m.marken);
     li.querySelector('time').textContent = uhrzeit(m.zeit);
     li.querySelector('p').textContent = m.text;
     if (istAdmin && !m.mein) {
@@ -1673,6 +1752,12 @@ function chatZeichnen(nachUnten) {
         b.addEventListener('click', () => chatLoeschen(m, b, sperren));
         box.append(b);
       }
+      const sb = document.createElement('button');
+      sb.type = 'button';
+      sb.className = 'schild';
+      sb.textContent = 'Schild';
+      sb.addEventListener('click', () => schildDialog(m.name, { p_stand: null, p_nachricht: m.id }));
+      box.append(sb);
       li.append(box);
     }
     chatEl.liste.append(li);
@@ -1936,6 +2021,7 @@ $('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); b
 
 function nameDialog() {
   $('#feld-name').value = S.spieler.name;
+  $('#feld-marke').value = S.spieler.marke || '';
   $('#name-meldung').textContent = '';
   $('#dlg-name').showModal();
   $('#feld-name').select();
@@ -1951,6 +2037,17 @@ $('#form-name').addEventListener('submit', (e) => {
     return;
   }
   S.spieler.name = n;
+  const marke = $('#feld-marke').value.trim().replace(/\s+/g, ' ');
+  if (marke !== (S.spieler.marke || '')) {
+    if (marke && (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+-]{1,16}$/.test(marke) || /admin|moderat|offiziell/i.test(marke))) {
+      e.preventDefault();
+      $('#name-meldung').textContent = 'Das Schild darf Buchstaben, Ziffern und . _ ! ? & + - haben, aber nicht „Admin“.';
+      return;
+    }
+    S.spieler.marke = marke;
+    // Erst ein Abgleich, damit der Server den Spieler kennt, dann das Schild
+    if (!lokal) abgleich().then(() => rpc('marke_setzen', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_text: marke })).catch(() => {});
+  }
   gruppeZeichnen();
   speichern();
   melden(true);

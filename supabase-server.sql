@@ -242,6 +242,17 @@ revoke all on public.staende, public.staende_mitglieder from anon, authenticated
 create table if not exists public.gesperrt (spieler uuid primary key, seit timestamptz not null default now());
 create table if not exists public.einstellungen (schluessel text primary key, wert jsonb not null);
 insert into public.einstellungen values ('pruefung', 'true') on conflict do nothing;
+insert into public.einstellungen values ('neuladen', '0') on conflict do nothing;
+-- Schilder neben dem Namen: eins, das man sich selbst gibt, und eins vom Admin
+create table if not exists public.marken (
+  spieler   uuid not null,
+  von_admin boolean not null,
+  text      text not null check (char_length(text) between 1 and 16),
+  farbe     text not null default 'braun',
+  primary key (spieler, von_admin)
+);
+alter table public.marken enable row level security;
+revoke all on public.marken from anon, authenticated;
 alter table public.gesperrt enable row level security;
 alter table public.einstellungen enable row level security;
 revoke all on public.gesperrt, public.einstellungen from anon, authenticated;
@@ -627,7 +638,8 @@ begin
    where stand = r.id and spieler = p_spieler;
 
   return jsonb_build_object(
-    'id', r.id, 'allein', r.allein, 'pruefung', pruefung, 'jetzt', t1, 'name', r.name, 'bank', r.bank, 'lauf', r.lauf, 'alle', r.alle, 'version', r.version, 'rate', w.basis,
+    'id', r.id, 'allein', r.allein, 'pruefung', pruefung, 'jetzt', t1,
+    'neuladen', (select (e.wert)::text::float8 from public.einstellungen e where e.schluessel = 'neuladen'), 'name', r.name, 'bank', r.bank, 'lauf', r.lauf, 'alle', r.alle, 'version', r.version, 'rate', w.basis,
     'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen'),
     'buffs', st->'buffs', 'regen', st->'regen', 'gold', gold,
     'stand', case when r.version <> coalesce(p_version, -1) or jsonb_array_length(abgelehnt) > 0 then st else null end,
@@ -664,7 +676,9 @@ grant execute on function public.stand_verlassen(text, uuid, text) to anon, auth
 create or replace view public.bestenliste_oeffentlich as
   select s.id, s.name, s.alle as semmeln, coalesce((s.stand->>'rate')::float8, 0) as pro_sekunde, s.zeit as aktualisiert,
          case when s.allein then null else (select count(*)::integer from public.staende_mitglieder x where x.stand = s.id) end as mitglieder,
-         s.allein and exists (select 1 from public.staende_mitglieder x join public.admins a on a.id = x.spieler where x.stand = s.id) as admin
+         s.allein and exists (select 1 from public.staende_mitglieder x join public.admins a on a.id = x.spieler where x.stand = s.id) as admin,
+         case when s.allein then (select jsonb_agg(jsonb_build_object('t', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc)
+           from (select distinct on (k.von_admin) k.* from public.marken k join public.staende_mitglieder x on x.spieler = k.spieler where x.stand = s.id) k) end as marken
   from public.staende s
   where s.alle >= 100;
 revoke all on public.bestenliste_oeffentlich from anon, authenticated;
@@ -828,7 +842,9 @@ security definer
 set search_path = public, extensions
 as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'level', m.level, 'admin', m.admin, 'text', m.text,
-           'zeit', floor(extract(epoch from m.zeit) * 1000), 'mein', m.spieler = p_spieler) order by m.id), '[]'::jsonb)
+           'zeit', floor(extract(epoch from m.zeit) * 1000), 'mein', m.spieler = p_spieler,
+           'marken', (select jsonb_agg(jsonb_build_object('t', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc) from public.marken k where k.spieler = m.spieler)
+         ) order by m.id), '[]'::jsonb)
   from (select * from public.chat
         where kanal = public.chat_kanal(p_gruppe, p_spieler) and id > coalesce(p_nach, 0)
           and spieler not in (select spieler from public.gesperrt)
@@ -858,3 +874,69 @@ $$;
 revoke all on function public.chat_kanal(text, uuid) from public, anon, authenticated;
 revoke all on function public.chat_senden(uuid, text, text, text, text), public.chat_laden(uuid, text, bigint), public.admin_chat_loeschen(uuid, text, bigint, boolean) from public;
 grant execute on function public.chat_senden(uuid, text, text, text, text), public.chat_laden(uuid, text, bigint), public.admin_chat_loeschen(uuid, text, bigint, boolean) to anon, authenticated;
+
+/* ---------- Schilder und Neuladen ---------- */
+
+-- Eigenes Schild (bis 16 Zeichen, nicht „Admin“); leer löscht es
+create or replace function public.marke_setzen(p_spieler uuid, p_geheim text, p_text text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  t text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+begin
+  if not exists (select 1 from public.staende_mitglieder where spieler = p_spieler and geheim_hash = h)
+     and not exists (select 1 from public.chat_spieler where spieler = p_spieler and geheim_hash = h) then return 'unbekannt'; end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
+  if t = '' then delete from public.marken where spieler = p_spieler and not von_admin; return 'ok'; end if;
+  if t !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+-]{1,16}$' or t ~* '(admin|moderat|offiziell)' then return 'ungueltig'; end if;
+  insert into public.marken (spieler, von_admin, text, farbe) values (p_spieler, false, t, 'braun')
+    on conflict (spieler, von_admin) do update set text = excluded.text;
+  return 'ok';
+end;
+$$;
+
+-- Admin: Schild mit Farbe vergeben, für einen Eintrag der Bestenliste (Stand) oder den Schreiber einer Chat-Nachricht
+create or replace function public.admin_marke(p_id uuid, p_geheim text, p_stand uuid, p_nachricht bigint, p_text text, p_farbe text)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  t text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  if p_farbe is null or p_farbe not in ('braun', 'rot', 'gruen', 'blau', 'lila', 'gold', 'schwarz') then p_farbe := 'gold'; end if;
+  if char_length(t) > 16 then t := left(t, 16); end if;
+  if t = '' then
+    delete from public.marken where von_admin and spieler in (
+      select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht);
+  else
+    insert into public.marken (spieler, von_admin, text, farbe)
+      select z.spieler, true, t, p_farbe from (
+        select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht) z
+      on conflict (spieler, von_admin) do update set text = excluded.text, farbe = excluded.farbe;
+  end if;
+end;
+$$;
+
+-- Admin: alle offenen Spiele laden neu (zum Beispiel nach einem Update)
+create or replace function public.admin_neuladen(p_id uuid, p_geheim text)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  insert into public.einstellungen values ('neuladen', to_jsonb(floor(extract(epoch from now()) * 1000)))
+    on conflict (schluessel) do update set wert = excluded.wert;
+end;
+$$;
+
+revoke all on function public.marke_setzen(uuid, text, text), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) from public;
+grant execute on function public.marke_setzen(uuid, text, text), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) to anon, authenticated;

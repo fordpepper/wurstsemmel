@@ -749,6 +749,24 @@ p { margin: 0; }
 .marke-admin { color: #fff; background: var(--rot); }
 .marke-du { color: #fbf1e2; background: var(--gebrannt); }
 .marke-gruppe { border: 1px solid var(--kante); background: none; }
+.marke-eigen { color: var(--tinte); background: #f6e7c8; box-shadow: inset 0 0 0 1px var(--kante); }
+.marke-farbe-braun { color: #fbf1e2; background: #7a4a24; }
+.marke-farbe-gold { color: #3a2604; background: linear-gradient(90deg, #f7d873, #e3a32a); }
+.marke-farbe-rot { color: #fff; background: #c0392b; }
+.marke-farbe-gruen { color: #fff; background: #3f7a1e; }
+.marke-farbe-blau { color: #fff; background: #2f5c9e; }
+.marke-farbe-lila { color: #fff; background: #6d3d99; }
+.marke-farbe-schwarz { color: #f8d77a; background: #222; }
+.farben { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.farben label { cursor: pointer; }
+.farben input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.farben .marke { display: inline-block; padding: 4px 12px; font-size: 13px; }
+.farben input:checked + .marke { box-shadow: 0 0 0 2px var(--brett-hell), 0 0 0 4px var(--gebrannt); }
+.farben input:focus-visible + .marke { outline: 3px solid var(--gebrannt); outline-offset: 3px; }
+.feld-zusatz { font-weight: 500; color: var(--matt); }
+.beste td.verwalten { white-space: nowrap; }
+.beste td.verwalten button + button { margin-left: 4px; }
+.beste .loeschen.schild, .chat-admin .schild { color: var(--gebrannt); }
 .beste tr.nachgereiht td { border-top: 2px dashed var(--kante); }
 .beste .wer { overflow-wrap: anywhere; }
 .beste .loeschen { height: 30px; padding: 0 10px; font-size: 13px; font-weight: 650; color: var(--rot); background: none; border: 1px solid var(--kante); border-radius: 6px; }

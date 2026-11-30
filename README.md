@@ -23,6 +23,7 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Gruppen: mehrere Leute mit eigenem Namen klicken an derselben Semmel und kaufen gemeinsam ein; Gruppen stehen auch in der Bestenliste
 - Spielstände liegen am Server, der selbst nachrechnet (Produktion, Preise, Klicks, Goldene Gurkerl): Punkte lassen sich nicht im Browser verändern. Admins können den Schutz aus- und einschalten und Spieler löschen und sperren
 - Chat für alle und pro Gruppe (Admins können Nachrichten löschen und Schreiber sperren)
+- Schilder neben dem Namen: ein eigenes, dazu farbige vom Admin; Admins können alle offenen Spiele neu laden lassen
 - Level (jedes bringt 1 % mehr) mit Titeln vom Lehrbub bis zum Herrscher des Multiversums; Schilder mit Level, Admin und Gruppe in der Bestenliste
 - Elf Beläge und Semmeln zum Freispielen, von Extrawurst und Leberkäse bis Regenbogenwurst, Mozartsemmel, Weltraum-, Höllen-, Disco- und Goldsemmel
 - Kaufen in Mengen von 1, 10, 100 oder so viele, wie sich ausgehen; alle leistbaren Verbesserungen auf einmal
