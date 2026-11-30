@@ -1,6 +1,6 @@
 -- Update für den Wurstsemmel-Clicker: Spielzeit wird am Server gezählt (pro Stand, also übers Konto auf allen
--- Geräten), schnelles Klicken bringt mehr (Tempo bis ×2,5), Feedback aus dem Spiel, und in Gruppen bringt
--- jeder seine Semmeln mit.
+-- Geräten), schnelles Klicken bringt mehr (Tempo bis ×2,5), Feedback aus dem Spiel, in Gruppen kann man
+-- eigene Semmeln einzahlen (nur wenn man will), und ein Stand mit Konto lässt keine fremden Geräte herein.
 -- Für Projekte, in denen supabase-server.sql und supabase-update-2.sql schon gelaufen sind.
 -- In Supabase: SQL Editor → New query → alles einfügen → Run. Kann gefahrlos mehrmals laufen.
 
@@ -45,6 +45,10 @@ begin
     if m.geheim_hash <> h then raise exception 'Falsches Geheimnis'; end if;
   else
     if (select count(*) from public.staende_mitglieder where stand = r.id) >= 30 then raise exception 'Stand ist voll'; end if;
+    -- ein eigener Stand mit Konto lässt keine fremden Geräte mehr herein: nur übers Konto anmelden
+    if r.allein and exists (select 1 from public.konten k join public.staende_mitglieder x on x.spieler = k.spieler where x.stand = r.id) then
+      raise exception 'Geschuetzt';
+    end if;
     insert into public.staende_mitglieder (stand, spieler, geheim_hash, name, zuletzt) values (r.id, p_spieler, h, '?', now())
       returning * into m;
   end if;
@@ -284,9 +288,10 @@ revoke all on function public.feedback_senden(uuid, text, text, text), public.ad
 grant execute on function public.feedback_senden(uuid, text, text, text), public.admin_feedback(uuid, text, bigint) to anon, authenticated;
 
 /* ---------- Gruppen: eigene Semmeln mitbringen ---------- */
--- Verschiebt die Semmeln vom eigenen Stand in die Gruppe (beide müssen dem Spieler gehören). Gezählt wird das
+-- Verschiebt einen Teil der Semmeln vom eigenen Stand in die Gruppe, nur wenn man es selbst will (beide müssen dem Spieler gehören). Gezählt wird das
 -- nicht als neu gemacht (die Bestenliste ändert sich nicht), aber alle in der Gruppe können es ausgeben.
-create or replace function public.gruppe_einzahlen(p_von text, p_nach text, p_spieler uuid, p_geheim text, p_name text)
+drop function if exists public.gruppe_einzahlen(text, text, uuid, text, text);
+create or replace function public.gruppe_einzahlen(p_von text, p_nach text, p_spieler uuid, p_geheim text, p_name text, p_anteil double precision)
 returns double precision
 language plpgsql
 security definer
@@ -307,12 +312,13 @@ begin
      or not exists (select 1 from public.staende_mitglieder where stand = nach.id and spieler = p_spieler and geheim_hash = h) then
     raise exception 'Kein Mitglied';
   end if;
-  betrag := greatest(0, von.bank);
-  update public.staende set bank = 0, version = version + 1 where id = von.id;
+  -- nur so viel, wie man selbst einzahlen will (Anteil zwischen 0 und 1)
+  betrag := greatest(0, von.bank) * least(1, greatest(0, coalesce(p_anteil, 0)));
+  update public.staende set bank = bank - betrag where id = von.id;
   update public.staende set bank = bank + betrag, lauf = lauf + betrag where id = nach.id;
   update public.staende_mitglieder set beitrag = beitrag + betrag where stand = nach.id and spieler = p_spieler;
   return betrag;
 end;
 $$;
-revoke all on function public.gruppe_einzahlen(text, text, uuid, text, text) from public;
-grant execute on function public.gruppe_einzahlen(text, text, uuid, text, text) to anon, authenticated;
+revoke all on function public.gruppe_einzahlen(text, text, uuid, text, text, double precision) from public;
+grant execute on function public.gruppe_einzahlen(text, text, uuid, text, text, double precision) to anon, authenticated;

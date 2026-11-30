@@ -1623,13 +1623,8 @@ async function gruppeBetreten(code) {
   const d = await standTun(neu, [], false);
   if (!d) return 'leer';
   if (d.allein) return 'allein';
-  // die eigenen Semmeln mitbringen: dann können alle in der Gruppe sie ausgeben
-  let mit = 0;
-  if (G && G.allein && !lokal) {
-    if (G.ops.length) { await standTun(G, zumSenden(G.ops), false).catch(() => {}); G.ops = []; }
-    mit = await rpc('gruppe_einzahlen', { p_von: G.code, p_nach: code, ...ich() }).then(antwort).catch(() => 0);
-    if (mit > 0) S.bank = 0;
-  }
+  // was am eigenen Stand noch offen ist, abschicken; der eigene Stand bleibt, wie er ist
+  if (G && G.allein && G.ops.length && !lokal) { await standTun(G, zumSenden(G.ops), false).catch(() => {}); G.ops = []; }
   speichern();
   const eigen = persoenlich(S);
   G = neu;
@@ -1642,19 +1637,15 @@ async function gruppeBetreten(code) {
   allesNeu();
   speichern();
   tickerWechseln(true);
-  if (mit > 0) {
-    meldung(`<b>Du hast ${mitWort(mit)} mitgebracht.</b> Alle in der Gruppe können sie ausgeben.`);
-    await abgleich();
-  }
   return 'ok';
 }
 
-// Später noch einmal Semmeln vom eigenen Stand holen (der arbeitet weiter, während man in der Gruppe ist)
-async function gruppeEinzahlen() {
+// Nur wenn man will: einen Teil der Semmeln vom eigenen Stand in die Gruppe einzahlen
+async function gruppeEinzahlen(anteil) {
   if (!inGruppe() || lokal) return;
-  gruppeMeldung.textContent = 'Wird geholt …';
+  gruppeMeldung.textContent = 'Wird eingezahlt …';
   try {
-    const mit = await rpc('gruppe_einzahlen', { p_von: S.syncCode, p_nach: G.code, ...ich() }).then(antwort);
+    const mit = await rpc('gruppe_einzahlen', { p_von: S.syncCode, p_nach: G.code, ...ich(), p_anteil: anteil }).then(antwort);
     zuletztAbgleich = 0;
     await abgleich();
     gruppeMeldung.textContent = mit > 0 ? `${mitWort(mit)} aus deinem eigenen Stand in die Gruppe gebracht.` : 'In deinem eigenen Stand ist gerade nichts.';
@@ -1735,6 +1726,7 @@ async function geraetVerbinden() {
     if (!d) { meld.textContent = 'Zu diesem Code gibt es keinen Spielstand. Prüf den Code am anderen Gerät.'; return; }
     if (!d.allein) { meld.textContent = 'Das ist ein Gruppen-Code. Tritt der Gruppe oben bei.'; return; }
     if (G && G.ops.length) await standTun(G, zumSenden(G.ops), false).catch(() => {});
+    staendeMerken();
     S.syncCode = code;
     G = neu;
     standUebernehmen(d, []);
@@ -1742,10 +1734,12 @@ async function geraetVerbinden() {
     speichern();
     $('#feld-sync').value = '';
     syncCodeZeichnen();
+    fruehereZeichnen();
     meld.textContent = 'Verbunden. Dieses Gerät spielt jetzt denselben Stand wie das andere.';
     if (S.konto) rpc('konto_code', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_code: code }).catch(() => {});
   } catch (e) {
-    meld.textContent = e.message === '404' ? 'Das geht erst, wenn der Server eingerichtet ist.' : 'Verbinden hat nicht geklappt. Prüf die Internetverbindung.';
+    meld.textContent = /Geschuetzt/.test(e.text || '') ? 'Dieser Stand ist mit einem Konto geschützt. Melde dich oben mit Benutzername und Passwort an.'
+      : e.message === '404' ? 'Das geht erst, wenn der Server eingerichtet ist.' : 'Verbinden hat nicht geklappt. Prüf die Internetverbindung.';
   }
 }
 function syncCodeZeichnen() { $('#sync-code').textContent = syncAnzeige(S.syncCode); }
@@ -1793,6 +1787,52 @@ function gruppeTeilZeichnen() {
   }
 }
 
+/* ================= Frühere Stände ================= */
+
+// Bevor ein Gerät einen anderen Stand spielt (anmelden, Code verbinden, abmelden), merkt es sich den bisherigen,
+// damit nichts verloren geht. Am Server bleibt er sowieso; hier steht, wie man wieder hinkommt.
+const FRUEHER = 'wurstsemmel-frueher';
+const fruehere = () => { try { return JSON.parse(localStorage.getItem(FRUEHER) || '[]').filter((f) => f && /^[A-Z0-9]{6}$/.test(f.code) && f.spieler && f.spieler.id); } catch (e) { return []; } };
+function staendeMerken() {
+  if (inGruppe() || S.alle < 1) return;
+  const liste = fruehere().filter((f) => f.code !== S.syncCode);
+  liste.unshift({ code: S.syncCode, spieler: S.spieler, konto: S.konto, name: S.spieler.name, alle: S.alle, zeit: Date.now() });
+  try { localStorage.setItem(FRUEHER, JSON.stringify(liste.slice(0, 6))); } catch (e) { /* egal */ }
+}
+function fruehereZeichnen() {
+  const liste = fruehere().filter((f) => f.code !== S.syncCode);
+  $('#frueher-bereich').hidden = !liste.length;
+  const ul = $('#frueher');
+  ul.textContent = '';
+  for (const f of liste) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span><b></b><span class="f-info"></span></span><button type="button" class="aktion-knopf">Zurückholen</button>';
+    li.querySelector('b').textContent = f.konto ? `${f.name} (Konto ${f.konto})` : f.name;
+    li.querySelector('.f-info').textContent = `${kurzAb(f.alle)} je gemacht · bis ${new Date(f.zeit).toLocaleDateString('de-AT')} · Code ${syncAnzeige(f.code)}`;
+    li.querySelector('button').addEventListener('click', () => standZurueck(f));
+    ul.append(li);
+  }
+}
+async function standZurueck(f) {
+  if (G && G.ops.length && !lokal) await standTun(G, zumSenden(G.ops), false).catch(() => {});
+  staendeMerken();
+  if (inGruppe()) { try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ } }
+  const { geraeusche, musik, menge, flappy, skin, belaege } = S;
+  S = Object.assign(neuerStand(), { geraeusche, musik, menge, flappy, skin, belaege, kontoGefragt: true },
+    { spieler: f.spieler, syncCode: f.code, konto: f.konto || '', alle: f.alle });
+  G = lokal ? null : neueSitzung(f.code, true);
+  zuletzt = Date.now();
+  angezeigteRate = 0;
+  allesNeu();
+  await abgleich();
+  speichern();
+  kontoZeichnen();
+  gruppeTeilZeichnen();
+  syncCodeZeichnen();
+  fruehereZeichnen();
+  meldung(`<b>Zurückgeholt.</b> Du spielst wieder „${esc(f.name)}“.`);
+}
+
 /* ================= Konto ================= */
 
 // Benutzername und Passwort statt Code: das Konto merkt sich Spieler und Stand, anmelden holt beides aufs Gerät
@@ -1819,6 +1859,8 @@ async function anmelden() {
     }
     // was hier noch offen ist, schnell abschicken; dann spielt dieses Gerät den Stand vom Konto
     if (G && G.ops.length) await standTun(G, zumSenden(G.ops), false).catch(() => {});
+    const gemerkt = r.code !== S.syncCode && !inGruppe() && S.alle >= 1;
+    if (r.code !== S.syncCode) staendeMerken();
     if (inGruppe()) { try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ } }
     const behalten = persoenlich(S);
     S = Object.assign(neuerStand(), behalten, {
@@ -1835,9 +1877,10 @@ async function anmelden() {
     kontoZeichnen();
     gruppeTeilZeichnen();
     syncCodeZeichnen();
+    fruehereZeichnen();
     S.kontoGefragt = true;
     speichern();
-    kontoMeldung.textContent = `Angemeldet. Du spielst jetzt den Stand von ${r.name}.`;
+    kontoMeldung.textContent = `Angemeldet. Du spielst jetzt den Stand von ${r.name}.` + (gemerkt ? ' Was vorher auf diesem Gerät lief, findest du unter „Frühere Stände“.' : '');
     if ($('#dlg-willkommen').open) { $('#dlg-willkommen').close(); meldung(`<b>Angemeldet.</b> Servus, ${esc(r.name)}!`); }
   } catch (e) {
     kontoMeldung.textContent = e.message === '404' ? 'Konten sind auf dem Server noch nicht eingerichtet.' : 'Anmelden hat nicht geklappt. Prüf die Internetverbindung.';
@@ -1888,6 +1931,7 @@ abmeldenKnopf.addEventListener('click', async () => {
   abmeldenKnopf.classList.remove('scharf');
   abmeldenKnopf.textContent = 'Abmelden';
   if (G && G.ops.length) await standTun(G, zumSenden(G.ops), false).catch(() => {});
+  staendeMerken();
   try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ }
   const { geraeusche, musik, menge, flappy } = S;
   S = Object.assign(neuerStand(), { geraeusche, musik, menge, flappy, kontoGefragt: true });
@@ -1900,6 +1944,7 @@ abmeldenKnopf.addEventListener('click', async () => {
   kontoZeichnen();
   gruppeTeilZeichnen();
   syncCodeZeichnen();
+  fruehereZeichnen();
   kontoMeldung.textContent = 'Abgemeldet. Dieses Gerät spielt jetzt einen neuen Stand.';
 });
 const ausOptionen = () => { kontoQuelle = { name: '#feld-konto-name', pw: '#feld-konto-pw', meld: '#konto-meldung' }; };
@@ -2309,6 +2354,7 @@ function optionenOeffnen() {
   $('#mitglieder')._k = null;
   kontoMeldung.textContent = '';
   kontoZeichnen();
+  fruehereZeichnen();
   $('#dlg-optionen').showModal();
   gruppeTeilZeichnen();
 }
@@ -2317,7 +2363,16 @@ $('#btn-gruppe-gruenden').addEventListener('click', gruppeGruenden);
 $('#feld-gruppe-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') gruppeGruenden(); });
 $('#btn-gruppe-beitreten').addEventListener('click', gruppeBeitreten);
 $('#feld-gruppe-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') gruppeBeitreten(); });
-$('#btn-gruppe-einzahlen').addEventListener('click', gruppeEinzahlen);
+document.querySelectorAll('[data-einzahlen]').forEach((k) => k.addEventListener('click', () => {
+  // „Alles“ will zweimal gedrückt werden
+  if (k.dataset.einzahlen === '1' && !k.classList.contains('scharf')) {
+    k.classList.add('scharf'); k.textContent = 'Wirklich alles?';
+    setTimeout(() => { k.classList.remove('scharf'); k.textContent = 'Alles'; }, 4000);
+    return;
+  }
+  k.classList.remove('scharf'); if (k.dataset.einzahlen === '1') k.textContent = 'Alles';
+  gruppeEinzahlen(Number(k.dataset.einzahlen));
+}));
 $('#btn-gruppe-kopieren').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(syncAnzeige(G.code)); gruppeMeldung.textContent = 'Code kopiert.'; }
   catch (e) { gruppeMeldung.textContent = 'Kopieren geht hier nicht. Schreib den Code ab.'; }

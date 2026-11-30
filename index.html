@@ -290,10 +290,15 @@
     </div>
   </div>
   <p class="karte-klein" id="konto-meldung" role="status"></p>
+  <div id="frueher-bereich" hidden>
+    <h3 class="karte-unter">Frühere Stände auf diesem Gerät</h3>
+    <p class="karte-hinweis">Was hier vorher gespielt wurde, geht nicht verloren.</p>
+    <ul class="frueher" id="frueher"></ul>
+  </div>
 
   <h3 class="karte-unter">Gruppe</h3>
   <div id="gruppe-aus">
-    <p class="karte-hinweis">Spielt zu mehreren an derselben Semmel: Klicks, Käufe und Semmeln gehören allen, jede und jeder spielt mit dem eigenen Namen. Wer gründet oder beitritt, bringt seine Semmeln mit; dein eigener Betrieb arbeitet so lange weiter.</p>
+    <p class="karte-hinweis">Spielt zu mehreren an derselben Semmel: Klicks, Käufe und Semmeln gehören allen, jede und jeder spielt mit dem eigenen Namen. Dein eigener Stand bleibt unberührt und arbeitet weiter; Semmeln in die Gruppe zahlst du nur ein, wenn du willst.</p>
     <div class="sync-zeile">
       <label class="sync-beschriftung" for="feld-gruppe-name">Neue Gruppe</label>
       <input id="feld-gruppe-name" class="normal" placeholder="Name der Gruppe" autocomplete="off" spellcheck="false" maxlength="24">
@@ -313,8 +318,14 @@
       <button type="button" class="aktion-knopf" id="btn-gruppe-kopieren">Kopieren</button>
     </div>
     <ul class="mitglieder" id="mitglieder"></ul>
+    <p class="karte-hinweis">Dein eigener Stand bleibt, wie er ist. Wenn du willst, zahlst du Semmeln daraus in die Gruppe ein; dann können alle sie ausgeben.</p>
+    <div class="reihe einzahlen">
+      <span>Einzahlen:</span>
+      <button type="button" class="aktion-knopf" data-einzahlen="0.1">10 %</button>
+      <button type="button" class="aktion-knopf" data-einzahlen="0.5">Hälfte</button>
+      <button type="button" class="aktion-knopf gefahr" data-einzahlen="1">Alles</button>
+    </div>
     <div class="reihe">
-      <button type="button" class="aktion-knopf" id="btn-gruppe-einzahlen">Semmeln aus meinem Stand holen</button>
       <button type="button" class="aktion-knopf gefahr" id="btn-gruppe-verlassen">Gruppe verlassen</button>
     </div>
   </div>
