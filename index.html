@@ -43,10 +43,11 @@
   </section>
 
   <nav class="menue" id="menue" aria-label="Menü">
-    <button type="button" id="btn-stempel">Stempelkarte</button>
+    <button type="button" id="btn-stempel">Stempel</button>
     <button type="button" id="btn-beste">Bestenliste</button>
     <button type="button" id="btn-statistik">Statistik</button>
     <button type="button" id="btn-belag">Belag</button>
+    <button type="button" id="btn-chat" aria-controls="chat" aria-expanded="false">Chat<span class="ungelesen" id="chat-ungelesen" hidden></span></button>
     <button type="button" id="btn-optionen">Optionen</button>
     <span class="menue-rest"></span>
     <button type="button" class="schalter" id="btn-musik" aria-pressed="true" title="Musik an oder aus">
@@ -100,6 +101,22 @@
     </button>
   </div>
 </div>
+
+<section class="chat" id="chat" aria-label="Chat" hidden>
+  <div class="chat-kopf">
+    <div class="chat-tabs" role="tablist" aria-label="Kanal">
+      <button type="button" role="tab" data-kanal="alle" aria-selected="true">Alle</button>
+      <button type="button" role="tab" data-kanal="gruppe" id="chat-tab-gruppe" aria-selected="false" hidden>Gruppe</button>
+    </div>
+    <button type="button" class="zu" id="chat-zu" aria-label="Chat schließen">×</button>
+  </div>
+  <ol class="chat-liste" id="chat-liste" aria-live="polite"></ol>
+  <p class="karte-klein chat-hinweis" id="chat-hinweis" role="status"></p>
+  <form class="chat-form" id="chat-form">
+    <input id="chat-feld" maxlength="200" placeholder="Nachricht an alle" autocomplete="off" aria-label="Nachricht">
+    <button type="submit" class="aktion-knopf haupt">Senden</button>
+  </form>
+</section>
 
 <div class="tipp" id="tipp" hidden></div>
 

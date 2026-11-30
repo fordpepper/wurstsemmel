@@ -1266,8 +1266,10 @@ async function adminPruefen() {
     const r = await lb('rpc/ist_admin', { method: 'POST', body: JSON.stringify({ p_id: S.spieler.id, p_geheim: S.spieler.geheim }) });
     istAdmin = r.ok && (await r.json()) === true;
   } catch (e) { istAdmin = false; }
-  $('#admin-bereich').hidden = !istAdmin || lokal;
-  if (istAdmin && !lokal) pruefungAbfragen(null).catch(() => { $('#admin-bereich').hidden = true; });
+  $('#admin-bereich').hidden = !istAdmin;
+  optPruefung.disabled = lokal;
+  if (istAdmin && lokal) adminMeldung.textContent = 'Der Schalter geht, sobald supabase-server.sql in Supabase ausgeführt ist. Bis dahin ist kein Schutz aktiv.';
+  if (istAdmin && !lokal) pruefungAbfragen(null).catch(() => { optPruefung.disabled = true; });
 }
 async function eintragLoeschen(z, knopf) {
   if (!knopf.classList.contains('scharf')) {
@@ -1595,6 +1597,146 @@ function gruppeTeilZeichnen() {
   }
 }
 
+/* ================= Chat ================= */
+
+// Ein Kanal für alle, einer für die eigene Gruppe. Offen wird alle 4 Sekunden nachgeschaut, zu nur jede Minute
+// (für die Zahl ungelesener Nachrichten).
+const CHAT_SPEICHER = 'wurstsemmel-chat';
+const chat = { offen: false, kanal: 'alle', letzte: { alle: 0, gruppe: 0 }, gesehen: 0, liste: { alle: [], gruppe: [] }, laeuft: false, zuletzt: 0, gruppeCode: '' };
+try { chat.gesehen = Number(JSON.parse(localStorage.getItem(CHAT_SPEICHER) || '{}').gesehen) || 0; } catch (e) { /* egal */ }
+const chatEl = { box: $('#chat'), liste: $('#chat-liste'), feld: $('#chat-feld'), hinweis: $('#chat-hinweis'), knopf: $('#btn-chat'), zahl: $('#chat-ungelesen'), tabGruppe: $('#chat-tab-gruppe') };
+
+async function chatLaden(kanal = chat.kanal) {
+  if (lokal || chat.laeuft) return;
+  // in eine andere Gruppe gewechselt: deren Kanal neu laden
+  const code = inGruppe() ? G.code : '';
+  if (code !== chat.gruppeCode) { chat.gruppeCode = code; chat.liste.gruppe = []; chat.letzte.gruppe = 0; }
+  if (kanal === 'gruppe' && !code) return;
+  chat.laeuft = true;
+  try {
+    const neu = await rpc('chat_laden', { p_spieler: S.spieler.id, p_gruppe: kanal === 'gruppe' ? code : null, p_nach: chat.letzte[kanal] }).then(antwort);
+    if (neu.length) {
+      chat.liste[kanal] = chat.liste[kanal].concat(neu).slice(-150);
+      chat.letzte[kanal] = neu[neu.length - 1].id;
+      if (chat.offen && kanal === chat.kanal) chatZeichnen(true);
+    }
+    if (kanal === 'alle') chatUngelesen();
+  } catch (e) {
+    if (e.message === '404') chatEl.hinweis.textContent = 'Der Chat geht, sobald der Server eingerichtet ist.';
+  } finally {
+    chat.laeuft = false;
+    chat.zuletzt = Date.now();
+  }
+}
+
+function chatUngelesen() {
+  if (chat.offen && chat.kanal === 'alle') {
+    chat.gesehen = chat.letzte.alle;
+    try { localStorage.setItem(CHAT_SPEICHER, JSON.stringify({ gesehen: chat.gesehen })); } catch (e) { /* egal */ }
+  }
+  // beim allerersten Mal ist nichts ungelesen
+  if (!chat.gesehen) chat.gesehen = chat.letzte.alle;
+  const n = chat.liste.alle.filter((m) => m.id > chat.gesehen && !m.mein).length;
+  chatEl.zahl.hidden = !n;
+  setText(chatEl.zahl, n > 9 ? '9+' : String(n));
+}
+
+const uhrzeit = (t) => new Date(t).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+function chatZeichnen(nachUnten) {
+  const unten = chatEl.liste.scrollHeight - chatEl.liste.scrollTop - chatEl.liste.clientHeight < 40;
+  chatEl.liste.textContent = '';
+  const liste = chat.liste[chat.kanal];
+  if (!liste.length) {
+    const li = document.createElement('li');
+    li.className = 'chat-leer';
+    li.textContent = chat.kanal === 'gruppe' ? 'Noch nichts in der Gruppe. Schreib als Erste oder Erster.' : 'Noch ist es still an der Theke. Sag Servus!';
+    chatEl.liste.append(li);
+  }
+  for (const m of liste) {
+    const li = document.createElement('li');
+    li.className = 'chat-nachricht' + (m.mein ? ' mein' : '');
+    li.innerHTML = '<div class="chat-wer"><b></b><span class="marken"></span><time></time></div><p></p>';
+    li.querySelector('b').textContent = m.name;
+    const marken = li.querySelector('.marken');
+    const marke = (text, klasse) => { const x = document.createElement('span'); x.className = 'marke ' + klasse; x.textContent = text; marken.append(x); };
+    marke(`Lv ${m.level}`, 'marke-level marke-l' + Math.min(6, Math.floor(m.level / 5)));
+    if (m.admin) marke('Admin', 'marke-admin');
+    li.querySelector('time').textContent = uhrzeit(m.zeit);
+    li.querySelector('p').textContent = m.text;
+    if (istAdmin && !m.mein) {
+      const box = document.createElement('div');
+      box.className = 'chat-admin';
+      for (const [text, sperren] of [['Löschen', false], ['Sperren', true]]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        b.addEventListener('click', () => chatLoeschen(m, b, sperren));
+        box.append(b);
+      }
+      li.append(box);
+    }
+    chatEl.liste.append(li);
+  }
+  if (nachUnten || unten) chatEl.liste.scrollTop = chatEl.liste.scrollHeight;
+}
+
+async function chatLoeschen(m, knopf, sperren) {
+  if (!knopf.classList.contains('scharf')) {
+    knopf.classList.add('scharf');
+    knopf.textContent = sperren ? 'Wirklich sperren?' : 'Sicher?';
+    setTimeout(() => { knopf.classList.remove('scharf'); knopf.textContent = sperren ? 'Sperren' : 'Löschen'; }, 4000);
+    return;
+  }
+  try {
+    await rpc('admin_chat_loeschen', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_nachricht: m.id, p_sperren: sperren }).then(antwort);
+    // neu laden, damit auch andere Nachrichten des Gesperrten verschwinden
+    chat.liste[chat.kanal] = []; chat.letzte[chat.kanal] = 0;
+    await chatLaden();
+    chatZeichnen(false);
+    chatEl.hinweis.textContent = sperren ? `${m.name} ist gesperrt.` : 'Nachricht gelöscht.';
+  } catch (e) { chatEl.hinweis.textContent = 'Hat nicht geklappt.'; }
+}
+
+function chatKanal(kanal) {
+  chat.kanal = kanal;
+  document.querySelectorAll('.chat-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.kanal === kanal)));
+  chatEl.feld.placeholder = kanal === 'gruppe' ? `Nachricht an „${G ? G.name : 'die Gruppe'}“` : 'Nachricht an alle';
+  chatZeichnen(true);
+  chatLaden(kanal);
+}
+
+function chatOeffnen(offen) {
+  chat.offen = offen;
+  chatEl.box.hidden = !offen;
+  chatEl.knopf.setAttribute('aria-expanded', String(offen));
+  if (!offen) return;
+  chatEl.tabGruppe.hidden = !inGruppe();
+  if (!inGruppe() && chat.kanal === 'gruppe') chat.kanal = 'alle';
+  chatEl.hinweis.textContent = lokal ? (gesperrt ? 'Du bist gesperrt und kannst nicht schreiben.' : 'Der Chat geht, sobald der Server eingerichtet ist.') : '';
+  adminPruefen().then(() => chatZeichnen(false));
+  chatKanal(chat.kanal);
+  chatUngelesen();
+  chatEl.feld.focus();
+}
+
+$('#chat-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = chatEl.feld.value.trim();
+  if (!text || lokal) return;
+  chatEl.hinweis.textContent = '';
+  try {
+    const was = await rpc('chat_senden', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_name: S.spieler.name, p_text: text, p_gruppe: chat.kanal === 'gruppe' && inGruppe() ? G.code : null }).then(antwort);
+    if (was === 'ok') { chatEl.feld.value = ''; await chatLaden(); chatEl.liste.scrollTop = chatEl.liste.scrollHeight; }
+    else chatEl.hinweis.textContent = { zu_schnell: 'Kurz warten, dann geht die nächste Nachricht.', gesperrt: 'Du bist gesperrt und kannst nicht schreiben.', leer: '', kein_kanal: 'Du bist in keiner Gruppe mehr.' }[was] || '';
+  } catch (err) {
+    chatEl.hinweis.textContent = err.message === '404' ? 'Der Chat geht, sobald der Server eingerichtet ist.' : 'Senden hat nicht geklappt.';
+  }
+});
+chatEl.knopf.addEventListener('click', () => chatOeffnen(!chat.offen));
+$('#chat-zu').addEventListener('click', () => chatOeffnen(false));
+document.querySelectorAll('.chat-tabs button').forEach((b) => b.addEventListener('click', () => chatKanal(b.dataset.kanal)));
+chatEl.box.addEventListener('keydown', (e) => { if (e.key === 'Escape') chatOeffnen(false); });
+
 /* ================= Schleife ================= */
 
 let zuletzt = Date.now();
@@ -1636,6 +1778,7 @@ setInterval(() => {
     const andere = G.mitglieder.some((m) => m[2] && !m[3]);
     if (Date.now() - zuletztAbgleich > (G.ops.length ? 1500 : andere ? 3000 : 15000)) abgleich();
   }
+  if (!lokal && !document.hidden && Date.now() - chat.zuletzt > (chat.offen ? 4000 : 60000)) chatLaden();
   if (takte % 12 === 0) {
     reihenZeichnen();
     const titel = `Wurstsemmeln: ${kurzAb(S.bank)}`;

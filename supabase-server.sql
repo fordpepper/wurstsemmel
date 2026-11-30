@@ -747,3 +747,113 @@ revoke all on function public.pruefung_an() from public, anon, authenticated;
 -- nicht zu schaffen. Sie werden gelöscht und gesperrt. Wer das nicht will: diese zwei Zeilen vor dem Ausführen löschen.
 delete from public.bestenliste where id in ('a77a76a8-673f-4885-8f37-c58fbb4fd69f', 'ac9ce64e-924d-45fb-acbe-98f1a0b39e67');
 insert into public.gesperrt (spieler) values ('a77a76a8-673f-4885-8f37-c58fbb4fd69f'), ('ac9ce64e-924d-45fb-acbe-98f1a0b39e67') on conflict do nothing;
+
+/* ---------- Chat ---------- */
+-- Ein Kanal für alle und einer pro Gruppe. Höchstens eine Nachricht alle 3 Sekunden, 200 Zeichen.
+-- Level und Admin-Schild kommen vom Server, nicht vom Browser.
+
+create table if not exists public.chat (
+  id      bigserial primary key,
+  kanal   text not null,
+  spieler uuid not null,
+  name    text not null,
+  level   integer not null default 1,
+  admin   boolean not null default false,
+  text    text not null,
+  zeit    timestamptz not null default now()
+);
+create index if not exists chat_kanal on public.chat (kanal, id desc);
+create table if not exists public.chat_spieler (spieler uuid primary key, geheim_hash text not null, zuletzt timestamptz not null default now());
+alter table public.chat enable row level security;
+alter table public.chat_spieler enable row level security;
+revoke all on public.chat, public.chat_spieler from anon, authenticated;
+
+-- Kanal zum Gruppen-Code (nur für Mitglieder); ohne Code: 'alle'
+create or replace function public.chat_kanal(p_code text, p_spieler uuid)
+returns text
+language sql stable
+security definer
+set search_path = public, extensions
+as $$
+  select case when p_code is null or p_code = '' then 'alle' else (
+    select g.id::text from public.staende g join public.staende_mitglieder x on x.stand = g.id
+    where not g.allein and g.code_hash = encode(digest(p_code, 'sha256'), 'hex') and x.spieler = p_spieler) end;
+$$;
+
+create or replace function public.chat_senden(p_spieler uuid, p_geheim text, p_name text, p_text text, p_gruppe text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  c public.chat_spieler%rowtype;
+  k text;
+  t text;
+  n text;
+begin
+  if p_geheim is null or char_length(p_geheim) < 32 then raise exception 'Ungültiges Geheimnis'; end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
+  n := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  if n !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._-]{2,24}$' then raise exception 'Ungültiger Name'; end if;
+  t := btrim(regexp_replace(regexp_replace(coalesce(p_text, ''), '[[:cntrl:]]', ' ', 'g'), '\s+', ' ', 'g'));
+  if char_length(t) < 1 then return 'leer'; end if;
+  t := left(t, 200);
+  k := public.chat_kanal(p_gruppe, p_spieler);
+  if k is null then return 'kein_kanal'; end if;
+  select * into c from public.chat_spieler where spieler = p_spieler for update;
+  if found then
+    if c.geheim_hash <> h then raise exception 'Falsches Geheimnis'; end if;
+    if c.zuletzt > now() - interval '3 seconds' then return 'zu_schnell'; end if;
+    update public.chat_spieler set zuletzt = now() where spieler = p_spieler;
+  else
+    insert into public.chat_spieler (spieler, geheim_hash) values (p_spieler, h);
+  end if;
+  insert into public.chat (kanal, spieler, name, level, admin, text)
+  values (k, p_spieler, n,
+    coalesce((select max(public.ws_level(g.alle)) from public.staende g join public.staende_mitglieder x on x.stand = g.id where g.allein and x.spieler = p_spieler), 1),
+    exists (select 1 from public.admins where id = p_spieler), t);
+  -- alte Nachrichten wegräumen: pro Kanal bleiben die letzten 500
+  delete from public.chat where kanal = k and id < (select id from public.chat where kanal = k order by id desc offset 500 limit 1);
+  return 'ok';
+end;
+$$;
+
+create or replace function public.chat_laden(p_spieler uuid, p_gruppe text, p_nach bigint)
+returns jsonb
+language sql stable
+security definer
+set search_path = public, extensions
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'level', m.level, 'admin', m.admin, 'text', m.text,
+           'zeit', floor(extract(epoch from m.zeit) * 1000), 'mein', m.spieler = p_spieler) order by m.id), '[]'::jsonb)
+  from (select * from public.chat
+        where kanal = public.chat_kanal(p_gruppe, p_spieler) and id > coalesce(p_nach, 0)
+          and spieler not in (select spieler from public.gesperrt)
+        order by id desc limit 60) m;
+$$;
+
+-- Admin: Nachricht löschen, auf Wunsch den Schreiber sperren
+create or replace function public.admin_chat_loeschen(p_id uuid, p_geheim text, p_nachricht bigint, p_sperren boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  wer uuid;
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  select spieler into wer from public.chat where id = p_nachricht;
+  delete from public.chat where id = p_nachricht;
+  if p_sperren and wer is not null and wer <> p_id then
+    insert into public.gesperrt (spieler) values (wer) on conflict do nothing;
+    delete from public.chat where spieler = wer;
+  end if;
+end;
+$$;
+
+revoke all on function public.chat_kanal(text, uuid) from public, anon, authenticated;
+revoke all on function public.chat_senden(uuid, text, text, text, text), public.chat_laden(uuid, text, bigint), public.admin_chat_loeschen(uuid, text, bigint, boolean) from public;
+grant execute on function public.chat_senden(uuid, text, text, text, text), public.chat_laden(uuid, text, bigint), public.admin_chat_loeschen(uuid, text, bigint, boolean) to anon, authenticated;
