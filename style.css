@@ -149,6 +149,7 @@ p { margin: 0; }
 .einheit { margin-top: 2px; font-weight: 650; font-stretch: 90%; font-size: 19px; color: #3d2410; }
 .rate { margin-top: 3px; font-size: 15px; color: var(--matt); font-variant-numeric: tabular-nums; }
 
+.tempo { color: var(--rot); font-weight: 750; }
 .level { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 7px; font-size: 13.5px; font-weight: 650; color: var(--matt); cursor: default; }
 .level-leiste { width: 150px; height: 5px; overflow: hidden; background: var(--mulde-hoch); border-radius: 999px; box-shadow: inset 0 1px 1px rgba(70, 35, 8, .3), 0 1px 0 var(--licht); }
 .level-leiste i { display: block; width: 0; height: 100%; background: var(--senf); border-radius: inherit; }
@@ -715,20 +716,6 @@ p { margin: 0; }
 .statistik { margin: 14px 0 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; font-size: 15px; }
 .statistik dt { color: var(--matt); }
 .statistik dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
-.kassabuch { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
-.kassabuch li {
-  display: grid;
-  grid-template-columns: 52px 1fr auto;
-  gap: 10px;
-  padding: 6px 0;
-  border-top: 1px solid var(--kante);
-  font-variant-numeric: tabular-nums;
-}
-.kassabuch .zeit { color: var(--matt); }
-.kassabuch .betrag { font-weight: 650; }
-.kassabuch .minus { color: var(--rot); }
-.kassabuch .plus-b { color: var(--gruen); }
-.kassabuch .leer-k { color: var(--matt); grid-column: 1 / -1; }
 
 .beste-wrap { margin-top: 14px; max-height: 52vh; overflow-y: auto; border-radius: 10px; background: var(--mulde); box-shadow: inset 0 1px 3px rgba(70, 35, 8, .25), 0 1px 0 var(--licht); }
 .beste { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -839,6 +826,13 @@ p { margin: 0; }
 .belag-disco .muster { background: repeating-conic-gradient(#e8ecf5 0 25%, #a4aec4 0 50%) 0 0 / 10px 10px; box-shadow: 0 0 0 2px #ff3fb4, 0 1px 3px rgba(60, 30, 5, .4); }
 .belag-gold .muster { background: radial-gradient(circle at 35% 30%, #fff3b0, #f2c94c 35%, #b8860b 75%); }
 .belag-schnitzel .muster { background: radial-gradient(circle at 35% 40%, #f2c27a 0 2px, transparent 3px), radial-gradient(circle at 60% 65%, #8a5020 0 2px, transparent 3px), radial-gradient(circle at 70% 30%, #8a5020 0 2px, transparent 3px), #c4843c; border-radius: 46% 54% 40% 60%; }
+.feedback-liste { list-style: none; margin: 12px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.feedback-liste li { padding: 10px 0; border-top: 1px solid var(--kante); }
+.feedback-liste .f-kopf { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.feedback-liste time, .feedback-liste .f-info { font-size: 12.5px; color: var(--matt); }
+.feedback-liste p { margin: 4px 0; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback-liste .loeschen { margin-top: 4px; height: 28px; padding: 0 10px; font-size: 13px; font-weight: 650; color: var(--gebrannt); background: none; border: 1px solid var(--kante); border-radius: 6px; }
+.leer-f { color: var(--matt); font-style: italic; }
 .admin { margin-top: 18px; padding-top: 4px; border-top: 1px solid var(--kante); }
 
 .mitglieder { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14.5px; }
@@ -865,6 +859,8 @@ p { margin: 0; }
 .aktion-knopf.haupt { color: #fbf1e2; background: var(--gebrannt); box-shadow: 0 1px 3px rgba(40, 20, 4, .45); }
 .aktion-knopf.haupt:hover { background: #5d3517; }
 .aktion-knopf.gefahr { color: var(--rot); }
+.aktion-knopf.leise { background: none; box-shadow: none; color: var(--matt); padding: 0 4px; }
+.aktion-knopf.leise:hover { color: var(--tinte); background: none; }
 .aktion-knopf.gefahr.scharf { color: #fff; background: #b3312a; box-shadow: none; }
 .feld-label { display: block; margin-top: 16px; font-weight: 650; font-size: 14px; }
 input, textarea {
@@ -963,6 +959,7 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
   .schalter { width: auto; padding: 0 12px !important; display: flex; align-items: center; gap: 10px; }
   .schalter-text { display: inline; flex: 1; }
   .schalter-text::after { content: "an"; float: right; color: var(--matt); font-weight: 500; }
+  .schalter-text.ohne-zustand::after { content: none; }
   .schalter[aria-pressed="false"] .schalter-text::after { content: "aus"; }
   .app[data-tab="laden"] .betrieb { display: none; }
   .app[data-tab="betrieb"] .laden { display: none; }

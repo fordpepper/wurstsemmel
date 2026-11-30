@@ -177,8 +177,8 @@ const neuerStand = () => ({
   beginn: Date.now(), laufBeginn: Date.now(),
   gespeichert: Date.now(),
   geraeusche: true, musik: true, menge: 1, flappy: 0, skin: 'extrawurst', belaege: ['extrawurst'],
-  spielzeit: 0, konto: '',
-  buffs: [], kassa: [],
+  spielzeit: 0, zeitAlt: 0, konto: '', kontoGefragt: false,
+  buffs: [],
   spieler: { id: neueId(), geheim: neuesGeheimnis(), name: zufallsName() },
   syncCode: neuerSyncCode(),
 });
@@ -197,13 +197,15 @@ function pruefen(o) {
   n.ups = Array.isArray(n.ups) ? [...new Set(n.ups.filter((id) => AKTION[id]))] : [];
   n.stempel = Array.isArray(n.stempel) ? [...new Set(n.stempel.filter((id) => STEMPEL_IDS.has(id)))] : [];
   n.buffs = Array.isArray(n.buffs) ? n.buffs.filter((b) => b && b.bis > Date.now()) : [];
-  n.kassa = Array.isArray(n.kassa) ? n.kassa.slice(-30) : [];
   n.menge = [1, 10, 100, 0].includes(n.menge) ? n.menge : 1;
   n.belaege = Array.isArray(n.belaege) ? n.belaege.filter((b) => BELAG[b]) : [];
   if (!n.belaege.includes('extrawurst')) n.belaege.unshift('extrawurst');
   if (!n.belaege.includes(n.skin)) n.skin = 'extrawurst';
   n.spielzeit = typeof o.spielzeit === 'number' && isFinite(o.spielzeit) && o.spielzeit > 0 ? o.spielzeit : 0;
+  // Spielzeit von früher (nur auf dem Gerät gezählt): einmal an den Server geben
+  n.zeitAlt = 'zeitAlt' in o ? (Number(o.zeitAlt) > 0 ? Number(o.zeitAlt) : 0) : n.spielzeit;
   n.konto = typeof o.konto === 'string' ? o.konto.slice(0, 24) : '';
+  n.kontoGefragt = o.kontoGefragt === true;
   // ältere Spielstände hatten nur einen Schalter für alles
   if (!('geraeusche' in o) && o.ton === false) { n.geraeusche = false; n.musik = false; }
   n.geraeusche = n.geraeusche !== false;
@@ -239,7 +241,7 @@ function gruppeLaden() {
   } catch (e) { G = null; }
 }
 // Was immer zum Gerät gehört, auch in der Gruppe
-const persoenlich = (x) => ({ spieler: x.spieler, geraeusche: x.geraeusche, musik: x.musik, menge: x.menge, flappy: x.flappy, syncCode: x.syncCode, skin: x.skin, belaege: x.belaege, spielzeit: x.spielzeit, konto: x.konto });
+const persoenlich = (x) => ({ spieler: x.spieler, geraeusche: x.geraeusche, musik: x.musik, menge: x.menge, flappy: x.flappy, syncCode: x.syncCode, skin: x.skin, belaege: x.belaege, zeitAlt: x.zeitAlt, konto: x.konto, kontoGefragt: x.kontoGefragt });
 
 let aktiv = true;
 function speichern() {
@@ -254,14 +256,14 @@ function speichern() {
 function gOp(op) {
   if (!G || lokal) return;
   const l = G.ops[G.ops.length - 1];
-  if (l && l.t === op.t && (op.t === 'klick' || op.t === 'flappy' || op.t === 'fang')) { l.n += op.n; l.est += op.est; return; }
+  if (l && l.t === op.t && !op.neu && (op.t === 'klick' || op.t === 'flappy' || op.t === 'fang')) {
+    l.n += op.n; l.est += op.est;
+    if (op.t1) l.t1 = op.t1;
+    return;
+  }
   G.ops.push(op);
 }
 
-function kassa(text, betrag) {
-  S.kassa.push({ t: Date.now(), text, b: betrag });
-  if (S.kassa.length > 30) S.kassa.splice(0, S.kassa.length - 30);
-}
 
 function berechnen() {
   const prod = PRODUZENTEN.map(() => 1);
@@ -576,7 +578,7 @@ function reihenZeichnen() {
     setBreite(r.anteil, (100 * ges / gesamt).toFixed(1) + '%');
   });
   if (el.reihenLeer.hidden !== irgendwer) el.reihenLeer.hidden = irgendwer;
-  setText(el.reihenLeer, G ? 'Noch arbeitet hier niemand außer euch. Stellt im Laden den ersten Lehrling ein.' : 'Noch arbeitet hier niemand außer dir. Stell im Laden deinen ersten Lehrling ein.');
+  setText(el.reihenLeer, inGruppe() ? 'Noch arbeitet hier niemand außer euch. Stellt im Laden den ersten Lehrling ein.' : 'Noch arbeitet hier niemand außer dir. Stell im Laden deinen ersten Lehrling ein.');
 }
 
 /* --- Zähler --- */
@@ -584,6 +586,7 @@ function reihenZeichnen() {
 let angezeigteRate = 0;
 function zaehlerZeichnen() {
   const t = zahl(S.bank);
+  setAttr(el.anzahl, 'title', `So viele hast du gerade. Je gemacht (zählt für die Bestenliste): ${zahl(S.alle)}`);
   if (el.anzahl._len !== t.length) { el.anzahl._len = t.length; el.anzahl.style.setProperty('--len', Math.max(t.length, 4)); }
   setText(el.anzahl, t);
   setText(el.einheit, semmelWort(S.bank));
@@ -593,7 +596,11 @@ function rateZeichnen() {
   angezeigteRate += (ziel - angezeigteRate) * 0.35;
   if (Math.abs(ziel - angezeigteRate) < 0.05) angezeigteRate = ziel;
   setText(el.rate, rate(angezeigteRate));
-  setText($('#klick-wert'), rate(klickWert()));
+  const mal = tempoMal();
+  setText($('#klick-wert'), rate(klickWert() * mal));
+  const tempo = $('#tempo');
+  tempo.hidden = mal < 1.05;
+  if (mal >= 1.05) setText(tempo, ` · Tempo ×${nf1.format(mal)}`);
   setAttr(el.rateZeile, 'title', `Davon ${rate(proSekunde())} vom Betrieb und ${rate(klickRate())} durch Klicken`);
 }
 
@@ -662,19 +669,34 @@ function zeitStempel() {
   if (Object.keys(neu).length) gOp({ t: 'flags', ...neu });
 }
 
+// Tempo: Klicks kurz hintereinander (weniger als eine halbe Sekunde Pause) bilden eine Folge.
+// Je schneller die Folge, desto mehr bringt jeder Klick: ab dem dritten Klick bis ×2,5 bei 12 Klicks pro Sekunde.
+// Der Server rechnet genauso (Dauer der Folge wird mitgeschickt).
+let folge = null;
+function tempoMal() {
+  if (!folge || folge.n < 3 || performance.now() - folge.t1 > 500) return 1;
+  const proSek = (folge.n - 1) / Math.max(0.05, (folge.t1 - folge.t0) / 1000);
+  return 1 + 1.5 * Math.min(proSek, 12) / 12;
+}
 function klick(x, y) {
-  const w = klickWert();
+  const jetzt = performance.now();
+  const neu = !folge || jetzt - folge.t1 > 500;
+  if (neu) folge = { t0: jetzt, t1: jetzt, n: 0 };
+  folge.n++;
+  folge.t1 = jetzt;
+  const mal = tempoMal();
+  const w = klickWert() * mal;
   verdienen(w);
   S.klicks++;
   S.klickSemmeln += w;
-  gOp({ t: 'klick', n: 1, est: w });
+  gOp({ t: 'klick', n: 1, est: w, neu, t0: jetzt, t1: jetzt });
   klickVerlauf.push([performance.now(), w]);
   Ton.knusper();
   if (window.Semmel3D) window.Semmel3D.druck();
   el.semmel.classList.add('druck');
   clearTimeout(klick._t);
   klick._t = setTimeout(() => el.semmel.classList.remove('druck'), 70);
-  plusZeigen(x, y, '+' + rate(w), buffMal('klick') > 1 ? 'gross' : '');
+  plusZeigen(x, y, '+' + rate(w), buffMal('klick') > 1 || mal > 2 ? 'gross' : '');
   if (!ruhig.matches) broesel(x, y);
   zaehlerZeichnen();
 }
@@ -762,7 +784,6 @@ function kaufen(p) {
   gOp({ t: 'kauf', i: p.i, k, est: kosten });
   S.bank -= kosten;
   S.owned[p.i] += k;
-  kassa(`${k > 1 ? k + '× ' : ''}${p.name} gekauft`, -kosten);
   Ton.kauf();
   ausgabeZeigen(kosten);
   const z = zeilen[p.i];
@@ -790,7 +811,6 @@ function alleUpsKaufen() {
     S.ups.push(a.id);
     summe += a.kosten;
   }
-  kassa(liste.length === 1 ? `Verbesserung „${liste[0].name}“` : `${liste.length} Verbesserungen auf einmal`, -summe);
   Ton.verbesserung();
   ausgabeZeigen(summe);
   tippAus();
@@ -804,7 +824,6 @@ function aktionKaufen(a) {
   gOp({ t: 'up', id: a.id, est: a.kosten });
   S.bank -= a.kosten;
   S.ups.push(a.id);
-  kassa(`Verbesserung „${a.name}“`, -a.kosten);
   Ton.verbesserung();
   ausgabeZeigen(a.kosten);
   tippAus();
@@ -866,7 +885,6 @@ function goldEffekt(r, x, y) {
   if (r < 0.38) {
     const menge = Math.min(S.bank * 0.15, proSekunde() * 900) + 13;
     verdienen(menge);
-    kassa('Trinkgeld vom Goldenen Gurkerl', menge);
     plusZeigen(x, y, '+' + kurz(menge), 'gross');
     meldung(`<b>Trinkgeld!</b> ${zufall(T.gold.trinkgeld).replace('{n}', kurz(menge))}`, 'gold-toast');
   } else if (r < 0.66) {
@@ -893,10 +911,8 @@ function buffDazu(art, mal, ms, name) {
   buffsZeichnen();
 }
 
-let regenSumme = 0;
 function semmelregen() {
   const anzahl = 24;
-  regenSumme = 0;
   for (let i = 0; i < anzahl; i++) {
     setTimeout(() => {
       const b = document.createElement('button');
@@ -919,14 +935,11 @@ function semmelregen() {
         e.preventDefault();
         const g = proSekunde() * 3 + klickWert() * 3 + 7;
         verdienen(g);
-        regenSumme += g;
         S.gefangen++;
         gOp({ t: 'fang', n: 1, est: g });
         Ton.fang();
         plusZeigen(e.clientX, e.clientY, '+' + kurz(g), 'gross');
         b.remove();
-        clearTimeout(semmelregen._t);
-        semmelregen._t = setTimeout(() => { if (regenSumme > 0) kassa('Semmelregen eingesammelt', regenSumme); regenSumme = 0; }, 5000);
       }, { once: true });
     }, i * 320 + Math.random() * 200);
   }
@@ -1042,7 +1055,7 @@ function statistikZeichnen() {
     ['Stammkunden', `${nf0.format(S.stamm)} (+${nf0.format(S.stamm * 2)} %)`],
     ['Neu aufgesperrt', S.neu === 0 ? 'noch nie' : S.neu === 1 ? 'einmal' : `${nf0.format(S.neu)} Mal`],
     ['Rekord bei Flappy Wurstsemmel', S.flappy ? `${nf0.format(S.flappy)} Würstel` : 'noch keiner'],
-    ['Gespielt (auf diesem Gerät)', spielzeitText(S.spielzeit)],
+    [inGruppe() ? 'Gespielt (alle in der Gruppe)' : 'Gespielt', spielzeitText(S.spielzeit)],
     ['Dabei seit', new Date(S.beginn).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })],
   ];
   const dl = $('#statistik');
@@ -1051,23 +1064,6 @@ function statistikZeichnen() {
     const dt = document.createElement('dt'); dt.textContent = k;
     const dd = document.createElement('dd'); dd.textContent = v;
     dl.append(dt, dd);
-  }
-  const ol = $('#kassabuch');
-  ol.textContent = '';
-  if (!S.kassa.length) {
-    ol.innerHTML = '<li><span class="leer-k">Noch keine Einträge.</span></li>';
-    return;
-  }
-  for (const e of [...S.kassa].reverse()) {
-    const li = document.createElement('li');
-    const zeit = new Date(e.t);
-    const heute = zeit.toDateString() === new Date().toDateString();
-    li.innerHTML = '<span class="zeit"></span><span class="was"></span><span class="betrag"></span>';
-    li.children[0].textContent = heute ? zeit.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) : zeit.toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' });
-    li.children[1].textContent = e.text;
-    li.children[2].textContent = (e.b < 0 ? '−' : '+') + kurzAb(Math.abs(e.b));
-    li.children[2].classList.add(e.b < 0 ? 'minus' : 'plus-b');
-    ol.append(li);
   }
 }
 
@@ -1082,12 +1078,10 @@ function neuAufsperren() {
   const behalten = {
     alle: S.alle, klicks: S.klicks, klickSemmeln: S.klickSemmeln, stempel: S.stempel,
     gold: S.gold, gefangen: S.gefangen, beginn: S.beginn, geraeusche: S.geraeusche, musik: S.musik, menge: S.menge,
-    nacht: S.nacht, frueh: S.frueh, wochenende: S.wochenende, kassa: S.kassa, spieler: S.spieler, syncCode: S.syncCode,
+    nacht: S.nacht, frueh: S.frueh, wochenende: S.wochenende, spieler: S.spieler, syncCode: S.syncCode,
   };
-  const verloren = S.bank;
   gOp({ t: 'neu' });
   S = Object.assign(neuerStand(), behalten, persoenlich(S), { stamm: S.stamm + plus, neu: S.neu + 1, laufBeginn: Date.now() });
-  kassa('Neu aufgesperrt, Kassa geleert', -verloren);
   allesNeu();
   stempelPruefen();
   speichern();
@@ -1290,7 +1284,7 @@ async function besteLaden() {
     status.textContent = gesperrt ? 'Dein Stand wurde aus der Bestenliste entfernt.'
       : inGruppe() ? `Gezählt werden alle Wurstsemmeln, die je gemacht wurden. Du spielst gerade in der Gruppe „${G.name}“.`
       : S.alle < 100 ? 'Ab 100 Wurstsemmeln stehst du auch in der Liste.'
-      : `Gezählt werden alle Wurstsemmeln, die du je gemacht hast. Du spielst als „${S.spieler.name}“.`;
+      : `Hier zählen alle Wurstsemmeln, die du je gemacht hast, auch die ausgegebenen: bei dir ${zahl(S.alle)}. Oben am Zähler steht, wie viele du gerade hast.`;
   } catch (e) {
     status.textContent = 'Die Bestenliste ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
   }
@@ -1362,6 +1356,52 @@ neuKnopf.addEventListener('click', async () => {
   } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Ist der Server-Teil eingerichtet?'; }
 });
 
+// Feedback: aus dem Spiel an die Datenbank; Admins lesen es unter Verwalten
+const feedbackMeldung = $('#feedback-meldung');
+$('#btn-feedback').addEventListener('click', () => {
+  feedbackMeldung.textContent = lokal ? 'Feedback geht gerade nicht.' : '';
+  $('#dlg-feedback').showModal();
+  $('#feld-feedback').focus();
+});
+$('#form-feedback').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('#feld-feedback').value.trim();
+  if (text.length < 3) { feedbackMeldung.textContent = 'Schreib zuerst ein paar Worte.'; return; }
+  feedbackMeldung.textContent = 'Wird geschickt …';
+  try {
+    const info = `${innerWidth}×${innerHeight}, Level ${level(S.alle)}${S.konto ? ', Konto ' + S.konto : ''}, ${/Mobi|Android|iPhone/.test(navigator.userAgent) ? 'Handy' : 'Computer'}`;
+    const was = await rpc('feedback_senden', { p_spieler: S.spieler.id, p_name: S.spieler.name, p_text: text, p_info: info }).then(antwort);
+    if (was === 'ok') {
+      $('#feld-feedback').value = '';
+      $('#dlg-feedback').close();
+      meldung('<b>Danke für dein Feedback!</b>');
+    } else feedbackMeldung.textContent = { zu_schnell: 'Gerade erst geschickt. Warte eine Minute.', leer: 'Schreib zuerst ein paar Worte.', gesperrt: 'Du bist gesperrt.' }[was] || 'Hat nicht geklappt.';
+  } catch (err) {
+    feedbackMeldung.textContent = err.message === '404' ? 'Feedback ist auf dem Server noch nicht eingerichtet.' : 'Schicken hat nicht geklappt. Prüf die Internetverbindung.';
+  }
+});
+async function feedbackLesen(erledigt = null) {
+  const ol = $('#feedback-liste');
+  ol.hidden = false;
+  try {
+    const liste = await rpc('admin_feedback', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_erledigt: erledigt }).then(antwort);
+    ol.textContent = '';
+    if (!liste.length) { ol.innerHTML = '<li class="leer-f">Noch kein Feedback.</li>'; return; }
+    for (const f of liste) {
+      const li = document.createElement('li');
+      li.innerHTML = '<div class="f-kopf"><b></b><time></time></div><p></p><div class="f-info"></div><button type="button" class="loeschen">Erledigt</button>';
+      li.querySelector('b').textContent = f.name;
+      li.querySelector('time').textContent = new Date(f.zeit).toLocaleString('de-AT', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+      li.querySelector('p').textContent = f.text;
+      li.querySelector('.f-info').textContent = f.info;
+      li.querySelector('button').addEventListener('click', () => feedbackLesen(f.id));
+      ol.append(li);
+    }
+    setText($('#btn-feedback-lesen'), `Feedback lesen (${liste.length})`);
+  } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Ist update-3 eingespielt?</li>'; }
+}
+$('#btn-feedback-lesen').addEventListener('click', () => feedbackLesen());
+
 let istAdmin = false;
 async function adminPruefen() {
   try {
@@ -1398,7 +1438,7 @@ async function eintragLoeschen(z, knopf) {
 // Produktion, Preise, Klickwert und Gurkerl-Wirkung rechnet der Server selbst. Bis die Antwort da ist,
 // zeigt der Browser seine eigene Schätzung. So lässt sich der Punktestand nicht im Browser verändern.
 // Ein eigener Stand ist am Server einfach eine Gruppe mit einem Mitglied.
-const GRUPPEN_FELDER = ['owned', 'ups', 'stempel', 'stamm', 'neu', 'klicks', 'klickSemmeln', 'gold', 'gefangen', 'nacht', 'frueh', 'wochenende', 'beginn', 'laufBeginn'];
+const GRUPPEN_FELDER = ['owned', 'ups', 'stempel', 'stamm', 'neu', 'klicks', 'klickSemmeln', 'gold', 'gefangen', 'nacht', 'frueh', 'wochenende', 'beginn', 'laufBeginn', 'spielzeit'];
 let lokal = !lbAktiv(), gesperrt = false;
 let abgleichLaeuft = false, zuletztAbgleich = 0;
 // Schummel-Schutz vom Admin ausgeschaltet: dann gilt für den eigenen Stand wieder, was der Browser rechnet
@@ -1423,7 +1463,7 @@ function zumSenden(ops) {
     for (const k of GRUPPEN_FELDER) s[k] = S[k];
     return [{ t: 'setzen', s }];
   }
-  return ops.map(({ est, ...o }) => o);
+  return ops.map(({ est, neu, t0, t1, ...o }) => (o.t === 'klick' ? { ...o, d: o.n > 1 ? (t1 - t0) / 1000 * o.n / (o.n - 1) : 1 } : o));
 }
 function mitbringen() {
   const s = { bank: S.bank, lauf: S.lauf, alle: S.alle };
@@ -1431,20 +1471,28 @@ function mitbringen() {
   return s;
 }
 
+// Spielzeit zählt am Server (pro Stand, also übers Konto auf allen Geräten); hier die noch nicht gemeldeten Sekunden
+let zeitOffen = 0, willkommenGefragt = false;
 async function abgleich(keepalive) {
   if (!G || lokal || !aktiv || abgleichLaeuft) return;
   abgleichLaeuft = true;
-  const g = G, ops = g.ops;
+  const g = G, ops = g.ops, zeit = zeitOffen, alt = S.zeitAlt;
   g.ops = [];
+  zeitOffen = 0;
+  const extra = [];
+  if (zeit > 0) extra.push({ t: 'zeit', n: zeit });
+  if (alt > 0 && g.allein) extra.push({ t: 'zeitAlt', n: alt });
   try {
-    let d = await standTun(g, zumSenden(ops), keepalive);
+    let d = await standTun(g, zumSenden(ops).concat(extra), keepalive);
     if (d === null && g.allein) {
       // Noch nicht am Server: den bisherigen Spielstand mitnehmen. Der Server prüft, ob er möglich war.
       const was = await rpc('stand_anlegen', { p_code: g.code, ...ich(), p_import: mitbringen(), p_gruppe: null }).then(antwort);
       if (was === 'gekuerzt') meldung('<b>Dein Spielstand wurde gekürzt.</b> So viel war in der Zeit nicht zu schaffen.');
       g.version = -1;
-      d = await standTun(g, [], keepalive);
+      // was beim ersten Versuch dabei war (Klicks, Spielzeit), jetzt noch einmal schicken
+      d = await standTun(g, zumSenden(ops).concat(extra), keepalive);
     }
+    if (d && alt > 0 && g.allein) S.zeitAlt = 0;
     if (G !== g) return;
     if (d === null) {
       gruppeVerlassen(false);
@@ -1452,6 +1500,7 @@ async function abgleich(keepalive) {
       return;
     }
     standUebernehmen(d, ops);
+    if (!willkommenGefragt) { willkommenGefragt = true; setTimeout(willkommenZeigen, 600); }
   } catch (e) {
     if (e.message === '404') {
       // Server-Teil noch nicht eingerichtet: wie früher nur im Browser spielen
@@ -1460,7 +1509,7 @@ async function abgleich(keepalive) {
       lokal = true;
       gesperrt = true;
       meldung('<b>Dein Stand wurde aus der Bestenliste entfernt.</b> Du kannst weiterspielen, er zählt aber nicht mehr.');
-    } else if (G === g) g.ops = ops.concat(g.ops);
+    } else if (G === g) { g.ops = ops.concat(g.ops); zeitOffen += zeit; }
   } finally {
     abgleichLaeuft = false;
     zuletztAbgleich = Date.now();
@@ -1504,7 +1553,7 @@ function standUebernehmen(d, gesendet) {
   if (d.stand) {
     const neu = {};
     for (const k of GRUPPEN_FELDER) if (k in d.stand) neu[k] = d.stand[k];
-    const behalten = { kassa: S.kassa, ...persoenlich(S) };
+    const behalten = persoenlich(S);
     S = pruefen({ ...S, ...neu });
     Object.assign(S, behalten);
     // was inzwischen hier passiert ist, gleich wieder draufrechnen
@@ -1526,7 +1575,8 @@ function standUebernehmen(d, gesendet) {
   S.bank = Math.max(0, d.bank + offen.plus - offen.aus);
   S.lauf = d.lauf + offen.plus;
   S.alle = d.alle + offen.plus;
-  for (const k of ['klicks', 'klickSemmeln', 'gold', 'gefangen']) if (d.zahlen && typeof d.zahlen[k] === 'number') S[k] = d.zahlen[k] + offen[k];
+  offen.spielzeit = zeitOffen;
+  for (const k of ['klicks', 'klickSemmeln', 'gold', 'gefangen', 'spielzeit']) if (d.zahlen && typeof d.zahlen[k] === 'number') S[k] = d.zahlen[k] + offen[k];
   // Uhr des Servers und des Geräts können ein paar Sekunden auseinander liegen
   const versatz = Date.now() - (d.jetzt || Date.now());
   S.buffs = (d.buffs || []).map((b) => ({ art: b.art, mal: b.mal, bis: b.bis + versatz, dauer: b.dauer, name: buffName(b.art) }));
@@ -1555,7 +1605,6 @@ function standUebernehmen(d, gesendet) {
 function goldZeigen(e) {
   const [x, y] = goldOrt || [innerWidth / 2, innerHeight / 2];
   if (e.art === 'trinkgeld') {
-    kassa('Trinkgeld vom Goldenen Gurkerl', e.n);
     plusZeigen(x, y, '+' + kurz(e.n), 'gross');
     meldung(`<b>Trinkgeld!</b> ${zufall(T.gold.trinkgeld).replace('{n}', kurz(e.n))}`, 'gold-toast');
   } else if (e.art === 'prod') meldung(`<b>${zufall(T.gold.rausch)}</b>`, 'gold-toast');
@@ -1574,10 +1623,17 @@ async function gruppeBetreten(code) {
   const d = await standTun(neu, [], false);
   if (!d) return 'leer';
   if (d.allein) return 'allein';
+  // die eigenen Semmeln mitbringen: dann können alle in der Gruppe sie ausgeben
+  let mit = 0;
+  if (G && G.allein && !lokal) {
+    if (G.ops.length) { await standTun(G, zumSenden(G.ops), false).catch(() => {}); G.ops = []; }
+    mit = await rpc('gruppe_einzahlen', { p_von: G.code, p_nach: code, ...ich() }).then(antwort).catch(() => 0);
+    if (mit > 0) S.bank = 0;
+  }
   speichern();
   const eigen = persoenlich(S);
   G = neu;
-  S = Object.assign(neuerStand(), eigen, { buffs: [], kassa: [] });
+  S = Object.assign(neuerStand(), eigen, { buffs: [] });
   standUebernehmen(d, []);
   zuletzt = Date.now();
   zuletztAbgleich = Date.now();
@@ -1586,7 +1642,25 @@ async function gruppeBetreten(code) {
   allesNeu();
   speichern();
   tickerWechseln(true);
+  if (mit > 0) {
+    meldung(`<b>Du hast ${mitWort(mit)} mitgebracht.</b> Alle in der Gruppe können sie ausgeben.`);
+    await abgleich();
+  }
   return 'ok';
+}
+
+// Später noch einmal Semmeln vom eigenen Stand holen (der arbeitet weiter, während man in der Gruppe ist)
+async function gruppeEinzahlen() {
+  if (!inGruppe() || lokal) return;
+  gruppeMeldung.textContent = 'Wird geholt …';
+  try {
+    const mit = await rpc('gruppe_einzahlen', { p_von: S.syncCode, p_nach: G.code, ...ich() }).then(antwort);
+    zuletztAbgleich = 0;
+    await abgleich();
+    gruppeMeldung.textContent = mit > 0 ? `${mitWort(mit)} aus deinem eigenen Stand in die Gruppe gebracht.` : 'In deinem eigenen Stand ist gerade nichts.';
+  } catch (e) {
+    gruppeMeldung.textContent = e.message === '404' ? 'Das geht, sobald supabase-update-3.sql eingespielt ist.' : 'Hat nicht geklappt.';
+  }
 }
 
 async function gruppeGruenden() {
@@ -1728,8 +1802,11 @@ function kontoZeichnen() {
   $('#konto-an').hidden = !S.konto;
   setText($('#konto-name'), S.konto);
 }
-const kontoFelder = () => [$('#feld-konto-name').value.trim(), $('#feld-konto-pw').value];
+// Felder aus den Optionen oder aus dem Willkommens-Fenster
+let kontoQuelle = { name: '#feld-konto-name', pw: '#feld-konto-pw', meld: '#konto-meldung' };
+const kontoFelder = () => [$(kontoQuelle.name).value.trim(), $(kontoQuelle.pw).value];
 async function anmelden() {
+  const kontoMeldung = $(kontoQuelle.meld);
   const [name, pw] = kontoFelder();
   if (!name || !pw) { kontoMeldung.textContent = 'Gib Benutzername und Passwort ein.'; return; }
   if (lokal) { kontoMeldung.textContent = 'Konten gehen gerade nicht.'; return; }
@@ -1754,16 +1831,20 @@ async function anmelden() {
     allesNeu();
     await abgleich();
     speichern();
-    $('#feld-konto-pw').value = '';
+    $(kontoQuelle.pw).value = '';
     kontoZeichnen();
     gruppeTeilZeichnen();
     syncCodeZeichnen();
+    S.kontoGefragt = true;
+    speichern();
     kontoMeldung.textContent = `Angemeldet. Du spielst jetzt den Stand von ${r.name}.`;
+    if ($('#dlg-willkommen').open) { $('#dlg-willkommen').close(); meldung(`<b>Angemeldet.</b> Servus, ${esc(r.name)}!`); }
   } catch (e) {
     kontoMeldung.textContent = e.message === '404' ? 'Konten sind auf dem Server noch nicht eingerichtet.' : 'Anmelden hat nicht geklappt. Prüf die Internetverbindung.';
   }
 }
 async function kontoAnlegen() {
+  const kontoMeldung = $(kontoQuelle.meld);
   const [name, pw] = kontoFelder();
   if (!/^[A-Za-z0-9._-]{3,24}$/.test(name)) { kontoMeldung.textContent = 'Der Benutzername braucht 3 bis 24 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Strich.'; return; }
   if (pw.length < 6) { kontoMeldung.textContent = 'Das Passwort braucht mindestens 6 Zeichen.'; return; }
@@ -1774,10 +1855,12 @@ async function kontoAnlegen() {
     const was = await rpc('konto_anlegen', { p_name: name, p_passwort: pw, p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_code: S.syncCode }).then(antwort);
     if (was === 'ok') {
       S.konto = name;
+      S.kontoGefragt = true;
       speichern();
-      $('#feld-konto-pw').value = '';
+      $(kontoQuelle.pw).value = '';
       kontoZeichnen();
       kontoMeldung.textContent = 'Konto angelegt. Auf jedem anderen Gerät kannst du dich jetzt damit anmelden.';
+      if ($('#dlg-willkommen').open) { $('#dlg-willkommen').close(); meldung(`<b>Konto angelegt.</b> Melde dich auf anderen Geräten als ${esc(name)} an.`); }
       return;
     }
     kontoMeldung.textContent = {
@@ -1806,8 +1889,8 @@ abmeldenKnopf.addEventListener('click', async () => {
   abmeldenKnopf.textContent = 'Abmelden';
   if (G && G.ops.length) await standTun(G, zumSenden(G.ops), false).catch(() => {});
   try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ }
-  const { geraeusche, musik, menge, flappy, spielzeit } = S;
-  S = Object.assign(neuerStand(), { geraeusche, musik, menge, flappy, spielzeit });
+  const { geraeusche, musik, menge, flappy } = S;
+  S = Object.assign(neuerStand(), { geraeusche, musik, menge, flappy, kontoGefragt: true });
   G = lokal ? null : neueSitzung(S.syncCode, true);
   zuletzt = Date.now();
   angezeigteRate = 0;
@@ -1819,8 +1902,20 @@ abmeldenKnopf.addEventListener('click', async () => {
   syncCodeZeichnen();
   kontoMeldung.textContent = 'Abgemeldet. Dieses Gerät spielt jetzt einen neuen Stand.';
 });
-$('#form-konto').addEventListener('submit', (e) => { e.preventDefault(); anmelden(); });
-$('#btn-konto-neu').addEventListener('click', kontoAnlegen);
+const ausOptionen = () => { kontoQuelle = { name: '#feld-konto-name', pw: '#feld-konto-pw', meld: '#konto-meldung' }; };
+const ausWillkommen = () => { kontoQuelle = { name: '#w-name', pw: '#w-pw', meld: '#w-meldung' }; };
+$('#form-konto').addEventListener('submit', (e) => { e.preventDefault(); ausOptionen(); anmelden(); });
+$('#btn-konto-neu').addEventListener('click', () => { ausOptionen(); kontoAnlegen(); });
+$('#form-willkommen').addEventListener('submit', (e) => { e.preventDefault(); ausWillkommen(); anmelden(); });
+$('#w-neu').addEventListener('click', () => { ausWillkommen(); kontoAnlegen(); });
+$('#w-ohne').addEventListener('click', () => { S.kontoGefragt = true; speichern(); $('#dlg-willkommen').close(); });
+$('#dlg-willkommen').addEventListener('cancel', () => { S.kontoGefragt = true; speichern(); });
+// Beim ersten Öffnen (und einmal für alle, die noch kein Konto haben): anmelden oder Konto anlegen
+function willkommenZeigen() {
+  if (S.konto || S.kontoGefragt || lokal || !aktiv) return;
+  if (document.querySelector('dialog[open]')) { setTimeout(willkommenZeigen, 3000); return; }
+  $('#dlg-willkommen').showModal();
+}
 
 /* ================= Chat ================= */
 
@@ -1984,7 +2079,6 @@ function schritt() {
     const menge = D.basis * dt;
     if (menge > 0) {
       verdienen(menge);
-      kassa(`Pause (${dauerNom(dt * 1000)})`, menge);
       meldung(`<b>Wieder da.</b> Nach ${dauer(dt * 1000)} Pause sind ${mitWort(menge)} dazugekommen.`);
     }
     return;
@@ -1998,7 +2092,7 @@ setInterval(() => {
   if (!aktiv) return;
   schritt();
   zaehlerZeichnen();
-  if (takte % 10 === 9 && !document.hidden) S.spielzeit++;
+  if (takte % 10 === 9 && !document.hidden) { S.spielzeit++; zeitOffen++; }
   if (++takte % 3) return;
   produzentenZeichnen();
   upsZeichnen();
@@ -2223,6 +2317,7 @@ $('#btn-gruppe-gruenden').addEventListener('click', gruppeGruenden);
 $('#feld-gruppe-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') gruppeGruenden(); });
 $('#btn-gruppe-beitreten').addEventListener('click', gruppeBeitreten);
 $('#feld-gruppe-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') gruppeBeitreten(); });
+$('#btn-gruppe-einzahlen').addEventListener('click', gruppeEinzahlen);
 $('#btn-gruppe-kopieren').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(syncAnzeige(G.code)); gruppeMeldung.textContent = 'Code kopiert.'; }
   catch (e) { gruppeMeldung.textContent = 'Kopieren geht hier nicht. Schreib den Code ab.'; }
@@ -2320,7 +2415,6 @@ if (!G && weg > 1000 && D.basis > 0) {
   const menge = D.basis * (weg / 1000);
   verdienen(menge);
   if (weg > 60000) {
-    kassa(`Abwesend (${dauerNom(weg)})`, menge);
     $('#zurueck-text').textContent = zufall(T.zurueck).replace('{zeit}', dauerNom(weg)).replace('{n}', mitWort(menge));
     $('#dlg-zurueck').showModal();
   } else if (weg > 5000) {

@@ -517,6 +517,12 @@ begin
         n := greatest(0, floor(coalesce((op->>'n')::float8, 0)));
         if op->>'t' = 'klick' then n := floor(least(n, kg)); kg := kg - n; else n := floor(least(n, fg)); fg := fg - n; n := n * 10; end if;
         wert := n * kw;
+        -- Tempo: je schneller hintereinander geklickt wird, desto mehr bringt ein Klick (bis ×2,5 ab 12 Klicks pro Sekunde).
+        -- d = Dauer der Klickfolge in Sekunden; schneller als 20 pro Sekunde zählt nicht.
+        if op->>'t' = 'klick' and n >= 3 then
+          zz := n / greatest(coalesce((op->>'d')::float8, n), n / 20.0, 0.05);
+          wert := wert * (1 + 1.5 * least(zz, 12) / 12);
+        end if;
         r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
         st := st || jsonb_build_object('klicks', coalesce((st->>'klicks')::float8, 0) + n, 'klickSemmeln', coalesce((st->>'klickSemmeln')::float8, 0) + wert);
       when 'gold' then
@@ -574,6 +580,16 @@ begin
           r.version := r.version + 1;
           select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
+      when 'zeit' then
+        -- Spielzeit: höchstens so viel, wie seit der letzten Meldung dieses Geräts vergangen ist
+        n := least(greatest(0, coalesce((op->>'n')::float8, 0)), sek + 5);
+        st := jsonb_set(st, '{spielzeit}', to_jsonb(coalesce((st->>'spielzeit')::float8, 0) + n));
+      when 'zeitAlt' then
+        -- einmalig: was ein Gerät vor dem Update gezählt hat, höchstens so lange, wie es den Stand gibt
+        if not coalesce((st->>'zeitAlt')::boolean, false) then
+          n := least(greatest(0, coalesce((op->>'n')::float8, 0)), greatest(0, (t1 - coalesce((st->>'beginn')::float8, t1)) / 1000));
+          st := st || jsonb_build_object('spielzeit', coalesce((st->>'spielzeit')::float8, 0) + n, 'zeitAlt', true);
+        end if;
       when 'flags' then
         if (op->>'nacht')::boolean then st := jsonb_set(st, '{nacht}', 'true'); end if;
         if (op->>'frueh')::boolean then st := jsonb_set(st, '{frueh}', 'true'); end if;
@@ -640,7 +656,7 @@ begin
   return jsonb_build_object(
     'id', r.id, 'allein', r.allein, 'pruefung', pruefung, 'jetzt', t1,
     'neuladen', (select (e.wert)::text::float8 from public.einstellungen e where e.schluessel = 'neuladen'), 'name', r.name, 'bank', r.bank, 'lauf', r.lauf, 'alle', r.alle, 'version', r.version, 'rate', w.basis,
-    'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen'),
+    'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen', 'spielzeit', coalesce(st->'spielzeit', '0'::jsonb)),
     'buffs', st->'buffs', 'regen', st->'regen', 'gold', gold,
     -- was ein Klick gerade wert ist, damit der Browser genauso rechnet
     'klick', (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', t1)) * public.ws_buff(st, 'klick', t1),
@@ -1046,3 +1062,88 @@ $$;
 
 revoke all on function public.konto_anlegen(text, text, uuid, text, text), public.konto_login(text, text), public.konto_code(uuid, text, text), public.konto_passwort(uuid, text, text, text) from public;
 grant execute on function public.konto_anlegen(text, text, uuid, text, text), public.konto_login(text, text), public.konto_code(uuid, text, text), public.konto_passwort(uuid, text, text, text) to anon, authenticated;
+
+/* ---------- Feedback ---------- */
+-- Rückmeldungen aus dem Spiel; lesen und erledigen kann sie nur ein Admin. Höchstens eine pro Minute und Gerät.
+
+create table if not exists public.feedback (
+  id      bigserial primary key,
+  spieler uuid not null,
+  name    text not null,
+  text    text not null,
+  info    text not null default '',
+  zeit    timestamptz not null default now()
+);
+alter table public.feedback enable row level security;
+revoke all on public.feedback from anon, authenticated;
+
+create or replace function public.feedback_senden(p_spieler uuid, p_name text, p_text text, p_info text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  t text := btrim(coalesce(p_text, ''));
+begin
+  if char_length(t) < 3 then return 'leer'; end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
+  if exists (select 1 from public.feedback where spieler = p_spieler and zeit > now() - interval '1 minute') then return 'zu_schnell'; end if;
+  if (select count(*) from public.feedback where zeit > now() - interval '1 hour') > 200 then return 'zu_schnell'; end if;
+  insert into public.feedback (spieler, name, text, info)
+    values (p_spieler, left(coalesce(nullif(btrim(p_name), ''), '?'), 24), left(t, 2000), left(coalesce(p_info, ''), 300));
+  return 'ok';
+end;
+$$;
+
+create or replace function public.admin_feedback(p_id uuid, p_geheim text, p_erledigt bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  if p_erledigt is not null then delete from public.feedback where id = p_erledigt; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'text', f.text, 'info', f.info,
+            'zeit', floor(extract(epoch from f.zeit) * 1000)) order by f.id desc), '[]'::jsonb)
+          from (select * from public.feedback order by id desc limit 200) f);
+end;
+$$;
+
+revoke all on function public.feedback_senden(uuid, text, text, text), public.admin_feedback(uuid, text, bigint) from public;
+grant execute on function public.feedback_senden(uuid, text, text, text), public.admin_feedback(uuid, text, bigint) to anon, authenticated;
+
+/* ---------- Gruppen: eigene Semmeln mitbringen ---------- */
+-- Verschiebt die Semmeln vom eigenen Stand in die Gruppe (beide müssen dem Spieler gehören). Gezählt wird das
+-- nicht als neu gemacht (die Bestenliste ändert sich nicht), aber alle in der Gruppe können es ausgeben.
+create or replace function public.gruppe_einzahlen(p_von text, p_nach text, p_spieler uuid, p_geheim text, p_name text)
+returns double precision
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  von public.staende%rowtype;
+  nach public.staende%rowtype;
+  betrag double precision;
+begin
+  -- eigenen Stand erst auf heute rechnen (Produktion seit der letzten Meldung)
+  if public.stand_tun(p_von, p_spieler, p_geheim, p_name, '[]'::jsonb, -1) is null then return 0; end if;
+  select * into von from public.staende where code_hash = encode(digest(coalesce(p_von, ''), 'sha256'), 'hex') for update;
+  select * into nach from public.staende where code_hash = encode(digest(coalesce(p_nach, ''), 'sha256'), 'hex') for update;
+  if von.id is null or nach.id is null or not von.allein or nach.allein then return 0; end if;
+  if not exists (select 1 from public.staende_mitglieder where stand = von.id and spieler = p_spieler and geheim_hash = h)
+     or not exists (select 1 from public.staende_mitglieder where stand = nach.id and spieler = p_spieler and geheim_hash = h) then
+    raise exception 'Kein Mitglied';
+  end if;
+  betrag := greatest(0, von.bank);
+  update public.staende set bank = 0, version = version + 1 where id = von.id;
+  update public.staende set bank = bank + betrag, lauf = lauf + betrag where id = nach.id;
+  update public.staende_mitglieder set beitrag = beitrag + betrag where stand = nach.id and spieler = p_spieler;
+  return betrag;
+end;
+$$;
+revoke all on function public.gruppe_einzahlen(text, text, uuid, text, text) from public;
+grant execute on function public.gruppe_einzahlen(text, text, uuid, text, text) to anon, authenticated;

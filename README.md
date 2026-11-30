@@ -23,7 +23,9 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Gruppen: mehrere Leute mit eigenem Namen klicken an derselben Semmel und kaufen gemeinsam ein; Gruppen stehen auch in der Bestenliste
 - Spielstände liegen am Server, der selbst nachrechnet (Produktion, Preise, Klicks, Goldene Gurkerl): Punkte lassen sich nicht im Browser verändern. Admins können den Schutz aus- und einschalten und Spieler löschen und sperren
 - Konten mit Benutzername und Passwort: auf jedem Gerät anmelden und weiterspielen
-- Spielzeit in der Statistik, ein Biss-Geräusch aus sechs vorberechneten Varianten
+- Tempo: schnell hintereinander klicken bringt bis zu 2,5-mal so viel pro Klick
+- Feedback aus dem Spiel, Admins lesen es unter Verwalten
+- Spielzeit am Server (übers Konto auf allen Geräten), ein Biss-Geräusch aus sechs vorberechneten Varianten
 - Chat für alle und pro Gruppe (Admins können Nachrichten löschen und Schreiber sperren)
 - Schilder neben dem Namen: ein eigenes, dazu farbige vom Admin; Admins können alle offenen Spiele neu laden lassen
 - Level (jedes bringt 1 % mehr) mit Titeln vom Lehrbub bis zum Herrscher des Multiversums; Schilder mit Level, Admin und Gruppe in der Bestenliste
@@ -35,7 +37,7 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 ## Bestenliste einrichten (Supabase)
 
 1. Auf https://supabase.com ein kostenloses Projekt anlegen.
-2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase.sql` einfügen und **Run** drücken. Danach `supabase-update.sql` (Admin) und `supabase-server.sql` (Spielstände am Server, Gruppen, Chat, Konten, neue Bestenliste). Wer `supabase-server.sql` schon früher ausgeführt hat, braucht nur noch `supabase-update-2.sql`.
+2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase.sql` einfügen und **Run** drücken. Danach `supabase-update.sql` (Admin) und `supabase-server.sql` (Spielstände am Server, Gruppen, Chat, Konten, neue Bestenliste). Wer `supabase-server.sql` schon früher ausgeführt hat, braucht danach noch `supabase-update-2.sql` und `supabase-update-3.sql`.
 3. Unter **Project Settings → API** die *Project URL* und den *anon public* Schlüssel kopieren und in `config.js` eintragen.
 
 Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Der Browser meldet nur, was passiert ist (Klicks, Käufe, Goldene Gurkerl); `stand_tun` rechnet daraus selbst, begrenzt Klicks auf 20 pro Sekunde und Gurkerl auf eines alle 25 Sekunden. Ein Autoklicker im Rahmen dieser Grenzen bleibt möglich.
