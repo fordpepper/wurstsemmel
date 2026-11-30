@@ -47,14 +47,14 @@ K({ id: 'senf', name: 'Süßer Senf', kosten: 9000, art: 'klick', mal: 2, icon: 
   wirkung: 'Klick ×2', frei: (s) => s.lauf >= 4000 });
 K({ id: 'extrawurst', name: 'Doppelte Extrawurst', kosten: 60000, art: 'klick', mal: 2, icon: 'extrawurst',
   wirkung: 'Klick ×2', frei: (s) => s.lauf >= 25000 });
-K({ id: 'pfefferoni', name: 'Pfefferoni', kosten: 150000, art: 'klick', anteil: 0.01, icon: 'pfefferoni',
-  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 60000 });
-K({ id: 'kren', name: 'Frischer Kren', kosten: 2e7, art: 'klick', anteil: 0.01, icon: 'kren',
-  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 8e6 });
-K({ id: 'kaese', name: 'Emmentaler', kosten: 3e9, art: 'klick', anteil: 0.01, icon: 'kaese',
-  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 1e9 });
-K({ id: 'zwiebel', name: 'Zwiebelringe', kosten: 5e11, art: 'klick', anteil: 0.01, icon: 'zwiebel',
-  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 2e11 });
+K({ id: 'pfefferoni', name: 'Pfefferoni', kosten: 150000, art: 'klick', anteil: 0.02, icon: 'pfefferoni',
+  wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 60000 });
+K({ id: 'kren', name: 'Frischer Kren', kosten: 2e7, art: 'klick', anteil: 0.02, icon: 'kren',
+  wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 8e6 });
+K({ id: 'kaese', name: 'Emmentaler', kosten: 3e9, art: 'klick', anteil: 0.02, icon: 'kaese',
+  wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 1e9 });
+K({ id: 'zwiebel', name: 'Zwiebelringe', kosten: 5e11, art: 'klick', anteil: 0.02, icon: 'zwiebel',
+  wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 2e11 });
 
 K({ id: 'sackerl', name: 'Papiersackerl', kosten: 50000, art: 'alle', mal: 1.1, icon: 'sackerl',
   wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 20000 });
@@ -260,7 +260,8 @@ function kassa(text, betrag) {
 
 function berechnen() {
   const prod = PRODUZENTEN.map(() => 1);
-  let klickMal = 1, anteil = 0, alle = 1, oefter = 1, laenger = 1;
+  // Jeder Klick bringt von Anfang an 5 % der Produktion pro Sekunde, damit Klicken auch später zählt
+  let klickMal = 1, anteil = 0.05, alle = 1, oefter = 1, laenger = 1;
   for (const id of S.ups) {
     const a = AKTION[id];
     if (a.art === 'prod') prod[a.p] *= 2;
@@ -584,6 +585,7 @@ function rateZeichnen() {
   angezeigteRate += (ziel - angezeigteRate) * 0.35;
   if (Math.abs(ziel - angezeigteRate) < 0.05) angezeigteRate = ziel;
   setText(el.rate, rate(angezeigteRate));
+  setText($('#klick-wert'), rate(klickWert()));
   setAttr(el.rateZeile, 'title', `Davon ${rate(proSekunde())} vom Betrieb und ${rate(klickRate())} durch Klicken`);
 }
 

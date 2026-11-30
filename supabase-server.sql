@@ -122,10 +122,10 @@ insert into public.spiel_aktionen values
   ('gurkerl', 600.0, 'klick', null, 2.0, null, null, null),
   ('senf', 9000.0, 'klick', null, 2.0, null, null, null),
   ('extrawurst', 60000.0, 'klick', null, 2.0, null, null, null),
-  ('pfefferoni', 150000.0, 'klick', null, null, 0.01, null, null),
-  ('kren', 20000000.0, 'klick', null, null, 0.01, null, null),
-  ('kaese', 3000000000.0, 'klick', null, null, 0.01, null, null),
-  ('zwiebel', 500000000000.0, 'klick', null, null, 0.01, null, null),
+  ('pfefferoni', 150000.0, 'klick', null, null, 0.02, null, null),
+  ('kren', 20000000.0, 'klick', null, null, 0.02, null, null),
+  ('kaese', 3000000000.0, 'klick', null, null, 0.02, null, null),
+  ('zwiebel', 500000000000.0, 'klick', null, null, 0.02, null, null),
   ('sackerl', 50000.0, 'alle', null, 1.1, null, null, null),
   ('stammtisch', 5000000.0, 'alle', null, 1.1, null, null, null),
   ('radio', 500000000.0, 'alle', null, 1.15, null, null, null),
@@ -287,7 +287,7 @@ declare
   km double precision := 1;
   bonus double precision;
 begin
-  anteil := 0; laenger := 1; oefter := 1;
+  anteil := 0.05; laenger := 1; oefter := 1;  -- jeder Klick: 5 % der Produktion pro Sekunde, wie im Spiel
   for a in select x.* from public.spiel_aktionen x
            where x.id in (select jsonb_array_elements_text(coalesce(st->'ups', '[]'::jsonb))) loop
     if a.art = 'prod' then mul[a.p + 1] := mul[a.p + 1] * 2;
