@@ -230,6 +230,28 @@
   <label class="umschalter"><input type="checkbox" id="opt-musik"><span>Musik</span></label>
   <label class="umschalter"><input type="checkbox" id="opt-geraeusche"><span>Geräusche</span></label>
 
+  <h3 class="karte-unter">Konto</h3>
+  <div id="konto-aus">
+    <p class="karte-hinweis">Mit einem Konto spielst du auf jedem Gerät weiter: einfach mit Benutzername und Passwort anmelden.</p>
+    <form class="konto-form" id="form-konto" autocomplete="on">
+      <label class="feld-label" for="feld-konto-name">Benutzername</label>
+      <input id="feld-konto-name" name="username" autocomplete="username" maxlength="24" spellcheck="false" autocapitalize="off">
+      <label class="feld-label" for="feld-konto-pw">Passwort</label>
+      <input id="feld-konto-pw" name="password" type="password" autocomplete="current-password" maxlength="72">
+      <div class="reihe">
+        <button type="submit" class="aktion-knopf haupt" id="btn-anmelden">Anmelden</button>
+        <button type="button" class="aktion-knopf" id="btn-konto-neu">Neues Konto anlegen</button>
+      </div>
+    </form>
+  </div>
+  <div id="konto-an" hidden>
+    <p class="karte-hinweis">Angemeldet als <b id="konto-name"></b>. Auf einem anderen Gerät meldest du dich mit demselben Namen und Passwort an.</p>
+    <div class="reihe">
+      <button type="button" class="aktion-knopf gefahr" id="btn-abmelden">Abmelden</button>
+    </div>
+  </div>
+  <p class="karte-klein" id="konto-meldung" role="status"></p>
+
   <h3 class="karte-unter">Gruppe</h3>
   <div id="gruppe-aus">
     <p class="karte-hinweis">Spielt zu mehreren an derselben Semmel: Klicks, Käufe und Semmeln gehören allen, jede und jeder spielt mit dem eigenen Namen. Dein eigener Semmelstand wartet so lange.</p>

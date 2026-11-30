@@ -146,7 +146,9 @@ const BELAEGE = [
   ['hoelle', 'Höllensemmel', 19, 'Verkohlt, mit glühender Lavawurst. Vorsicht, heiß.'],
   ['disco', 'Discosemmel', 21, 'Spiegelkugel mit Neonwurst. Mitternachtsjause.'],
   ['gold', 'Goldene Semmel', 24, 'Aus purem Gold. Schmeckt nach Erfolg.'],
-].map(([id, name, ab, text]) => ({ id, name, ab, text }));
+  // geheim: erscheint erst, wenn man den Namen sagt
+  ['kristall', 'Blaue Kristallsemmel', Infinity, '99,1 % rein. Frag nicht, woher.'],
+].map(([id, name, ab, text]) => ({ id, name, ab, text, geheim: ab === Infinity }));
 const BELAG = Object.fromEntries(BELAEGE.map((b) => [b.id, b]));
 
 /* ================= Zustand ================= */
@@ -175,6 +177,7 @@ const neuerStand = () => ({
   beginn: Date.now(), laufBeginn: Date.now(),
   gespeichert: Date.now(),
   geraeusche: true, musik: true, menge: 1, flappy: 0, skin: 'extrawurst', belaege: ['extrawurst'],
+  spielzeit: 0, konto: '',
   buffs: [], kassa: [],
   spieler: { id: neueId(), geheim: neuesGeheimnis(), name: zufallsName() },
   syncCode: neuerSyncCode(),
@@ -199,6 +202,8 @@ function pruefen(o) {
   n.belaege = Array.isArray(n.belaege) ? n.belaege.filter((b) => BELAG[b]) : [];
   if (!n.belaege.includes('extrawurst')) n.belaege.unshift('extrawurst');
   if (!n.belaege.includes(n.skin)) n.skin = 'extrawurst';
+  n.spielzeit = typeof o.spielzeit === 'number' && isFinite(o.spielzeit) && o.spielzeit > 0 ? o.spielzeit : 0;
+  n.konto = typeof o.konto === 'string' ? o.konto.slice(0, 24) : '';
   // ältere Spielstände hatten nur einen Schalter für alles
   if (!('geraeusche' in o) && o.ton === false) { n.geraeusche = false; n.musik = false; }
   n.geraeusche = n.geraeusche !== false;
@@ -234,7 +239,7 @@ function gruppeLaden() {
   } catch (e) { G = null; }
 }
 // Was immer zum Gerät gehört, auch in der Gruppe
-const persoenlich = (x) => ({ spieler: x.spieler, geraeusche: x.geraeusche, musik: x.musik, menge: x.menge, flappy: x.flappy, syncCode: x.syncCode, skin: x.skin, belaege: x.belaege });
+const persoenlich = (x) => ({ spieler: x.spieler, geraeusche: x.geraeusche, musik: x.musik, menge: x.menge, flappy: x.flappy, syncCode: x.syncCode, skin: x.skin, belaege: x.belaege, spielzeit: x.spielzeit, konto: x.konto });
 
 let aktiv = true;
 function speichern() {
@@ -290,7 +295,10 @@ function proSekunde() {
   for (let i = 0; i < PRODUZENTEN.length; i++) if (S.owned[i]) x += proBetrieb(i);
   return x * buffMal('prod');
 }
-const klickWert = () => (D.klickMal * D.bonus + D.anteil * proSekunde()) * buffMal('klick');
+const klickLokal = () => (D.klickMal * D.bonus + D.anteil * proSekunde()) * buffMal('klick');
+// Mit Server: so viel, wie der Server für einen Klick gutschreibt (sonst springt die Anzeige nach dem Abgleich zurück)
+let klickFaktor = 1;
+const klickWert = () => klickLokal() * (serverRechnet() ? klickFaktor : 1);
 
 // Klicks der letzten Sekunden, damit "pro Sekunde" auch das Klicken zeigt
 const klickVerlauf = [];
@@ -946,6 +954,7 @@ function belaegeZeichnen() {
   ul.textContent = '';
   for (const b of BELAEGE) {
     const frei = S.belaege.includes(b.id), gewaehlt = S.skin === b.id;
+    if (b.geheim && !frei) continue;
     const li = document.createElement('li');
     const k = document.createElement('button');
     k.type = 'button';
@@ -960,6 +969,22 @@ function belaegeZeichnen() {
     ul.append(li);
   }
 }
+
+// Breaking-Bad-Gruß: „heisenberg“ tippen (oder so heißen) schaltet die blaue Kristallsemmel frei
+function heisenberg() {
+  const neu = !S.belaege.includes('kristall');
+  if (neu) S.belaege.push('kristall');
+  belagSetzen('kristall');
+  meldung(neu ? '<b>Sag meinen Namen.</b> „Heisenberg.“ Du hast die blaue Kristallsemmel gefunden: 99,1 % reine Semmel.'
+    : '<b>„You’re goddamn right.“</b> Die blaue Kristallsemmel liegt wieder in der Theke.', 'gold-toast');
+  Ton.gold();
+}
+let getippt = '';
+document.addEventListener('keydown', (e) => {
+  if (e.key.length !== 1 || (e.target.closest && e.target.closest('input, textarea'))) return;
+  getippt = (getippt + e.key.toLowerCase()).slice(-10);
+  if (getippt === 'heisenberg') { getippt = ''; heisenberg(); }
+});
 
 /* ================= Stempel ================= */
 
@@ -993,6 +1018,14 @@ function stempelkarteZeichnen() {
   $('#stempel-stand').textContent = `${S.stempel.length} von ${STEMPEL.length} gestempelt.`;
 }
 
+function spielzeitText(sek) {
+  const m = Math.floor(sek / 60), h = Math.floor(m / 60), t = Math.floor(h / 24);
+  if (m < 1) return 'weniger als eine Minute';
+  if (h < 1) return m === 1 ? '1 Minute' : `${m} Minuten`;
+  if (t < 1) return `${h} Std. ${m % 60} Min.`;
+  return `${t} ${t === 1 ? 'Tag' : 'Tage'} ${h % 24} Std.`;
+}
+
 function statistikZeichnen() {
   const stat = [
     ['Wurstsemmeln seit dem Aufsperren', zahl(S.lauf)],
@@ -1009,6 +1042,7 @@ function statistikZeichnen() {
     ['Stammkunden', `${nf0.format(S.stamm)} (+${nf0.format(S.stamm * 2)} %)`],
     ['Neu aufgesperrt', S.neu === 0 ? 'noch nie' : S.neu === 1 ? 'einmal' : `${nf0.format(S.neu)} Mal`],
     ['Rekord bei Flappy Wurstsemmel', S.flappy ? `${nf0.format(S.flappy)} Würstel` : 'noch keiner'],
+    ['Gespielt (auf diesem Gerät)', spielzeitText(S.spielzeit)],
     ['Dabei seit', new Date(S.beginn).toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })],
   ];
   const dl = $('#statistik');
@@ -1442,6 +1476,7 @@ function standUebernehmen(d, gesendet) {
   G.name = d.name || G.name;
   G.allein = d.allein !== false;
   G.pruefung = d.pruefung !== false;
+  if (G.allein && G.nameVomServer && d.name) { S.spieler.name = d.name; G.nameVomServer = false; }
   const andereZeigen = () => {
     const r = el.semmel.getBoundingClientRect();
     for (const [name, b, , selbst] of d.mitglieder || []) {
@@ -1496,6 +1531,12 @@ function standUebernehmen(d, gesendet) {
   const versatz = Date.now() - (d.jetzt || Date.now());
   S.buffs = (d.buffs || []).map((b) => ({ art: b.art, mal: b.mal, bis: b.bis + versatz, dauer: b.dauer, name: buffName(b.art) }));
   zuletzt = Date.now();
+  berechnen();
+  const lokalJetzt = klickLokal();
+  // ältere Server-Fassung ohne Klickwert in der Antwort: dort zählte ein Klick nur 1 % je Belag-Verbesserung
+  const server = typeof d.klick === 'number' && d.klick > 0 ? d.klick
+    : (D.klickMal * D.bonus + 0.01 * S.ups.filter((id) => AKTION[id].anteil).length * proSekunde()) * buffMal('klick');
+  klickFaktor = lokalJetzt > 0 ? Math.max(0.0001, Math.min(10000, server / lokalJetzt)) : 1;
 
   // Goldene Gurkerl: was der Server gewürfelt hat
   for (const e of d.gold || []) goldZeigen(e);
@@ -1628,6 +1669,7 @@ async function geraetVerbinden() {
     $('#feld-sync').value = '';
     syncCodeZeichnen();
     meld.textContent = 'Verbunden. Dieses Gerät spielt jetzt denselben Stand wie das andere.';
+    if (S.konto) rpc('konto_code', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_code: code }).catch(() => {});
   } catch (e) {
     meld.textContent = e.message === '404' ? 'Das geht erst, wenn der Server eingerichtet ist.' : 'Verbinden hat nicht geklappt. Prüf die Internetverbindung.';
   }
@@ -1676,6 +1718,109 @@ function gruppeTeilZeichnen() {
     ul.append(li);
   }
 }
+
+/* ================= Konto ================= */
+
+// Benutzername und Passwort statt Code: das Konto merkt sich Spieler und Stand, anmelden holt beides aufs Gerät
+const kontoMeldung = $('#konto-meldung');
+function kontoZeichnen() {
+  $('#konto-aus').hidden = !!S.konto;
+  $('#konto-an').hidden = !S.konto;
+  setText($('#konto-name'), S.konto);
+}
+const kontoFelder = () => [$('#feld-konto-name').value.trim(), $('#feld-konto-pw').value];
+async function anmelden() {
+  const [name, pw] = kontoFelder();
+  if (!name || !pw) { kontoMeldung.textContent = 'Gib Benutzername und Passwort ein.'; return; }
+  if (lokal) { kontoMeldung.textContent = 'Konten gehen gerade nicht.'; return; }
+  kontoMeldung.textContent = 'Wird angemeldet …';
+  try {
+    const r = await rpc('konto_login', { p_name: name, p_passwort: pw }).then(antwort);
+    if (r.fehler) {
+      kontoMeldung.textContent = { falsch: 'Benutzername oder Passwort stimmt nicht.', zu_oft: 'Zu viele Versuche. Warte zehn Minuten.', gesperrt: 'Dieses Konto ist gesperrt.' }[r.fehler] || 'Anmelden hat nicht geklappt.';
+      return;
+    }
+    // was hier noch offen ist, schnell abschicken; dann spielt dieses Gerät den Stand vom Konto
+    if (G && G.ops.length) await standTun(G, zumSenden(G.ops), false).catch(() => {});
+    if (inGruppe()) { try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ } }
+    const behalten = persoenlich(S);
+    S = Object.assign(neuerStand(), behalten, {
+      spieler: { id: r.spieler, geheim: r.geheim, name: S.spieler.name, marke: '' }, syncCode: r.code, konto: r.name,
+    });
+    G = Object.assign(neueSitzung(r.code, true), { nameVomServer: true });
+    zuletzt = Date.now();
+    angezeigteRate = 0;
+    klickVerlauf.length = 0;
+    allesNeu();
+    await abgleich();
+    speichern();
+    $('#feld-konto-pw').value = '';
+    kontoZeichnen();
+    gruppeTeilZeichnen();
+    syncCodeZeichnen();
+    kontoMeldung.textContent = `Angemeldet. Du spielst jetzt den Stand von ${r.name}.`;
+  } catch (e) {
+    kontoMeldung.textContent = e.message === '404' ? 'Konten sind auf dem Server noch nicht eingerichtet.' : 'Anmelden hat nicht geklappt. Prüf die Internetverbindung.';
+  }
+}
+async function kontoAnlegen() {
+  const [name, pw] = kontoFelder();
+  if (!/^[A-Za-z0-9._-]{3,24}$/.test(name)) { kontoMeldung.textContent = 'Der Benutzername braucht 3 bis 24 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Strich.'; return; }
+  if (pw.length < 6) { kontoMeldung.textContent = 'Das Passwort braucht mindestens 6 Zeichen.'; return; }
+  if (lokal) { kontoMeldung.textContent = 'Konten gehen gerade nicht.'; return; }
+  kontoMeldung.textContent = 'Wird angelegt …';
+  try {
+    if (!inGruppe()) await abgleich();
+    const was = await rpc('konto_anlegen', { p_name: name, p_passwort: pw, p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_code: S.syncCode }).then(antwort);
+    if (was === 'ok') {
+      S.konto = name;
+      speichern();
+      $('#feld-konto-pw').value = '';
+      kontoZeichnen();
+      kontoMeldung.textContent = 'Konto angelegt. Auf jedem anderen Gerät kannst du dich jetzt damit anmelden.';
+      return;
+    }
+    kontoMeldung.textContent = {
+      vergeben: 'Diesen Benutzernamen gibt es schon. Nimm einen anderen.',
+      hat_schon: 'Für diesen Stand gibt es schon ein Konto. Melde dich damit an.',
+      name_ungueltig: 'Der Benutzername braucht 3 bis 24 Zeichen: Buchstaben ohne Umlaute, Ziffern, Punkt, Strich.',
+      passwort_kurz: 'Das Passwort braucht mindestens 6 Zeichen.',
+      kein_stand: 'Spiel zuerst kurz ohne Gruppe, dann geht es.',
+      gesperrt: 'Du bist gesperrt.',
+    }[was] || 'Anlegen hat nicht geklappt.';
+  } catch (e) {
+    kontoMeldung.textContent = e.message === '404' ? 'Konten sind auf dem Server noch nicht eingerichtet.' : 'Anlegen hat nicht geklappt. Prüf die Internetverbindung.';
+  }
+}
+// Abmelden: dieses Gerät fängt mit einem neuen Stand an, der Stand im Konto bleibt
+const abmeldenKnopf = $('#btn-abmelden');
+abmeldenKnopf.addEventListener('click', async () => {
+  if (!abmeldenKnopf.classList.contains('scharf')) {
+    abmeldenKnopf.classList.add('scharf');
+    abmeldenKnopf.textContent = 'Wirklich abmelden?';
+    kontoMeldung.textContent = 'Dieses Gerät fängt dann neu an. Dein Stand bleibt im Konto.';
+    setTimeout(() => { abmeldenKnopf.classList.remove('scharf'); abmeldenKnopf.textContent = 'Abmelden'; }, 4000);
+    return;
+  }
+  abmeldenKnopf.classList.remove('scharf');
+  abmeldenKnopf.textContent = 'Abmelden';
+  if (G && G.ops.length) await standTun(G, zumSenden(G.ops), false).catch(() => {});
+  try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ }
+  const { geraeusche, musik, menge, flappy, spielzeit } = S;
+  S = Object.assign(neuerStand(), { geraeusche, musik, menge, flappy, spielzeit });
+  G = lokal ? null : neueSitzung(S.syncCode, true);
+  zuletzt = Date.now();
+  angezeigteRate = 0;
+  allesNeu();
+  speichern();
+  abgleich();
+  kontoZeichnen();
+  gruppeTeilZeichnen();
+  syncCodeZeichnen();
+  kontoMeldung.textContent = 'Abgemeldet. Dieses Gerät spielt jetzt einen neuen Stand.';
+});
+$('#form-konto').addEventListener('submit', (e) => { e.preventDefault(); anmelden(); });
+$('#btn-konto-neu').addEventListener('click', kontoAnlegen);
 
 /* ================= Chat ================= */
 
@@ -1853,6 +1998,7 @@ setInterval(() => {
   if (!aktiv) return;
   schritt();
   zaehlerZeichnen();
+  if (takte % 10 === 9 && !document.hidden) S.spielzeit++;
   if (++takte % 3) return;
   produzentenZeichnen();
   upsZeichnen();
@@ -2039,6 +2185,7 @@ $('#form-name').addEventListener('submit', (e) => {
     return;
   }
   S.spieler.name = n;
+  if (n.toLowerCase() === 'heisenberg') setTimeout(heisenberg, 300);
   const marke = $('#feld-marke').value.trim().replace(/\s+/g, ' ');
   if (marke !== (S.spieler.marke || '')) {
     if (marke && (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+-]{1,16}$/.test(marke) || /admin|moderat|offiziell/i.test(marke))) {
@@ -2066,6 +2213,8 @@ function optionenOeffnen() {
   loeschen.classList.remove('scharf');
   loeschen.textContent = 'Alles löschen';
   $('#mitglieder')._k = null;
+  kontoMeldung.textContent = '';
+  kontoZeichnen();
   $('#dlg-optionen').showModal();
   gruppeTeilZeichnen();
 }

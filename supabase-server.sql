@@ -642,6 +642,8 @@ begin
     'neuladen', (select (e.wert)::text::float8 from public.einstellungen e where e.schluessel = 'neuladen'), 'name', r.name, 'bank', r.bank, 'lauf', r.lauf, 'alle', r.alle, 'version', r.version, 'rate', w.basis,
     'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen'),
     'buffs', st->'buffs', 'regen', st->'regen', 'gold', gold,
+    -- was ein Klick gerade wert ist, damit der Browser genauso rechnet
+    'klick', (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', t1)) * public.ws_buff(st, 'klick', t1),
     'stand', case when r.version <> coalesce(p_version, -1) or jsonb_array_length(abgelehnt) > 0 then st else null end,
     'abgelehnt', abgelehnt,
     'mitglieder', (select coalesce(jsonb_agg(jsonb_build_array(x.name, x.beitrag, x.zuletzt > now() - interval '20 seconds', x.spieler = p_spieler) order by x.beitrag desc), '[]'::jsonb)
@@ -940,3 +942,107 @@ $$;
 
 revoke all on function public.marke_setzen(uuid, text, text), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) from public;
 grant execute on function public.marke_setzen(uuid, text, text), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) to anon, authenticated;
+
+/* ---------- Konten: mit Benutzername und Passwort auf jedem Gerät weiterspielen ---------- */
+-- Das Passwort wird nur als bcrypt-Hash gespeichert. Nach 8 falschen Versuchen in 10 Minuten ist das Konto kurz zu.
+
+create table if not exists public.konten (
+  name_klein text primary key,
+  name       text not null,
+  pw_hash    text not null,
+  spieler    uuid not null unique,
+  geheim     text not null,
+  code       text not null,
+  erstellt   timestamptz not null default now()
+);
+create table if not exists public.konto_versuche (name_klein text not null, zeit timestamptz not null default now());
+create index if not exists konto_versuche_name on public.konto_versuche (name_klein, zeit);
+alter table public.konten enable row level security;
+alter table public.konto_versuche enable row level security;
+revoke all on public.konten, public.konto_versuche from anon, authenticated;
+
+-- Konto für den eigenen Stand anlegen (man muss Mitglied des Stands sein)
+create or replace function public.konto_anlegen(p_name text, p_passwort text, p_spieler uuid, p_geheim text, p_code text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  n text := btrim(coalesce(p_name, ''));
+begin
+  if n !~ '^[A-Za-z0-9._-]{3,24}$' then return 'name_ungueltig'; end if;
+  if p_passwort is null or char_length(p_passwort) < 6 or char_length(p_passwort) > 72 then return 'passwort_kurz'; end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
+  if not exists (select 1 from public.staende g join public.staende_mitglieder x on x.stand = g.id
+                 where g.allein and g.code_hash = encode(digest(coalesce(p_code, ''), 'sha256'), 'hex')
+                   and x.spieler = p_spieler and x.geheim_hash = encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex')) then
+    return 'kein_stand';
+  end if;
+  if exists (select 1 from public.konten where spieler = p_spieler) then return 'hat_schon'; end if;
+  insert into public.konten (name_klein, name, pw_hash, spieler, geheim, code)
+    values (lower(n), n, crypt(p_passwort, gen_salt('bf', 8)), p_spieler, p_geheim, p_code)
+    on conflict (name_klein) do nothing;
+  if not found then return 'vergeben'; end if;
+  return 'ok';
+end;
+$$;
+
+-- Anmelden: gibt Spieler-ID, Geheimnis und Code des Stands zurück
+create or replace function public.konto_login(p_name text, p_passwort text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  k public.konten%rowtype;
+  nk text := lower(btrim(coalesce(p_name, '')));
+begin
+  if (select count(*) from public.konto_versuche where name_klein = nk and zeit > now() - interval '10 minutes') >= 8 then
+    return jsonb_build_object('fehler', 'zu_oft');
+  end if;
+  select * into k from public.konten where name_klein = nk;
+  if not found or k.pw_hash <> crypt(coalesce(p_passwort, ''), k.pw_hash) then
+    insert into public.konto_versuche (name_klein) values (nk);
+    delete from public.konto_versuche where zeit < now() - interval '1 day';
+    return jsonb_build_object('fehler', 'falsch');
+  end if;
+  if exists (select 1 from public.gesperrt where spieler = k.spieler) then return jsonb_build_object('fehler', 'gesperrt'); end if;
+  return jsonb_build_object('name', k.name, 'spieler', k.spieler, 'geheim', k.geheim, 'code', k.code);
+end;
+$$;
+
+-- Wenn ein angemeldetes Gerät mit einem anderen Code verbindet, merkt sich das Konto den neuen Stand
+create or replace function public.konto_code(p_spieler uuid, p_geheim text, p_code text)
+returns void
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  update public.konten k set code = p_code
+   where k.spieler = p_spieler and k.geheim = p_geheim and p_code ~ '^[A-Z0-9]{6}$'
+     and exists (select 1 from public.staende g where g.allein and g.code_hash = encode(digest(p_code, 'sha256'), 'hex'));
+$$;
+
+-- Passwort ändern
+create or replace function public.konto_passwort(p_spieler uuid, p_geheim text, p_alt text, p_neu text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  k public.konten%rowtype;
+begin
+  select * into k from public.konten where spieler = p_spieler and geheim = p_geheim;
+  if not found then return 'kein_konto'; end if;
+  if k.pw_hash <> crypt(coalesce(p_alt, ''), k.pw_hash) then return 'falsch'; end if;
+  if p_neu is null or char_length(p_neu) < 6 or char_length(p_neu) > 72 then return 'passwort_kurz'; end if;
+  update public.konten set pw_hash = crypt(p_neu, gen_salt('bf', 8)) where spieler = p_spieler;
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.konto_anlegen(text, text, uuid, text, text), public.konto_login(text, text), public.konto_code(uuid, text, text), public.konto_passwort(uuid, text, text, text) from public;
+grant execute on function public.konto_anlegen(text, text, uuid, text, text), public.konto_login(text, text), public.konto_code(uuid, text, text), public.konto_passwort(uuid, text, text, text) to anon, authenticated;

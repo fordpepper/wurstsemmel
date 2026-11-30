@@ -407,6 +407,24 @@ function nougatBild() {
   return scheibenBild(256, (r, x, y) => mischen([116, 72, 40], [168, 116, 70], Math.pow(n(x, y), 1.5)));
 }
 
+// Blaue Kristalle: Facetten (Voronoi) in Blautönen mit hellen Kanten
+function kristallBild() {
+  const z = rng(131), punkte = Array.from({ length: 70 }, () => [z(), z(), z()]);
+  return scheibenBild(256, (r, x, y) => {
+    let d1 = 9, d2 = 9, k = 0;
+    for (let i = 0; i < punkte.length; i++) {
+      const [px, py] = punkte[i];
+      const dx = Math.min(Math.abs(x - px), 1 - Math.abs(x - px)), dy = Math.min(Math.abs(y - py), 1 - Math.abs(y - py));
+      const d = dx * dx + dy * dy;
+      if (d < d1) { d2 = d1; d1 = d; k = i; } else if (d < d2) d2 = d;
+    }
+    const kante = Math.sqrt(d2) - Math.sqrt(d1);
+    let f = mischen([40, 110, 190], [150, 215, 255], punkte[k][2]);
+    if (kante < 0.008) f = mischen([235, 250, 255], f, kante / 0.008);
+    return f;
+  });
+}
+
 // Panier: goldbraun, gröbere dunkle und helle Brösel
 function schnitzelBild() {
   const z = rng(67), n = rauschen(z, 40, 40), m = rauschen(z, 10, 10), dunkel = flecken(z, 420, 0.004, 0.012), hell = flecken(z, 380, 0.003, 0.01);
@@ -716,6 +734,8 @@ async function semmelStarten() {
       { ...GURKERL, tint: [0.6, 1.1, 0.7], leucht: 0.35 }),
     disco: () => wurstStapel({ tex: textur('neon', neonBild), tint: [1, 1, 1], spec: 0.4, glanz: 50, wrap: 0.3, leucht: 0.3 },
       { ...GURKERL, tint: [0.7, 1.3, 0.5], leucht: 0.45 }),
+    kristall: () => wurstStapel({ tex: textur('kristall', kristallBild), tint: [0.9, 1, 1.1], spec: 0.6, glanz: 80, wrap: 0.2, leucht: 0.15 },
+      { ...GURKERL, tint: [0.5, 0.8, 1.2], spec: 0.5, glanz: 60 }),
     mozart() {
       const N = neuesNetz(), M = neuesNetz();
       scheibe(N, { rx: 0.98, rz: 0.95, ox: 0.02, oz: 0, h: 0.07, dreh: 0.2, dicke: 0.06, welle: 0.3, s: 1, lage: 0, steif: 30, falten: 0, faltTiefe: 0 });
@@ -756,6 +776,7 @@ async function semmelStarten() {
     hoelle: () => ({ ...KRUSTE, tint: [0.06, 0.042, 0.036], spec: 0.01, samt: 0.3, poren: 0.8 }),
     disco: () => ({ tex: textur('disco', discoBild), tint: [0.95, 0.96, 1.05], spec: 0.7, glanz: 70, wrap: 0.2, gold: true }),
     gold: () => ({ ...KRUSTE, tint: [1.0, 0.72, 0.26], spec: 0.35, glanz: 30, gold: true, poren: 0.2 }),
+    kristall: () => ({ tex: textur('kristallsemmel', kristallBild), tint: [0.62, 0.86, 1.1], spec: 0.8, glanz: 90, wrap: 0.2, gold: true }),
   };
   let belagTeile = [], belagJetzt = '';
   function belagSetzen(name) {

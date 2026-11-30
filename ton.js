@@ -33,9 +33,49 @@ function kontext() {
     rauschen = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.5), ac.sampleRate);
     const r = rauschen.getChannelData(0);
     for (let i = 0; i < r.length; i++) r[i] = zufall() * 2 - 1;
+    bisse = Array.from({ length: 6 }, (_, k) => bissMachen(k));
   }
   if (ac.state === 'suspended') ac.resume();
   return ac;
+}
+
+// Biss in eine Kaisersemmel, einmal vorberechnet (sechs Varianten): viele kleine Krustensplitter,
+// die schnell leiser werden, ein weicher Klang von der Krume darunter und ein dumpfer Unterton.
+// Beim Klick wird nur noch eine fertige Aufnahme abgespielt; das spart Rechenzeit.
+let bisse = [];
+function bissMachen(k) {
+  const sr = ac.sampleRate, n = Math.floor(sr * 0.16);
+  const buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
+  // Krustensplitter: kurze Rauschstöße durch einen Resonator (2 bis 6 kHz)
+  const splitter = 9 + Math.floor(zufall() * 7);
+  for (let j = 0; j < splitter; j++) {
+    const t0 = Math.floor(sr * 0.065 * Math.pow(zufall(), 1.6)), len = Math.floor(sr * (0.0015 + zufall() * 0.004));
+    const f = 1800 + zufall() * 4200, rr = 0.985 - zufall() * 0.02, w = 2 * Math.PI * f / sr;
+    const a1 = 2 * rr * Math.cos(w), a2 = -rr * rr;
+    const laut = (0.55 + zufall() * 0.45) * Math.exp(-t0 / (sr * 0.05));
+    let y1 = 0, y2 = 0;
+    for (let i = 0; i < len * 6 && t0 + i < n; i++) {
+      const x = i < len ? (zufall() * 2 - 1) * (1 - i / len) : 0;
+      const y = x + a1 * y1 + a2 * y2;
+      y2 = y1; y1 = y;
+      d[t0 + i] += y * laut * 0.08;
+    }
+  }
+  // Krume: weiches, tiefes Rauschen
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    lp += 0.08 * ((zufall() * 2 - 1) - lp);
+    d[i] += lp * 0.5 * Math.exp(-i / (sr * 0.035));
+  }
+  // dumpfer Unterton
+  const f0 = 95 + k * 9 + zufall() * 15;
+  for (let i = 0; i < n; i++) d[i] += Math.sin(2 * Math.PI * f0 * i / sr * (1 - i / n * 0.4)) * 0.22 * Math.exp(-i / (sr * 0.025)) * Math.min(1, i / (sr * 0.002));
+  // alle Varianten gleich laut (nach Energie), ohne zu übersteuern
+  let max = 0, e = 0;
+  for (let i = 0; i < n; i++) { max = Math.max(max, Math.abs(d[i])); e += d[i] * d[i]; }
+  const f = Math.min(0.09 / (Math.sqrt(e / n) || 1), 0.95 / (max || 1));
+  for (let i = 0; i < n; i++) d[i] *= f;
+  return buf;
 }
 
 // kleine Bausteine
@@ -78,15 +118,13 @@ function glocke(f, t, laut, dauer, ziel = sfxBus, hall = 0.25) {
 const G = {
   // Biss in die Semmel: zwei, drei knusprige Splitter und ein weicher Unterton
   knusper() {
-    const t = ac.currentTime;
-    const n = 2 + (zufall() < 0.5 ? 1 : 0);
-    for (let k = 0; k < n; k++) {
-      geraeusch(t + k * (0.016 + zufall() * 0.022), 0.04 + zufall() * 0.035, 'bandpass', 1300 + zufall() * 2800, 0.9, 0.3 - k * 0.07, sfxBus, 0.8 + zufall() * 0.5);
-    }
-    const o = osz('sine', 150 + zufall() * 40, t, t + 0.1);
-    o.frequency.exponentialRampToValueAtTime(70, t + 0.08);
-    const g = verstaerker(sfxBus); huelle(g, t, 0.12, 0.004, 0.07);
-    o.connect(g);
+    const q = ac.createBufferSource();
+    q.buffer = wahl(bisse);
+    q.playbackRate.value = 0.9 + zufall() * 0.22;
+    const g = ac.createGain();
+    g.gain.value = 0.42 + zufall() * 0.12;
+    q.connect(g).connect(sfxBus);
+    q.start();
   },
   // Registrierkassa: Klacken, dann zwei Glocken
   kauf() {
