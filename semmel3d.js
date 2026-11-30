@@ -121,7 +121,7 @@ const FS = `
 precision mediump float;
 varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying float vAo; varying vec3 vO; varying vec3 vON;
 uniform sampler2D uTex; uniform sampler2D uDetail; uniform vec3 uTint; uniform vec3 uCam;
-uniform float uSpec; uniform float uGlanz; uniform float uWrap; uniform float uGold; uniform float uSamt; uniform float uPoren; uniform vec3 uSss;
+uniform float uSpec; uniform float uGlanz; uniform float uWrap; uniform float uGold; uniform float uSamt; uniform float uPoren; uniform vec3 uSss; uniform float uLeucht;
 // Licht greift um die Rundung; mit uSss je Farbe verschieden weit (Wurst und Gurkerl lassen etwas Licht durch)
 vec3 licht(vec3 n, vec3 l) { vec3 w = vec3(uWrap) + uSss; return max(vec3(0.0), (vec3(dot(n, l)) + w) / (1.0 + w)); }
 void main() {
@@ -161,6 +161,8 @@ void main() {
     umgebung += vec3(0.7, 0.5, 0.25) * exp(-pow((r.x + 0.45) * 2.0, 2.0) - pow((r.y - 0.45) * 1.8, 2.0));
     farbe = basis * (umgebung * 0.95 + 0.25 * licht(n, l1).r) * mix(0.55, 1.0, ao) + k1 * pow(max(dot(n, h), 0.0), uGlanz) * uSpec;
   }
+  // leuchtet von selbst (Lava, Neon, Sterne)
+  farbe += basis * uLeucht * 1.8;
   farbe *= 0.92;
   farbe = (farbe * (2.51 * farbe + 0.03)) / (farbe * (2.43 * farbe + 0.59) + 0.14);
   gl_FragColor = vec4(sqrt(clamp(farbe, 0.0, 1.0)), 1.0);
@@ -183,7 +185,7 @@ function bühne(canvas) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   gl.useProgram(prog);
   const U = {};
-  ['uM', 'uVP', 'uNM', 'uTex', 'uDetail', 'uTint', 'uCam', 'uSpec', 'uGlanz', 'uWrap', 'uGold', 'uSamt', 'uPoren', 'uSss'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+  ['uM', 'uVP', 'uNM', 'uTex', 'uDetail', 'uTint', 'uCam', 'uSpec', 'uGlanz', 'uWrap', 'uGold', 'uSamt', 'uPoren', 'uSss', 'uLeucht'].forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -243,6 +245,7 @@ function bühne(canvas) {
         gl.uniform1f(U.uSpec, m.spec); gl.uniform1f(U.uGlanz, m.glanz); gl.uniform1f(U.uWrap, m.wrap);
         gl.uniform1f(U.uGold, m.gold ? 1 : 0); gl.uniform1f(U.uSamt, m.samt || 0);
         gl.uniform3fv(U.uSss, m.sss || NULL3);
+        gl.uniform1f(U.uLeucht, m.leucht || 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, t.vb);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, t.ib);
         gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0);
@@ -342,6 +345,68 @@ function kaeseBild() {
     return f;
   });
 }
+// Farbe aus Farbton (0 bis 1), für Regenbogen und Neon
+function farbton(h, sat = 0.85, hell = 0.55) {
+  const k = (n) => (n + h * 12) % 12, a = sat * Math.min(hell, 1 - hell);
+  const f = (n) => hell - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+// Regenbogenwurst: Ringe in allen Farben, ein bisschen fleckig
+function regenbogenBild() {
+  const z = rng(83), n = rauschen(z, 20, 20);
+  return scheibenBild(256, (r, x, y) => {
+    const f = farbton((r * 1.15 + n(x, y) * 0.08) % 1, 0.95, 0.5);
+    return r > 0.95 ? mischen(f, [255, 255, 255], 0.4) : f;
+  });
+}
+// Lavawurst: dunkle Kruste, dazwischen glühende Risse
+function lavaBild() {
+  const z = rng(97), n = rauschen(z, 18, 18), m = rauschen(z, 60, 60);
+  return scheibenBild(256, (r, x, y) => {
+    const v = n(x, y) * 0.75 + m(x, y) * 0.25, riss = Math.abs(v - 0.5);
+    if (riss < 0.035) return mischen([255, 236, 140], [255, 140, 30], riss / 0.035);
+    if (riss < 0.07) return mischen([240, 90, 20], [90, 20, 10], (riss - 0.035) / 0.035);
+    return mischen([46, 14, 10], [80, 24, 14], m(x, y));
+  });
+}
+// Galaxie: dunkles Violett mit Nebel und Sternen
+function galaxieBild(rund) {
+  const z = rng(rund ? 101 : 103), n = rauschen(z, 14, 14), sterne = flecken(z, 160, 0.003, 0.009);
+  return scheibenBild(256, (r, x, y, i) => {
+    let f = mischen([18, 16, 52], [90, 40, 130], Math.pow(n(x, y), 2));
+    f = mischen(f, [40, 90, 170], Math.max(0, n(y, x) - 0.6));
+    if (sterne[i] >= 0) f = mischen([255, 255, 255], f, sterne[i]);
+    return f;
+  });
+}
+// Neonwurst: grelles Pink mit Glitzer
+function neonBild() {
+  const z = rng(107), n = rauschen(z, 24, 24), glitzer = flecken(z, 140, 0.003, 0.008);
+  return scheibenBild(256, (r, x, y, i) => {
+    if (glitzer[i] >= 0) return [255, 255, 255];
+    return mischen([255, 40, 160], [255, 110, 200], n(x, y));
+  });
+}
+// Spiegelkugel: kleine Spiegelfliesen mit dunklen Fugen
+function discoBild() {
+  const z = rng(109), hell = Array.from({ length: 24 * 24 }, z);
+  return scheibenBild(256, (r, x, y) => {
+    const fx = x * 24, fy = y * 24, u = fx % 1, v = fy % 1;
+    if (u < 0.1 || v < 0.1) return [60, 60, 70];
+    const h = hell[(fy | 0) * 24 + (fx | 0)];
+    return mischen([150, 155, 175], [250, 250, 255], h);
+  });
+}
+// Marzipan (grün) und Nougat (braun) für die Mozartsemmel
+function marzipanBild() {
+  const z = rng(113), n = rauschen(z, 20, 20);
+  return scheibenBild(256, (r, x, y) => mischen([146, 176, 88], [176, 200, 116], n(x, y)));
+}
+function nougatBild() {
+  const z = rng(127), n = rauschen(z, 30, 8);
+  return scheibenBild(256, (r, x, y) => mischen([116, 72, 40], [168, 116, 70], Math.pow(n(x, y), 1.5)));
+}
+
 // Panier: goldbraun, gröbere dunkle und helle Brösel
 function schnitzelBild() {
   const z = rng(67), n = rauschen(z, 40, 40), m = rauschen(z, 10, 10), dunkel = flecken(z, 420, 0.004, 0.012), hell = flecken(z, 380, 0.003, 0.01);
@@ -623,8 +688,8 @@ async function semmelStarten() {
     }, (x, y, zz) => [x - ox, 0, zz - oz]);
   }
   // Jeder Belag ist eine Liste aus [Netz, Material]
-  const BELAEGE = {
-    extrawurst() {
+  // Extrawurst-Stapel mit Gurkerl; die verrückten Semmeln nehmen dieselbe Form mit anderer Wurst
+  function wurstStapel(wurstMat, gurkMat) {
       const z = rng(20251128);
       const wurst = neuesNetz();
       // fünf Scheiben, jede in eine andere Richtung verschoben: rundherum Wurst, an ein paar Stellen hängt sie weit heraus
@@ -637,7 +702,26 @@ async function semmelStarten() {
       [[0.35, 0.74, 0.15], [2.45, 0.72, 0.152], [4.6, 0.7, 0.148]].forEach(([w, weit, h], k) => {
         scheibe(gurkerl, { rx: 0.56, rz: 0.16 + k * 0.012, ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h, dreh: -w + 0.15 * (z() - 0.5), dicke: 0.026, welle: 0.15, s: k * 2.1, lage: 5, steif: 9, faltTiefe: 0.006 });
       });
-      return [[wurst, WURST], [gurkerl, GURKERL]];
+      return [[wurst, wurstMat], [gurkerl, gurkMat]];
+  }
+  const tex = {};
+  const textur = (name, f, wdh = true) => tex[name] || (tex[name] = B.textur(f(), wdh));
+  const BELAEGE = {
+    extrawurst: () => wurstStapel(WURST, GURKERL),
+    gold: () => wurstStapel(WURST, GURKERL),
+    regenbogen: () => wurstStapel({ ...WURST, tex: textur('regenbogen', regenbogenBild), tint: [1, 1, 1], sss: [0.15, 0.15, 0.15], leucht: 0.08 }, GURKERL),
+    hoelle: () => wurstStapel({ tex: textur('lava', lavaBild), tint: [1, 1, 1], spec: 0.1, glanz: 20, wrap: 0.3, leucht: 0.55 },
+      { ...GURKERL, tint: [0.35, 0.3, 0.25], leucht: 0 }),
+    weltraum: () => wurstStapel({ tex: textur('galaxie', () => galaxieBild(true)), tint: [1, 1, 1], spec: 0.3, glanz: 40, wrap: 0.3, leucht: 0.35 },
+      { ...GURKERL, tint: [0.6, 1.1, 0.7], leucht: 0.35 }),
+    disco: () => wurstStapel({ tex: textur('neon', neonBild), tint: [1, 1, 1], spec: 0.4, glanz: 50, wrap: 0.3, leucht: 0.3 },
+      { ...GURKERL, tint: [0.7, 1.3, 0.5], leucht: 0.45 }),
+    mozart() {
+      const N = neuesNetz(), M = neuesNetz();
+      scheibe(N, { rx: 0.98, rz: 0.95, ox: 0.02, oz: 0, h: 0.07, dreh: 0.2, dicke: 0.06, welle: 0.3, s: 1, lage: 0, steif: 30, falten: 0, faltTiefe: 0 });
+      scheibe(M, { rx: 0.95, rz: 0.92, ox: -0.02, oz: 0.02, h: 0.15, dreh: 1.1, dicke: 0.075, welle: 0.3, s: 2, lage: 1, steif: 30, falten: 0, faltTiefe: 0 });
+      return [[N, { tex: textur('marzipan', marzipanBild), tint: [1, 1, 1], spec: 0.05, glanz: 16, wrap: 0.4, sss: [0.1, 0.15, 0.05] }],
+        [M, { tex: textur('nougat', nougatBild), tint: [1, 1, 1], spec: 0.2, glanz: 30, wrap: 0.35 }]];
     },
     leberkas() {
       const N = neuesNetz();
@@ -665,6 +749,14 @@ async function semmelStarten() {
       return [[N, { tex: B.textur(schnitzelBild(), false), tint: [0.92, 0.84, 0.74], spec: 0.03, glanz: 14, wrap: 0.3, detail: texKrume, poren: 0.6 }]];
     },
   };
+  // Semmeln: Kruste je nach Belag (Schokolade, Sternenhimmel, verkohlt, Spiegelkugel, Gold)
+  const SEMMELN = {
+    mozart: () => ({ ...KRUSTE, tint: [0.2, 0.11, 0.07], spec: 0.35, glanz: 44, samt: 0.05, poren: 0.1 }),
+    weltraum: () => ({ tex: textur('nacht', () => galaxieBild(false)), tint: [0.9, 0.9, 1], spec: 0.25, glanz: 40, wrap: 0.3, samt: 0.2, leucht: 0.3, detail: texKrume, poren: 0.25 }),
+    hoelle: () => ({ ...KRUSTE, tint: [0.06, 0.042, 0.036], spec: 0.01, samt: 0.3, poren: 0.8 }),
+    disco: () => ({ tex: textur('disco', discoBild), tint: [0.95, 0.96, 1.05], spec: 0.7, glanz: 70, wrap: 0.2, gold: true }),
+    gold: () => ({ ...KRUSTE, tint: [1.0, 0.72, 0.26], spec: 0.35, glanz: 30, gold: true, poren: 0.2 }),
+  };
   let belagTeile = [], belagJetzt = '';
   function belagSetzen(name) {
     if (!BELAEGE[name]) name = 'extrawurst';
@@ -672,12 +764,13 @@ async function semmelStarten() {
     belagJetzt = name;
     for (const t of belagTeile) B.entfernen(t);
     belagTeile = BELAEGE[name]().map(([N, m]) => B.teil(N, m));
+    tOben.mat = tUnten.mat = SEMMELN[name] ? SEMMELN[name]() : KRUSTE;
     if (VP) zeichnen(performance.now());
   }
 
-  B.teil(oben, KRUSTE);
+  const tOben = B.teil(oben, KRUSTE);
   B.teil(schnittOben, KRUME);
-  B.teil(unten, KRUSTE);
+  const tUnten = B.teil(unten, KRUSTE);
   B.teil(schnittUnten, KRUME);
 
   /* --- Kamera und Bewegung --- */

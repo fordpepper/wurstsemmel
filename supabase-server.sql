@@ -255,8 +255,16 @@ as $$ select coalesce((select (wert)::text::boolean from public.einstellungen wh
 
 /* ---------- Rechnen ---------- */
 
--- Werte eines Stands: Produktion pro Sekunde, Wert eines Klicks (ohne Anteil), Gurkerl-Verbesserungen
-create or replace function public.ws_werte(st jsonb, out basis double precision, out klick double precision, out anteil double precision,
+-- Stufe (Level) aus allen je gemachten Semmeln: Level n ab 100 · 3^(n-1), wie im Spiel
+create or replace function public.ws_level(alle double precision)
+returns integer
+language sql immutable
+as $$ select case when alle >= 100 then 1 + floor(ln(alle / 100) / ln(3))::int else 1 end; $$;
+
+-- Werte eines Stands: Produktion pro Sekunde, Wert eines Klicks (ohne Anteil), Gurkerl-Verbesserungen.
+-- Jedes Level bringt 1 % mehr.
+drop function if exists public.ws_werte(jsonb);
+create or replace function public.ws_werte(st jsonb, p_alle double precision, out basis double precision, out klick double precision, out anteil double precision,
   out laenger double precision, out oefter double precision, out pro double precision[])
 language plpgsql stable
 set search_path = public
@@ -277,7 +285,8 @@ begin
     elsif a.art = 'gold' then oefter := oefter * coalesce(a.oefter, 1); laenger := laenger * coalesce(a.laenger, 1);
     end if;
   end loop;
-  bonus := (1 + 0.01 * jsonb_array_length(coalesce(st->'stempel', '[]'::jsonb))) * (1 + 0.02 * coalesce((st->>'stamm')::float8, 0));
+  bonus := (1 + 0.01 * jsonb_array_length(coalesce(st->'stempel', '[]'::jsonb))) * (1 + 0.02 * coalesce((st->>'stamm')::float8, 0))
+           * (1 + 0.01 * (public.ws_level(p_alle) - 1));
   alle_mal := alle_mal * bonus;
   pro := array_fill(0::float8, array[12]);
   basis := 0;
@@ -401,8 +410,8 @@ begin
       st := public.ws_leer(); bank := 0; lauf := 0; alle := 0;
     end;
   end if;
-  st := jsonb_set(st, '{stempel}', public.ws_stempel(st, alle, (public.ws_werte(st)).basis));
-  st := jsonb_set(st, '{rate}', to_jsonb((public.ws_werte(st)).basis));
+  st := jsonb_set(st, '{stempel}', public.ws_stempel(st, alle, (public.ws_werte(st, alle)).basis));
+  st := jsonb_set(st, '{rate}', to_jsonb((public.ws_werte(st, alle)).basis));
 
   insert into public.staende (code_hash, allein, name, stand, bank, lauf, alle)
     values (encode(digest(p_code, 'sha256'), 'hex'), p_gruppe is null, n, st, bank, lauf, alle)
@@ -466,7 +475,7 @@ begin
   end if;
 
   st := r.stand;
-  select * into w from public.ws_werte(st);
+  select * into w from public.ws_werte(st, r.alle);
 
   -- Produktion seit der letzten Meldung, mit den Gurkerl-Wirkungen, die in der Zeit galten
   t0 := floor(extract(epoch from r.zeit) * 1000);
@@ -542,7 +551,7 @@ begin
             r.bank := r.bank - kosten;
             st := jsonb_set(st, array['owned', vi::text], to_jsonb(coalesce((st->'owned'->>vi)::int, 0) + k));
             r.version := r.version + 1;
-            select * into w from public.ws_werte(st);
+            select * into w from public.ws_werte(st, r.alle);
           else abgelehnt := abgelehnt || to_jsonb(idx); end if;
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'up' then
@@ -551,7 +560,7 @@ begin
           r.bank := r.bank - kosten;
           st := jsonb_set(st, '{ups}', coalesce(st->'ups', '[]'::jsonb) || to_jsonb(op->>'id'));
           r.version := r.version + 1;
-          select * into w from public.ws_werte(st);
+          select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'flags' then
         if (op->>'nacht')::boolean then st := jsonb_set(st, '{nacht}', 'true'); end if;
@@ -564,7 +573,7 @@ begin
           st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::int, 0) + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
             'owned', '[0,0,0,0,0,0,0,0,0,0,0,0]'::jsonb, 'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
           r.version := r.version + 1;
-          select * into w from public.ws_werte(st);
+          select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'setzen' then
         -- nur bei ausgeschaltetem Schummel-Schutz: der Browser gibt den Stand vor, wie früher
@@ -580,13 +589,13 @@ begin
             'klicks', greatest(0, coalesce((b->>'klicks')::float8, 0)), 'klickSemmeln', greatest(0, coalesce((b->>'klickSemmeln')::float8, 0)),
             'gold', greatest(0, coalesce((b->>'gold')::float8, 0)), 'gefangen', greatest(0, coalesce((b->>'gefangen')::float8, 0)));
           r.version := r.version + 1;
-          select * into w from public.ws_werte(st);
+          select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'loeschen' then
         if r.allein then
           st := public.ws_leer(); r.bank := 0; r.lauf := 0; r.alle := 0;
           r.version := r.version + 1;
-          select * into w from public.ws_werte(st);
+          select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       else
         null;
@@ -603,7 +612,7 @@ begin
   if b <> coalesce(st->'stempel', '[]'::jsonb) then
     st := jsonb_set(st, '{stempel}', b);
     r.version := r.version + 1;
-    select * into w from public.ws_werte(st);
+    select * into w from public.ws_werte(st, r.alle);
   end if;
   st := jsonb_set(st, '{rate}', to_jsonb(w.basis));
 
@@ -640,7 +649,7 @@ as $$
      and x.spieler = p_spieler and x.geheim_hash = encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
 $$;
 
-revoke all on function public.ws_werte(jsonb), public.ws_buff(jsonb, text, double precision), public.ws_preis(double precision, double precision, double precision),
+revoke all on function public.ws_werte(jsonb, double precision), public.ws_level(double precision), public.ws_buff(jsonb, text, double precision), public.ws_preis(double precision, double precision, double precision),
   public.ws_leer(), public.ws_stempel(jsonb, double precision, double precision) from public, anon, authenticated;
 revoke all on function public.stand_anlegen(text, uuid, text, text, jsonb, text) from public;
 revoke all on function public.stand_tun(text, uuid, text, text, jsonb, integer) from public;
@@ -653,7 +662,8 @@ grant execute on function public.stand_verlassen(text, uuid, text) to anon, auth
 
 create or replace view public.bestenliste_oeffentlich as
   select s.id, s.name, s.alle as semmeln, coalesce((s.stand->>'rate')::float8, 0) as pro_sekunde, s.zeit as aktualisiert,
-         case when s.allein then null else (select count(*)::integer from public.staende_mitglieder x where x.stand = s.id) end as mitglieder
+         case when s.allein then null else (select count(*)::integer from public.staende_mitglieder x where x.stand = s.id) end as mitglieder,
+         s.allein and exists (select 1 from public.staende_mitglieder x join public.admins a on a.id = x.spieler where x.stand = s.id) as admin
   from public.staende s
   where s.alle >= 100;
 revoke all on public.bestenliste_oeffentlich from anon, authenticated;

@@ -22,7 +22,8 @@ Ein Klickspiel aus Wien: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Auf mehreren Geräten spielen: den 6-stelligen Code unter Optionen am anderen Gerät eingeben
 - Gruppen: mehrere Leute mit eigenem Namen klicken an derselben Semmel und kaufen gemeinsam ein; Gruppen stehen auch in der Bestenliste
 - Spielstände liegen am Server, der selbst nachrechnet (Produktion, Preise, Klicks, Goldene Gurkerl): Punkte lassen sich nicht im Browser verändern. Admins können den Schutz aus- und einschalten und Spieler löschen und sperren
-- Fünf Beläge zum Freispielen: Extrawurst, Leberkäse, Salami, Emmentaler, Schnitzel
+- Level (jedes bringt 1 % mehr) mit Titeln vom Lehrbub bis zum Herrscher des Multiversums; Schilder mit Level, Admin und Gruppe in der Bestenliste
+- Elf Beläge und Semmeln zum Freispielen, von Extrawurst und Leberkäse bis Regenbogenwurst, Mozartsemmel, Weltraum-, Höllen-, Disco- und Goldsemmel
 - Kaufen in Mengen von 1, 10, 100 oder so viele, wie sich ausgehen; alle leistbaren Verbesserungen auf einmal
 - Leertaste klickt die Semmel (beim Loslassen)
 - Alles liegt auf einem Schneidbrett aus Buche, das das Spiel selbst mitbringt

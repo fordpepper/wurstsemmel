@@ -125,13 +125,27 @@ PRODUZENTEN.forEach((p) => [1, 50, 100].forEach((n) => STEMPEL.push({
 })));
 const STEMPEL_IDS = new Set(STEMPEL.map((s) => s.id));
 
-// Beläge: nur fürs Auge, sie kommen mit der Zahl der je gemachten Wurstsemmeln dazu
+// Level: aus allen je gemachten Wurstsemmeln. Level n ab 100 · 3^(n−1). Jedes Level bringt 1 % mehr.
+const level = (alle) => (alle >= 100 ? 1 + Math.floor(Math.log(alle / 100) / Math.log(3) + 1e-9) : 1);
+const levelAb = (n) => (n <= 1 ? 0 : 100 * Math.pow(3, n - 1));
+const TITEL = [[1, 'Lehrbub'], [3, 'Semmelschneider'], [5, 'Wurstfachkraft'], [7, 'Gurkerlmeister'], [9, 'Jausenprofi'],
+  [11, 'Würstelstandler'], [13, 'Fleischhauermeister'], [15, 'Semmelbaron'], [17, 'Wurstgraf'], [19, 'Jausenfürst'],
+  [21, 'Semmelkönig'], [23, 'Wurstkaiser'], [26, 'Semmelgott'], [30, 'Herrscher des Multiversums']];
+const titel = (n) => TITEL.filter(([ab]) => n >= ab).pop()[1];
+
+// Beläge und Semmeln: nur fürs Auge, sie kommen mit dem Level dazu
 const BELAEGE = [
-  ['extrawurst', 'Extrawurst mit Gurkerl', 0, 'Der Klassiker.'],
-  ['leberkas', 'Leberkäse', 1e5, 'Eine dicke Scheibe, frisch aus dem Rohr.'],
-  ['salami', 'Salami', 1e7, 'Viele kleine Scheiben, ein bisschen scharf.'],
-  ['kaese', 'Emmentaler', 1e9, 'Zwei Scheiben, mit Löchern.'],
-  ['schnitzel', 'Schnitzel', 1e11, 'Größer als die Semmel, wie es sich gehört.'],
+  ['extrawurst', 'Extrawurst mit Gurkerl', 1, 'Der Klassiker.'],
+  ['leberkas', 'Leberkäse', 4, 'Eine dicke Scheibe, frisch aus dem Rohr.'],
+  ['salami', 'Salami', 7, 'Viele kleine Scheiben, ein bisschen scharf.'],
+  ['regenbogen', 'Regenbogenwurst', 9, 'Niemand weiß, wie der Fleischhauer das macht.'],
+  ['kaese', 'Emmentaler', 11, 'Zwei Scheiben, mit Löchern.'],
+  ['mozart', 'Mozartsemmel', 13, 'Schokosemmel mit Marzipan und Nougat. Salzburg sagt Nein.'],
+  ['schnitzel', 'Schnitzel', 15, 'Größer als die Semmel, wie es sich gehört.'],
+  ['weltraum', 'Weltraumsemmel', 17, 'Gebacken auf der Raumstation Leberkas I.'],
+  ['hoelle', 'Höllensemmel', 19, 'Verkohlt, mit glühender Lavawurst. Vorsicht, heiß.'],
+  ['disco', 'Discosemmel', 21, 'Spiegelkugel mit Neonwurst. Mitternachtsjause.'],
+  ['gold', 'Goldene Semmel', 24, 'Aus purem Gold. Schmeckt nach Erfolg.'],
 ].map(([id, name, ab, text]) => ({ id, name, ab, text }));
 const BELAG = Object.fromEntries(BELAEGE.map((b) => [b.id, b]));
 
@@ -254,7 +268,7 @@ function berechnen() {
     else if (a.art === 'alle') alle *= a.mal;
     else if (a.art === 'gold') { if (a.oefter) oefter *= a.oefter; if (a.laenger) laenger *= a.laenger; }
   }
-  const bonus = (1 + 0.01 * S.stempel.length) * (1 + 0.02 * S.stamm);
+  const bonus = (1 + 0.01 * S.stempel.length) * (1 + 0.02 * S.stamm) * (1 + 0.01 * (level(S.alle) - 1));
   alle *= bonus;
   D = {
     prod, klickMal, anteil, alle, bonus, oefter, laenger,
@@ -597,6 +611,22 @@ function buffsZeichnen() {
   if (S.buffs.length !== vorher) allesZeichnen();
 }
 
+// Level unter dem Namen, mit Balken bis zum nächsten
+let levelZuletzt = 0;
+function levelZeichnen() {
+  const n = level(S.alle), von = levelAb(n), bis = levelAb(n + 1);
+  setText($('#level-text'), `Level ${n} · ${titel(n)}`);
+  setBreite($('#level-balken'), (100 * Math.max(0, Math.min(1, (S.alle - von) / (bis - von)))).toFixed(1) + '%');
+  setAttr($('#level'), 'title', `Noch ${kurz(Math.max(0, bis - S.alle))} Wurstsemmeln bis Level ${n + 1}. Jedes Level bringt 1 % mehr.`);
+  if (levelZuletzt && n > levelZuletzt) {
+    const neuerTitel = titel(n) !== titel(levelZuletzt);
+    meldung(`<b>Level ${n}!</b> ${neuerTitel ? `Du bist jetzt ${esc(titel(n))}. ` : ''}Ab jetzt ${n - 1} % mehr Wurstsemmeln.`, 'gold-toast');
+    Ton.tuer();
+    berechnen();
+  }
+  levelZuletzt = n;
+}
+
 function neuZeichnen() {
   const plus = neueStammkunden();
   if (el.neu.hidden !== plus < 1) el.neu.hidden = plus < 1;
@@ -895,7 +925,7 @@ function semmelregen() {
 /* ================= Beläge ================= */
 
 function belaegePruefen() {
-  const neu = BELAEGE.filter((b) => !S.belaege.includes(b.id) && S.alle >= b.ab);
+  const neu = BELAEGE.filter((b) => !S.belaege.includes(b.id) && level(S.alle) >= b.ab);
   if (!neu.length) return;
   for (const b of neu) S.belaege.push(b.id);
   meldung(`<b>Neuer Belag: ${neu.map((b) => b.name).join(', ')}.</b> Unter „Belag“ kannst du ihn in die Semmel legen.`);
@@ -922,7 +952,7 @@ function belaegeZeichnen() {
     if (!frei) k.setAttribute('aria-disabled', 'true');
     k.innerHTML = '<span class="muster" aria-hidden="true"></span><span class="belag-text"><b></b><span></span></span>';
     k.querySelector('b').textContent = frei ? b.name : '???';
-    k.querySelector('.belag-text span').textContent = gewaehlt ? 'In der Semmel' : frei ? b.text : `Ab ${kurzAb(b.ab)} Wurstsemmeln`;
+    k.querySelector('.belag-text span').textContent = gewaehlt ? 'In der Semmel' : frei ? b.text : `Ab Level ${b.ab}`;
     k.addEventListener('click', () => { if (frei) { belagSetzen(b.id); Ton.verbesserung(); } else Ton.nein(); });
     li.append(k);
     ul.append(li);
@@ -1121,6 +1151,25 @@ async function melden(sofort) {
   } catch (e) { zuletztGemeldet.alle = -1; }
 }
 
+// Kleine Schilder neben dem Namen: Level mit Titel, Admin, Gruppe, du
+function marken(tr, semmeln, { du = false, admin = false, gruppe = null } = {}) {
+  const box = document.createElement('span');
+  box.className = 'marken';
+  const marke = (text, klasse, titelText) => {
+    const m = document.createElement('span');
+    m.className = 'marke ' + klasse;
+    m.textContent = text;
+    if (titelText) m.title = titelText;
+    box.append(m);
+  };
+  const n = level(semmeln);
+  marke(`Lv ${n} · ${titel(n)}`, 'marke-level marke-l' + Math.min(6, Math.floor(n / 5)), `Level ${n}`);
+  if (admin) marke('Admin', 'marke-admin');
+  if (gruppe !== null) marke(`Gruppe · ${gruppe}`, 'marke-gruppe');
+  if (du) marke('Du', 'marke-du');
+  tr.children[1].append(box);
+}
+
 async function besteLaden() {
   const status = $('#beste-status');
   const tb = $('#beste');
@@ -1156,12 +1205,7 @@ async function besteLaden() {
       const ichs = z.id === meineId;
       if (ichs) ichDrin = true;
       const tr = zeile(i + 1, z.name, z.semmeln, z.pro_sekunde, ichs ? 'ich' : '');
-      if (typeof z.mitglieder === 'number') {
-        const art = document.createElement('span');
-        art.className = 'art';
-        art.textContent = `Gruppe · ${z.mitglieder}`;
-        tr.children[1].append(art);
-      }
+      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null });
       if (istAdmin) {
         const td = document.createElement('td');
         if (!ichs) {
@@ -1184,6 +1228,7 @@ async function besteLaden() {
         if (isFinite(anzahl)) platz = anzahl + 1;
       }
       const tr = zeile(platz, S.spieler.name, S.alle, D.basis, 'ich nachgereiht');
+      marken(tr, S.alle, { du: true });
       if (istAdmin) tr.append(document.createElement('td'));
     }
     status.textContent = gesperrt ? 'Dein Stand wurde aus der Bestenliste entfernt.'
@@ -1596,6 +1641,7 @@ setInterval(() => {
     const titel = `Wurstsemmeln: ${kurzAb(S.bank)}`;
     if (document.title !== titel) document.title = titel;
     stempelPruefen();
+    levelZeichnen();
     belaegePruefen();
     neuZeichnen();
   }
@@ -1862,6 +1908,8 @@ function allesNeu() {
   tonEinstellen();
   gruppeZeichnen();
   allesZeichnen();
+  levelZuletzt = 0;
+  levelZeichnen();
   buffsZeichnen();
   neuZeichnen();
   rateZeichnen();
