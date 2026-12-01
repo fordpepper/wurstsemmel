@@ -484,7 +484,7 @@ function upsZeichnen() {
       b.innerHTML = iconSvg(a.icon) + (a.art === 'prod' ? `<span class="stufe">${ROEMISCH[a.stufe]}</span>` : '');
       b.setAttribute('aria-label', `${a.name}, ${kurz(a.kosten)} Wurstsemmeln. ${a.wirkung}`);
       b.title = mitMaus.matches ? '' : `${a.name}: ${a.wirkung} (${kurz(a.kosten)})`;
-      b.addEventListener('click', () => aktionKaufen(a));
+      b.addEventListener('click', () => upAngetippt(a, b));
       tippAn(b, () => tippAktion(a));
       el.ups.append(b);
     }
@@ -532,6 +532,34 @@ function tippAn(knopf, inhalt) {
   knopf.addEventListener('blur', () => { if (tippQuelle === knopf) tippAus(); });
 }
 function tippAus() { tippQuelle = null; el.tipp.hidden = true; }
+
+// Ohne Maus gibt es kein Darüberfahren: erstes Antippen zeigt Name, Wirkung und Preis, zweites kauft
+const info = { el: $('#info'), id: null, t: 0 };
+function upAngetippt(a, knopf) {
+  if (mitMaus.matches) { aktionKaufen(a); return; }
+  if (info.id === a.id && !info.el.hidden) { infoZu(); aktionKaufen(a); return; }
+  info.id = a.id;
+  info.el.innerHTML = tippAktion(a) + `<p class="info-hinweis">${S.bank >= a.kosten ? 'Nochmal tippen zum Kaufen.' : `Noch ${kurz(a.kosten - S.bank)} Wurstsemmeln.`}</p>`;
+  info.el.hidden = false;
+  document.querySelectorAll('.up.gewaehlt').forEach((x) => x.classList.remove('gewaehlt'));
+  knopf.classList.add('gewaehlt');
+  clearTimeout(info.t);
+  info.t = setTimeout(infoZu, 6000);
+}
+function infoZu() {
+  info.el.hidden = true;
+  info.id = null;
+  document.querySelectorAll('.up.gewaehlt').forEach((x) => x.classList.remove('gewaehlt'));
+}
+// kurze Erklärung für Dinge, die sonst nur beim Darüberfahren stehen
+function infoText(html) {
+  info.id = null;
+  info.el.innerHTML = `<p class="info-nur">${html}</p>`;
+  info.el.hidden = false;
+  clearTimeout(info.t);
+  info.t = setTimeout(infoZu, 5000);
+}
+document.addEventListener('pointerdown', (e) => { if (!info.el.hidden && !e.target.closest('.up, #info, .zaehler, .stempel li')) infoZu(); }, true);
 function tippZeichnen() {
   if (!tippQuelle || !tippQuelle.isConnected) { tippAus(); return; }
   const html = tippInhalt();
@@ -1096,6 +1124,7 @@ function stempelkarteZeichnen() {
     d.style.setProperty('--dreh', ((Math.sin(i * 3.7) * 14) | 0) + 'deg');
     d.textContent = hat ? st.kurz : (i + 1);
     li.append(d);
+    li.addEventListener('click', () => { $('#stempel-stand').textContent = (hat ? 'Gestempelt: ' : 'Noch offen: ') + st.text; });
     ol.append(li);
   });
   $('#stempel-stand').textContent = `${S.stempel.length} von ${STEMPEL.length} gestempelt.`;
@@ -1262,7 +1291,7 @@ function schilder(box, liste) {
     box.append(x);
   }
 }
-function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null } = {}) {
+function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null, neu = 0 } = {}) {
   const box = document.createElement('span');
   box.className = 'marken';
   const marke = (text, klasse, titelText) => {
@@ -1277,6 +1306,7 @@ function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene 
   if (admin) marke('Admin', 'marke-admin');
   schilder(box, eigene);
   if (gruppe !== null) marke(`Gruppe · ${gruppe}`, 'marke-gruppe');
+  if (neu > 0) marke(`Neu aufgesperrt ×${neu}`, 'marke-gruppe', 'Nach dem Neu-Aufsperren fängt der Betrieb wieder klein an; darum ist „pro Sekunde“ dann niedrig.');
   if (du) marke('Du', 'marke-du');
   tr.children[1].append(box);
 }
@@ -1316,7 +1346,7 @@ async function besteLaden() {
       const ichs = z.id === meineId;
       if (ichs) ichDrin = true;
       const tr = zeile(i + 1, z.name, z.semmeln, z.pro_sekunde, ichs ? 'ich' : '');
-      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken });
+      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken, neu: z.neu || 0 });
       if (istAdmin) {
         const td = document.createElement('td');
         td.className = 'verwalten';
@@ -2311,7 +2341,19 @@ el.semmel.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   zeitStempel();
   klick(e.clientX, e.clientY);
+  // lange drücken (am Handy statt Rechtsklick): Flappy Wurstsemmel
+  if (e.pointerType !== 'mouse') {
+    clearTimeout(langDruck.t);
+    langDruck.x = e.clientX; langDruck.y = e.clientY;
+    langDruck.t = setTimeout(() => { langDruck.t = 0; flappyOeffnen(); }, 650);
+  }
 });
+const langDruck = { t: 0, x: 0, y: 0 };
+const langWeg = () => { clearTimeout(langDruck.t); langDruck.t = 0; };
+el.semmel.addEventListener('pointerup', langWeg);
+el.semmel.addEventListener('pointercancel', langWeg);
+el.semmel.addEventListener('pointerleave', langWeg);
+el.semmel.addEventListener('pointermove', (e) => { if (langDruck.t && Math.hypot(e.clientX - langDruck.x, e.clientY - langDruck.y) > 12) langWeg(); });
 function tastenKlick() {
   zeitStempel();
   const r = el.semmel.getBoundingClientRect();
@@ -2399,6 +2441,11 @@ document.querySelectorAll('dialog').forEach((d) => {
   });
 });
 
+$('.zaehler').addEventListener('click', () => {
+  if (mitMaus.matches) return;
+  const n = level(S.alle);
+  infoText(`<b>${zahl(S.bank)}</b> hast du gerade, <b>${zahl(S.alle)}</b> je gemacht (zählt für die Bestenliste).<br>Level ${n} · ${esc(titel(n))}: noch ${kurz(Math.max(0, levelAb(n + 1) - S.alle))} bis Level ${n + 1}. Jedes Level bringt 1 % mehr.`);
+});
 $('#btn-stempel').addEventListener('click', () => { stempelkarteZeichnen(); $('#dlg-stempel').showModal(); });
 $('#btn-statistik').addEventListener('click', () => { statistikZeichnen(); $('#dlg-statistik').showModal(); });
 $('#btn-belag').addEventListener('click', () => { belaegePruefen(); belaegeZeichnen(); $('#dlg-belag').showModal(); });

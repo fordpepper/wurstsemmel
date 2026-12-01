@@ -700,7 +700,8 @@ create or replace view public.bestenliste_oeffentlich as
          case when s.allein then null else (select count(*)::integer from public.staende_mitglieder x where x.stand = s.id) end as mitglieder,
          s.allein and exists (select 1 from public.staende_mitglieder x join public.admins a on a.id = x.spieler where x.stand = s.id) as admin,
          case when s.allein then (select jsonb_agg(jsonb_build_object('t', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc)
-           from (select distinct on (k.von_admin) k.* from public.marken k join public.staende_mitglieder x on x.spieler = k.spieler where x.stand = s.id) k) end as marken
+           from (select distinct on (k.von_admin) k.* from public.marken k join public.staende_mitglieder x on x.spieler = k.spieler where x.stand = s.id) k) end as marken,
+         coalesce((s.stand->>'neu')::integer, 0) as neu
   from public.staende s
   where s.alle >= 100;
 revoke all on public.bestenliste_oeffentlich from anon, authenticated;

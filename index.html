@@ -13,6 +13,10 @@
 <link rel="icon" href="assets/muenze.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="assets/app-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wurstsemmel">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -123,6 +127,7 @@
 </section>
 
 <div class="tipp" id="tipp" hidden></div>
+<div class="tipp info" id="info" role="status" hidden></div>
 
 <dialog class="karte" id="dlg-stempel" aria-labelledby="stempel-titel">
   <div class="karte-kopf">
@@ -192,7 +197,7 @@
   <p class="karte-hinweis" id="beste-status">Wird geladen …</p>
   <div class="beste-wrap">
     <table class="beste">
-      <thead><tr><th scope="col">Platz</th><th scope="col">Name</th><th scope="col" class="zahl">Je gemacht</th><th scope="col" class="zahl">pro Sekunde</th><th scope="col" id="beste-admin-kopf" hidden><span class="sr">Verwalten</span></th></tr></thead>
+      <thead><tr><th scope="col">Platz</th><th scope="col">Name</th><th scope="col" class="zahl">Je gemacht</th><th scope="col" class="zahl" title="Was der Betrieb gerade pro Sekunde macht, ohne Klicks. Nach dem Neu-Aufsperren wieder klein.">Betrieb pro Sek.</th><th scope="col" id="beste-admin-kopf" hidden><span class="sr">Verwalten</span></th></tr></thead>
       <tbody id="beste"></tbody>
     </table>
   </div>
