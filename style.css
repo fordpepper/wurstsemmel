@@ -735,6 +735,13 @@ p { margin: 0; }
 .marke-gruppe { border: 1px solid var(--kante); background: none; }
 /* lange Schilder brechen um statt die Zeile zu sprengen */
 .marke-eigen, [class*="marke-farbe-"] { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.marke-weg {
+  display: inline-grid; place-items: center;
+  width: 17px; height: 17px; margin: -2px -4px -2px 4px; padding: 0; vertical-align: -1px;
+  font-size: 13px; font-weight: 800; line-height: 1; color: inherit;
+  background: rgba(0, 0, 0, .14); border: 0; border-radius: 50%; cursor: pointer;
+}
+.marke-weg:hover { background: rgba(0, 0, 0, .3); }
 .marke-eigen { color: var(--tinte); background: #f6e7c8; box-shadow: inset 0 0 0 1px var(--kante); }
 .marke-farbe-braun { color: #fbf1e2; background: #7a4a24; }
 .marke-farbe-gold { color: #3a2604; background: linear-gradient(90deg, #f7d873, #e3a32a); }

@@ -1282,16 +1282,42 @@ async function melden(sofort) {
 
 // Kleine Schilder neben dem Namen: Level mit Titel, Admin, Gruppe, du
 // eigene und vom Admin vergebene Schilder ([{ t, f, a }])
-function schilder(box, liste) {
+// Mit × entfernen: Admins jedes Schild, alle anderen ihr eigenes (das sie sich selbst gegeben haben)
+function schilder(box, liste, ziel = null, meins = false) {
   for (const m of liste || []) {
     const x = document.createElement('span');
     x.className = 'marke ' + (m.a ? 'marke-farbe-' + m.f : 'marke-eigen');
     x.textContent = m.t;
     if (m.a) x.title = 'Vom Admin vergeben';
+    if ((istAdmin && ziel) || (meins && !m.a)) {
+      const weg = document.createElement('button');
+      weg.type = 'button';
+      weg.className = 'marke-weg';
+      weg.textContent = '×';
+      weg.setAttribute('aria-label', `Schild „${m.t}“ entfernen`);
+      weg.addEventListener('click', (e) => { e.stopPropagation(); schildWeg(m, ziel, meins, x); });
+      x.append(weg);
+    }
     box.append(x);
   }
 }
-function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null, neu = 0 } = {}) {
+async function schildWeg(m, ziel, meins, chip) {
+  chip.style.opacity = '.4';
+  try {
+    if (istAdmin && ziel) await rpc('admin_marke_weg', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, ...ziel, p_von_admin: !!m.a }).then(antwort);
+    else {
+      await rpc('marke_setzen', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_text: '' }).then(antwort);
+      S.spieler.marke = '';
+      speichern();
+    }
+    chip.remove();
+    meldung(`<b>Schild entfernt:</b> ${esc(m.t)}`);
+  } catch (e) {
+    chip.style.opacity = '';
+    meldung(e.message === '404' ? '<b>Das geht, sobald supabase-update-7.sql eingespielt ist.</b>' : '<b>Entfernen hat nicht geklappt.</b>');
+  }
+}
+function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null, neu = 0, ziel = null } = {}) {
   const box = document.createElement('span');
   box.className = 'marken';
   const marke = (text, klasse, titelText) => {
@@ -1304,7 +1330,7 @@ function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene 
   const n = level(semmeln);
   marke(`Lv ${n} · ${titel(n)}`, 'marke-level marke-l' + Math.min(6, Math.floor(n / 5)), `Level ${n}`);
   if (admin) marke('Admin', 'marke-admin');
-  schilder(box, eigene);
+  schilder(box, eigene, ziel, du);
   if (gruppe !== null) marke(`Gruppe · ${gruppe}`, 'marke-gruppe');
   if (neu > 0) marke(`Neu aufgesperrt ×${neu}`, 'marke-gruppe', 'Nach dem Neu-Aufsperren fängt der Betrieb wieder klein an; darum ist „pro Sekunde“ dann niedrig.');
   if (du) marke('Du', 'marke-du');
@@ -1346,7 +1372,7 @@ async function besteLaden() {
       const ichs = z.id === meineId;
       if (ichs) ichDrin = true;
       const tr = zeile(i + 1, z.name, z.semmeln, z.pro_sekunde, ichs ? 'ich' : '');
-      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken, neu: z.neu || 0 });
+      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken, neu: z.neu || 0, ziel: { p_stand: z.id, p_nachricht: null } });
       if (istAdmin) {
         const td = document.createElement('td');
         td.className = 'verwalten';
@@ -2194,7 +2220,7 @@ function chatZeichnen(nachUnten) {
     const marke = (text, klasse) => { const x = document.createElement('span'); x.className = 'marke ' + klasse; x.textContent = text; marken.append(x); };
     marke(`Lv ${m.level}`, 'marke-level marke-l' + Math.min(6, Math.floor(m.level / 5)));
     if (m.admin) marke('Admin', 'marke-admin');
-    schilder(marken, m.marken);
+    schilder(marken, m.marken, { p_stand: null, p_nachricht: m.id }, m.mein);
     li.querySelector('time').textContent = uhrzeit(m.zeit);
     textMitNamen(li.querySelector('p'), m.text);
     if (!m.mein && erwaehntMich(m.text)) li.classList.add('fuer-mich');
