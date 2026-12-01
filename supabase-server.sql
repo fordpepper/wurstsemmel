@@ -780,10 +780,7 @@ grant execute on function public.admin_pruefung(uuid, text, boolean) to anon, au
 revoke all on function public.pruefung_an() from public, anon, authenticated;
 
 /* ---------- Geschummelte Einträge der alten Bestenliste ---------- */
--- Matej, SchnitzelTerminator67 und Drachenlord: 100.000 Mal bis unendlich viel mehr als der höchste ehrliche Stand.
--- Sie werden gelöscht und gesperrt. Wer das nicht will: diese zwei Zeilen vor dem Ausführen löschen.
-delete from public.bestenliste where id in ('a77a76a8-673f-4885-8f37-c58fbb4fd69f', 'ac9ce64e-924d-45fb-acbe-98f1a0b39e67', 'c428c411-195b-4b04-9274-a2dfed864dd5');
-insert into public.gesperrt (spieler) values ('a77a76a8-673f-4885-8f37-c58fbb4fd69f'), ('ac9ce64e-924d-45fb-acbe-98f1a0b39e67'), ('c428c411-195b-4b04-9274-a2dfed864dd5') on conflict do nothing;
+-- (früher standen hier drei gesperrte Schummler; sie sind wieder entsperrt. Sperren geht jetzt unter Verwalten.)
 
 /* ---------- Chat ---------- */
 -- Ein Kanal für alle und einer pro Gruppe. Höchstens eine Nachricht alle 3 Sekunden, 200 Zeichen.
@@ -1153,3 +1150,27 @@ end;
 $$;
 revoke all on function public.gruppe_einzahlen(text, text, uuid, text, text, double precision) from public;
 grant execute on function public.gruppe_einzahlen(text, text, uuid, text, text, double precision) to anon, authenticated;
+
+/* ---------- Sperren verwalten ---------- */
+-- Liste der Gesperrten (mit dem zuletzt bekannten Namen) und Entsperren, nur für Admins.
+-- p_entsperren: eine Spieler-ID; p_alle: alle entsperren.
+create or replace function public.admin_gesperrte(p_id uuid, p_geheim text, p_entsperren uuid, p_alle boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  if p_alle then delete from public.gesperrt;
+  elsif p_entsperren is not null then delete from public.gesperrt where spieler = p_entsperren;
+  end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('spieler', g.spieler, 'seit', floor(extract(epoch from g.seit) * 1000),
+            'name', coalesce((select x.name from public.staende_mitglieder x where x.spieler = g.spieler order by x.zuletzt desc limit 1),
+                             (select c.name from public.chat c where c.spieler = g.spieler order by c.id desc limit 1),
+                             (select b.name from public.bestenliste b where b.id = g.spieler), '?')) order by g.seit desc), '[]'::jsonb)
+          from public.gesperrt g);
+end;
+$$;
+revoke all on function public.admin_gesperrte(uuid, text, uuid, boolean) from public;
+grant execute on function public.admin_gesperrte(uuid, text, uuid, boolean) to anon, authenticated;

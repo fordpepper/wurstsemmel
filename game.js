@@ -1402,6 +1402,32 @@ async function feedbackLesen(erledigt = null) {
 }
 $('#btn-feedback-lesen').addEventListener('click', () => feedbackLesen());
 
+// Admin: Gesperrte anzeigen und entsperren
+async function gesperrteZeigen(entsperren = null, alle = false) {
+  const ol = $('#gesperrte-liste');
+  ol.hidden = false;
+  try {
+    const liste = await rpc('admin_gesperrte', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_entsperren: entsperren, p_alle: alle }).then(antwort);
+    ol.textContent = '';
+    if (!liste.length) { ol.innerHTML = '<li class="leer-f">Niemand ist gesperrt.</li>'; return; }
+    for (const g of liste) {
+      const li = document.createElement('li');
+      li.innerHTML = '<div class="f-kopf"><b></b><time></time></div><button type="button" class="loeschen">Entsperren</button>';
+      li.querySelector('b').textContent = g.name;
+      li.querySelector('time').textContent = 'gesperrt am ' + new Date(g.seit).toLocaleDateString('de-AT');
+      li.querySelector('button').addEventListener('click', () => gesperrteZeigen(g.spieler));
+      ol.append(li);
+    }
+    if (liste.length > 1) {
+      const li = document.createElement('li');
+      li.innerHTML = '<button type="button" class="loeschen">Alle entsperren</button>';
+      li.querySelector('button').addEventListener('click', () => gesperrteZeigen(null, true));
+      ol.append(li);
+    }
+  } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Ist supabase-update-4.sql eingespielt?</li>'; }
+}
+$('#btn-gesperrte').addEventListener('click', () => gesperrteZeigen());
+
 let istAdmin = false;
 async function adminPruefen() {
   try {

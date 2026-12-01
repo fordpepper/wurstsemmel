@@ -899,21 +899,36 @@ function gurkerlNetz() {
   return N;
 }
 
+// Ein einziger 3D-Zugang für alle Goldenen Gurkerl: Browser erlauben nur wenige gleichzeitig,
+// und ständig neue anzulegen und wegzuwerfen kann sie auf manchen Handys ganz abdrehen.
+let gold = null;
+function goldBuehne() {
+  if (gold && !gold.B.gl.isContextLost()) return gold;
+  const canvas = document.createElement('canvas');
+  let B;
+  try { B = bühne(canvas); } catch (e) { return null; }
+  if (!B) return null;
+  hautBild = hautBild || gurkerlHautBild();
+  gold = { canvas, B, tex: B.textur(hautBild, true), teil: null, besitzer: 0 };
+  return gold;
+}
+
 window.Gurkerl3D = {
   erzeuge(knopfGold) {
-    const canvas = document.createElement('canvas');
-    let B;
-    try { B = bühne(canvas); } catch (e) { return null; }
-    if (!B) return null;
-    hautBild = hautBild || gurkerlHautBild();
-    B.teil(gurkerlNetz(), { tex: B.textur(hautBild, true), tint: [1.0, 0.67, 0.2], spec: 0.3, glanz: 20, wrap: 0.3, gold: true });
+    const g = goldBuehne();
+    if (!g) return null;
+    const { canvas, B } = g;
+    // jedes Gurkerl sieht ein bisschen anders aus
+    if (g.teil) B.entfernen(g.teil);
+    g.teil = B.teil(gurkerlNetz(), { tex: g.tex, tint: [1.0, 0.67, 0.2], spec: 0.3, glanz: 20, wrap: 0.3, gold: true });
+    const ich = ++g.besitzer;
     knopfGold.prepend(canvas);
     knopfGold.classList.add('drei-d');
     const auge = [0, 0, 3.7];
     const V = blick(auge, [0, 0, 0]);
     let lebt = true, w0 = 0, h0 = 0, VP = null, zuletztGemalt = 0;
     const loop = (t) => {
-      if (!lebt) return;
+      if (!lebt || g.besitzer !== ich) return;
       requestAnimationFrame(loop);
       if (document.hidden || t - zuletztGemalt < 32) return;
       const b = knopfGold.getBoundingClientRect();
@@ -932,7 +947,8 @@ window.Gurkerl3D = {
       B.zeichnen(modell(R, [1, 1, 1], [0, 0, 0]), VP, auge);
     };
     requestAnimationFrame(loop);
-    return () => { lebt = false; B.weg(); };
+    // wegräumen: nur anhalten, den 3D-Zugang behalten wir für das nächste Gurkerl
+    return () => { lebt = false; if (g.besitzer === ich && canvas.parentNode === knopfGold) canvas.remove(); };
   },
 };
 })();
