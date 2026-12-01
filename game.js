@@ -891,8 +891,22 @@ function aktionKaufen(a) {
 
 let goldEl = null;
 let naechstesGold = Date.now() + (40 + Math.random() * 70) * 1000;
+// Bis zum nächsten Gurkerl zählt nur die Zeit, in der die Seite offen ist. Sonst ist es nach dem Zurückkommen
+// (iPhone: App gewechselt, Seite eingefroren) sofort fällig. Danach immer mindestens 20 Sekunden Ruhe.
+let goldRest = null, goldGesehen = Date.now();
+function goldPause() {
+  if (goldRest === null) goldRest = Math.max(0, naechstesGold - Date.now());
+}
+function goldWeiter() {
+  if (goldRest !== null) naechstesGold = Date.now() + Math.max(goldRest, 20000);
+  else if (Date.now() - goldGesehen > 5000) naechstesGold = Math.max(naechstesGold, Date.now() + 20000);
+  goldRest = null;
+}
 
 function goldPruefen() {
+  // eingefroren gewesen, ohne dass es jemand gemeldet hat (lange Lücke seit dem letzten Takt)
+  if (Date.now() - goldGesehen > 5000) goldWeiter();
+  goldGesehen = Date.now();
   if (goldEl || document.hidden || Date.now() < naechstesGold) return;
   const b = document.createElement('button');
   b.type = 'button';
@@ -2508,9 +2522,11 @@ el.neu.addEventListener('click', () => {
 $('#btn-neu-ja').addEventListener('click', () => { $('#dlg-neu').close(); neuAufsperren(); });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { speichern(); abgleich(true); } else { schritt(); zuletztAbgleich = 0; }
+  if (document.hidden) { speichern(); abgleich(true); goldPause(); } else { schritt(); zuletztAbgleich = 0; goldWeiter(); goldGesehen = Date.now(); }
 });
-addEventListener('pagehide', speichern);
+addEventListener('pagehide', () => { speichern(); goldPause(); });
+// Safari holt Seiten aus dem Zwischenspeicher zurück, ohne sie neu zu laden
+addEventListener('pageshow', (e) => { if (e.persisted) { goldWeiter(); goldGesehen = Date.now(); } });
 
 // Bildnachweise
 const nw = $('#nachweise');
