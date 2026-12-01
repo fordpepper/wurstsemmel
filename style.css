@@ -542,6 +542,14 @@ p { margin: 0; }
 .chat-admin button { padding: 1px 8px; font-size: 12px; font-weight: 650; color: var(--rot); background: none; border: 1px solid var(--kante); border-radius: 6px; }
 .chat-admin button.scharf { color: #fff; background: #b3312a; border-color: #b3312a; }
 .chat-hinweis { margin: 6px 2px 0 !important; }
+.chat { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.chat-vorschlag { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chat-vorschlag button { padding: 4px 9px; font-size: 13.5px; font-weight: 650; color: var(--tinte); background: var(--brett-hell); border: 0; border-radius: 999px; box-shadow: 0 0 0 1px var(--kante); }
+.chat-vorschlag button[aria-selected="true"] { color: #fbf1e2; background: var(--gebrannt); }
+.erwaehnung { font-weight: 700; color: var(--gebrannt); }
+.erwaehnung.mich { padding: 0 3px; color: #2b1d05; background: var(--senf); border-radius: 4px; }
+.chat-nachricht.fuer-mich { box-shadow: 0 0 0 2px var(--senf), 0 1px 1px rgba(70, 35, 8, .2); }
+#btn-chat.erwaehnt { color: var(--rot); }
 .chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; }
 .chat-form input { margin: 0; }
 
@@ -725,6 +733,8 @@ p { margin: 0; }
 .marke-admin { color: #fff; background: var(--rot); }
 .marke-du { color: #fbf1e2; background: var(--gebrannt); }
 .marke-gruppe { border: 1px solid var(--kante); background: none; }
+/* lange Schilder brechen um statt die Zeile zu sprengen */
+.marke-eigen, [class*="marke-farbe-"] { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .marke-eigen { color: var(--tinte); background: #f6e7c8; box-shadow: inset 0 0 0 1px var(--kante); }
 .marke-farbe-braun { color: #fbf1e2; background: #7a4a24; }
 .marke-farbe-gold { color: #3a2604; background: linear-gradient(90deg, #f7d873, #e3a32a); }

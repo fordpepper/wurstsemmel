@@ -2109,6 +2109,16 @@ async function chatLaden(kanal = chat.kanal) {
   try {
     const neu = await rpc('chat_laden', { p_spieler: S.spieler.id, p_gruppe: kanal === 'gruppe' ? code : null, p_nach: chat.letzte[kanal] }).then(antwort);
     if (neu.length) {
+      // jemand hat mich erwähnt: Meldung, auch wenn der Chat zu ist (nicht beim allerersten Laden)
+      if (chat.letzte[kanal] > 0 && !(chat.offen && kanal === chat.kanal)) {
+        for (const m of neu) {
+          if (m.mein || !erwaehntMich(m.text)) continue;
+          meldung(`<b>${esc(m.name)}</b> hat dich ${kanal === 'gruppe' ? 'im Gruppen-Chat' : 'im Chat'} erwähnt: „${esc(m.text.slice(0, 80))}${m.text.length > 80 ? '…' : ''}“`, 'gold-toast');
+          Ton.verbesserung();
+          chat.erwaehnt = true;
+          chatEl.knopf.classList.add('erwaehnt');
+        }
+      }
       chat.liste[kanal] = chat.liste[kanal].concat(neu).slice(-150);
       chat.letzte[kanal] = neu[neu.length - 1].id;
       if (chat.offen && kanal === chat.kanal) chatZeichnen(true);
@@ -2120,6 +2130,36 @@ async function chatLaden(kanal = chat.kanal) {
     chat.laeuft = false;
     chat.zuletzt = Date.now();
   }
+}
+
+// @Name: alle Namen, die man erwähnen kann (aus dem Chat, der Gruppe und der Bestenliste)
+let bestenNamen = [];
+function chatNamen() {
+  const n = new Set(bestenNamen);
+  for (const k of ['alle', 'gruppe']) for (const m of chat.liste[k]) n.add(m.name);
+  if (G) for (const m of G.mitglieder) n.add(m[0]);
+  n.add(S.spieler.name);
+  return [...n].filter((x) => x && x !== '?');
+}
+const klein = (t) => t.toLocaleLowerCase('de');
+const erwaehntMich = (text) => klein(text).includes('@' + klein(S.spieler.name));
+// Text mit hervorgehobenen @Namen bauen (sicher, ohne innerHTML)
+function textMitNamen(p, text) {
+  const namen = chatNamen().sort((a, b) => b.length - a.length);
+  const kl = klein(text);
+  let i = 0, rest = 0;
+  while ((i = text.indexOf('@', i)) >= 0) {
+    const name = namen.find((n) => kl.startsWith(klein(n), i + 1));
+    if (!name) { i++; continue; }
+    if (i > rest) p.append(text.slice(rest, i));
+    const sp = document.createElement('span');
+    sp.className = 'erwaehnung' + (klein(name) === klein(S.spieler.name) ? ' mich' : '');
+    sp.textContent = text.slice(i, i + 1 + name.length);
+    p.append(sp);
+    i += 1 + name.length;
+    rest = i;
+  }
+  if (rest < text.length) p.append(text.slice(rest));
 }
 
 function chatUngelesen() {
@@ -2156,7 +2196,8 @@ function chatZeichnen(nachUnten) {
     if (m.admin) marke('Admin', 'marke-admin');
     schilder(marken, m.marken);
     li.querySelector('time').textContent = uhrzeit(m.zeit);
-    li.querySelector('p').textContent = m.text;
+    textMitNamen(li.querySelector('p'), m.text);
+    if (!m.mein && erwaehntMich(m.text)) li.classList.add('fuer-mich');
     if (istAdmin && !m.mein) {
       const box = document.createElement('div');
       box.className = 'chat-admin';
@@ -2200,7 +2241,7 @@ async function chatLoeschen(m, knopf, sperren) {
 function chatKanal(kanal) {
   chat.kanal = kanal;
   document.querySelectorAll('.chat-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.kanal === kanal)));
-  chatEl.feld.placeholder = kanal === 'gruppe' ? `Nachricht an „${G ? G.name : 'die Gruppe'}“` : 'Nachricht an alle';
+  chatEl.feld.placeholder = (kanal === 'gruppe' ? `Nachricht an „${G ? G.name : 'die Gruppe'}“` : 'Nachricht an alle') + ' (@ für einen Namen)';
   chatZeichnen(true);
   chatLaden(kanal);
 }
@@ -2212,6 +2253,8 @@ function chatOeffnen(offen) {
   if (!offen) return;
   chatEl.tabGruppe.hidden = !inGruppe();
   if (!inGruppe() && chat.kanal === 'gruppe') chat.kanal = 'alle';
+  chatEl.knopf.classList.remove('erwaehnt');
+  if (!bestenNamen.length && lbAktiv()) lb('bestenliste_oeffentlich?select=name&order=semmeln.desc&limit=100').then((r) => r.json()).then((l) => { bestenNamen = l.map((x) => x.name); }).catch(() => {});
   chatEl.hinweis.textContent = lokal ? (gesperrt ? 'Du bist gesperrt und kannst nicht schreiben.' : 'Der Chat geht, sobald der Server eingerichtet ist.') : '';
   adminPruefen().then(() => chatZeichnen(false));
   chatKanal(chat.kanal);
@@ -2231,6 +2274,50 @@ $('#chat-form').addEventListener('submit', async (e) => {
   } catch (err) {
     chatEl.hinweis.textContent = err.message === '404' ? 'Der Chat geht, sobald der Server eingerichtet ist.' : 'Senden hat nicht geklappt.';
   }
+});
+// Vorschläge beim Tippen von @
+const vorschlag = { el: $('#chat-vorschlag'), liste: [], wahl: 0, von: 0 };
+function vorschlagZeigen() {
+  const f = chatEl.feld, vor = f.value.slice(0, f.selectionStart);
+  const m = /@([^@\n]{0,24})$/.exec(vor);
+  if (!m) { vorschlag.el.hidden = true; vorschlag.liste = []; return; }
+  const such = klein(m[1]);
+  vorschlag.von = vor.length - m[0].length;
+  vorschlag.liste = chatNamen().filter((n) => n !== S.spieler.name && klein(n).includes(such))
+    .sort((a, b) => klein(a).startsWith(such) === klein(b).startsWith(such) ? a.localeCompare(b) : klein(a).startsWith(such) ? -1 : 1).slice(0, 6);
+  vorschlag.wahl = 0;
+  vorschlag.el.textContent = '';
+  vorschlag.liste.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '@' + n;
+    b.setAttribute('aria-selected', String(i === 0));
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); vorschlagNehmen(n); });
+    vorschlag.el.append(b);
+  });
+  vorschlag.el.hidden = !vorschlag.liste.length;
+}
+function vorschlagNehmen(name) {
+  const f = chatEl.feld, nach = f.value.slice(f.selectionStart);
+  const vorher = f.value.slice(0, vorschlag.von) + '@' + name + ' ';
+  f.value = vorher + nach.replace(/^[^\s@]*/, '');
+  f.setSelectionRange(vorher.length, vorher.length);
+  vorschlag.el.hidden = true;
+  vorschlag.liste = [];
+  f.focus();
+}
+chatEl.feld.addEventListener('input', vorschlagZeigen);
+chatEl.feld.addEventListener('blur', () => setTimeout(() => { vorschlag.el.hidden = true; }, 150));
+chatEl.feld.addEventListener('keydown', (e) => {
+  if (vorschlag.el.hidden || !vorschlag.liste.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    vorschlag.wahl = (vorschlag.wahl + (e.key === 'ArrowDown' ? 1 : -1) + vorschlag.liste.length) % vorschlag.liste.length;
+    [...vorschlag.el.children].forEach((b, i) => b.setAttribute('aria-selected', String(i === vorschlag.wahl)));
+  } else if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    vorschlagNehmen(vorschlag.liste[vorschlag.wahl]);
+  } else if (e.key === 'Escape') { e.stopPropagation(); vorschlag.el.hidden = true; }
 });
 chatEl.knopf.addEventListener('click', () => chatOeffnen(!chat.offen));
 $('#chat-zu').addEventListener('click', () => chatOeffnen(false));
@@ -2279,7 +2366,10 @@ setInterval(() => {
     // allein und nichts passiert: alle 30 Sekunden reicht (die Produktion rechnet der Server sowieso)
     if (Date.now() - zuletztAbgleich > (G.ops.length ? 1500 : andere ? 3000 : 30000)) abgleich();
   }
-  if (!lokal && !document.hidden && Date.now() - chat.zuletzt > (chat.offen ? 4000 : 60000)) chatLaden();
+  // offen: der sichtbare Kanal alle 4 s; zu: abwechselnd „alle“ und die Gruppe einmal pro Minute (für @-Erwähnungen)
+  if (!lokal && !document.hidden && Date.now() - chat.zuletzt > (chat.offen ? 4000 : 60000)) {
+    chatLaden(chat.offen ? chat.kanal : inGruppe() && (chat.wechsel = !chat.wechsel) ? 'gruppe' : 'alle');
+  }
   if (takte % 12 === 0) {
     reihenZeichnen();
     const titel = `Wurstsemmeln: ${kurzAb(S.bank)}`;
@@ -2473,9 +2563,9 @@ $('#form-name').addEventListener('submit', (e) => {
   if (n.toLowerCase() === 'heisenberg') setTimeout(heisenberg, 300);
   const marke = $('#feld-marke').value.trim().replace(/\s+/g, ' ');
   if (marke !== (S.spieler.marke || '')) {
-    if (marke && (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+-]{1,16}$/.test(marke) || /admin|moderat|offiziell/i.test(marke))) {
+    if (marke && (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+,:;()'"/#*~-]{1,200}$/.test(marke) || /admin|moderat|offiziell/i.test(marke))) {
       e.preventDefault();
-      $('#name-meldung').textContent = 'Das Schild darf Buchstaben, Ziffern und . _ ! ? & + - haben, aber nicht „Admin“.';
+      $('#name-meldung').textContent = 'Das Schild darf Buchstaben, Ziffern und die üblichen Satzzeichen haben, aber nicht „Admin“.';
       return;
     }
     S.spieler.marke = marke;

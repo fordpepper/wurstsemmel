@@ -15,6 +15,7 @@ import android.webkit.WebViewClient
 // Die App zeigt einfach die Website: so ist immer die neueste Fassung drin, ohne die App zu aktualisieren.
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var update: Update
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(zustand: Bundle?) {
@@ -43,6 +44,13 @@ class MainActivity : Activity() {
         }
         setContentView(web)
         if (zustand != null) web.restoreState(zustand) else web.loadUrl(ADRESSE)
+        update = Update(this)
+        update.pruefen()
+    }
+
+    override fun onDestroy() {
+        update.weg()
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(aus: Bundle) {
@@ -59,6 +67,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        update.zurueck()
     }
 
     // Zurück: erst offene Fenster und Menüs im Spiel schließen, dann die App in den Hintergrund

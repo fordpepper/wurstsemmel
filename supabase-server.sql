@@ -247,7 +247,7 @@ insert into public.einstellungen values ('neuladen', '0') on conflict do nothing
 create table if not exists public.marken (
   spieler   uuid not null,
   von_admin boolean not null,
-  text      text not null check (char_length(text) between 1 and 16),
+  text      text not null check (char_length(text) between 1 and 200),
   farbe     text not null default 'braun',
   primary key (spieler, von_admin)
 );
@@ -897,7 +897,7 @@ grant execute on function public.chat_senden(uuid, text, text, text, text), publ
 
 /* ---------- Schilder und Neuladen ---------- */
 
--- Eigenes Schild (bis 16 Zeichen, nicht „Admin“); leer löscht es
+-- Eigenes Schild (bis 200 Zeichen, nicht „Admin“); leer löscht es
 create or replace function public.marke_setzen(p_spieler uuid, p_geheim text, p_text text)
 returns text
 language plpgsql
@@ -912,7 +912,7 @@ begin
      and not exists (select 1 from public.chat_spieler where spieler = p_spieler and geheim_hash = h) then return 'unbekannt'; end if;
   if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
   if t = '' then delete from public.marken where spieler = p_spieler and not von_admin; return 'ok'; end if;
-  if t !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+-]{1,16}$' or t ~* '(admin|moderat|offiziell)' then return 'ungueltig'; end if;
+  if t !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+,:;()''"/#*~-]{1,200}$' or t ~* '(admin|moderat|offiziell)' then return 'ungueltig'; end if;
   insert into public.marken (spieler, von_admin, text, farbe) values (p_spieler, false, t, 'braun')
     on conflict (spieler, von_admin) do update set text = excluded.text;
   return 'ok';
@@ -931,7 +931,7 @@ declare
 begin
   if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
   if p_farbe is null or p_farbe not in ('braun', 'rot', 'gruen', 'blau', 'lila', 'gold', 'schwarz') then p_farbe := 'gold'; end if;
-  if char_length(t) > 16 then t := left(t, 16); end if;
+  if char_length(t) > 200 then t := left(t, 200); end if;
   if t = '' then
     delete from public.marken where von_admin and spieler in (
       select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht);
