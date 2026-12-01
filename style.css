@@ -878,7 +878,7 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 .aufklapp .reihe { margin-top: 10px; }
 .nachweise { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--kante); }
 .nachweise ul { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--matt); }
-.nachweise a { color: var(--rot); }
+.nachweise a, #app-bereich a { color: var(--rot); font-weight: 650; }
 
 .anderer-tab { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(40, 20, 5, .6); }
 

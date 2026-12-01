@@ -2501,6 +2501,8 @@ function optionenOeffnen() {
   kontoMeldung.textContent = '';
   kontoZeichnen();
   fruehereZeichnen();
+  // in der App oder schon vom Home-Bildschirm gestartet: kein Hinweis aufs Installieren
+  $('#app-bereich').hidden = /WurstsemmelApp/.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   $('#dlg-optionen').showModal();
   gruppeTeilZeichnen();
 }
