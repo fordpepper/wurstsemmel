@@ -1447,7 +1447,8 @@ const serverRechnet = () => !!(G && !lokal && !vertrauen());
 
 const rpc = (name, daten, keepalive) => lb('rpc/' + name, { method: 'POST', keepalive: !!keepalive, body: JSON.stringify(daten) });
 async function antwort(r) {
-  if (r.ok) return r.json();
+  // Funktionen ohne Rückgabe (Neuladen, Schild, Löschen …) antworten mit 204 und leerem Inhalt
+  if (r.ok) { const t = await r.text(); return t ? JSON.parse(t) : null; }
   let text = '';
   try { text = (await r.json()).message || ''; } catch (e) { /* egal */ }
   const f = new Error(String(r.status));
