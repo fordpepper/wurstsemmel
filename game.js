@@ -18,12 +18,15 @@ const PRODUZENTEN = [
   ['greissler', 'Greißler ums Eck', 12000, 47, ['Neue Kühlvitrine', 'Anschreiben lassen', 'Auch am Samstag offen', 'Zweite Kassa', 'Greißler-Kette']],
   ['wuerstelstand', 'Würstelstand', 130000, 260, ['Neue Markise', 'Bier vom Fass', 'Rund um die Uhr offen', 'Zweiter Standplatz', 'Kultstatus']],
   ['fleischhauer', 'Fleischhauerei', 1.4e6, 1400, ['Hausgemachte Extrawurst', 'Eigene Selcherei', 'Größerer Kühlraum', 'Lehrlingsoffensive', 'Seit 1890 im Familienbesitz']],
-  ['fabrik', 'Semmelfabrik Simmering', 2e7, 7800, ['Längeres Förderband', 'Nachtschicht', 'Roboterarm', 'Vierte Schicht', 'Vollautomatik']],
+  ['fabrik', 'Semmelfabrik Puntigam', 2e7, 7800, ['Längeres Förderband', 'Nachtschicht', 'Roboterarm', 'Vierte Schicht', 'Vollautomatik']],
   ['pipeline', 'Extrawurst-Pipeline', 3.3e8, 44000, ['Dickere Rohre', 'Bessere Kühlung', 'Zweiter Strang', 'Druckpumpe', 'Abzweigung nach Kärnten']],
-  ['express', 'Semmel-Express', 5.1e9, 260000, ['Doppelstockwaggons', 'Mehr Lokführer', 'Kein Halt in Amstetten', 'Nachtzug', 'Taktfahrplan']],
+  ['express', 'Semmel-Express', 5.1e9, 260000, ['Doppelstockwaggons', 'Mehr Lokführer', 'Kein Halt in Bruck an der Mur', 'Nachtzug', 'Taktfahrplan']],
   ['raumstation', 'Raumstation Leberkas I', 7.5e10, 1.6e6, ['Andockstation', 'Zweites Modul', 'Gurkerl mit Schwerkraft', 'Mondbasis', 'Bäckerei im Orbit']],
   ['zeitmaschine', 'Zeitmaschine', 1e12, 1e7, ['Zeitreise-Lizenz', 'Vorgestern nachbestellen', 'Paradoxversicherung', 'Zeitschleife', 'Ewige Jause']],
   ['universum', 'Paralleluniversum', 1.4e13, 6.5e7, ['Portalwartung', 'Spiegelsemmeln', 'Zweites Portal', 'Zustellung ins Multiversum', 'Alles ist Semmel']],
+  ['ki', 'Semmel-KI', 2e14, 4.3e8, ['Mehr Grafikkarten', 'Trainiert mit Semmelfotos', 'Eigenes Bewusstsein', 'KI baut KI', 'Denkt nur mehr an Semmeln']],
+  ['loch', 'Schwarzes Semmelloch', 3e15, 2.9e9, ['Ereignishorizont mit Senf', 'Wurstscheibe als Akkretionsscheibe', 'Hawking-Semmeln', 'Wurmloch nach Graz', 'Spaghettisierte Extrawurst']],
+  ['urknall', 'Urknall-Bäckerei', 4.5e16, 2.1e10, ['Ursuppe mit Wurst', 'Inflation der Semmeln', 'Kosmische Hintergrundsemmel', 'Ein Universum pro Tag', 'Die allererste Semmel']],
 ].map(([id, name, kosten, rate, ups], i) => ({ id, name, kosten, rate, ups: ups.concat(T.mehrUps[id]), i }));
 const PROD = Object.fromEntries(PRODUZENTEN.map((p) => [p.id, p]));
 
@@ -55,24 +58,40 @@ K({ id: 'kaese', name: 'Emmentaler', kosten: 3e9, art: 'klick', anteil: 0.02, ic
   wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 1e9 });
 K({ id: 'zwiebel', name: 'Zwiebelringe', kosten: 5e11, art: 'klick', anteil: 0.02, icon: 'zwiebel',
   wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 2e11 });
+K({ id: 'kernoel', name: 'Kürbiskernöl', kosten: 8e13, art: 'klick', anteil: 0.02, icon: 'kernoel',
+  wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 3e13 });
+K({ id: 'steirerkas', name: 'Steirerkas', kosten: 1e17, art: 'klick', anteil: 0.02, icon: 'steirerkas',
+  wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 4e16 });
 
+K({ id: 'hauptplatz', name: 'Stand am Hauptplatz', kosten: 5000, art: 'alle', mal: 1.1, icon: 'hauptplatz',
+  wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2000 });
 K({ id: 'sackerl', name: 'Papiersackerl', kosten: 50000, art: 'alle', mal: 1.1, icon: 'sackerl',
   wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 20000 });
 K({ id: 'stammtisch', name: 'Stammtisch am Freitag', kosten: 5e6, art: 'alle', mal: 1.1, icon: 'stammtisch',
   wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2e6 });
 K({ id: 'radio', name: 'Werbung im Radio', kosten: 5e8, art: 'alle', mal: 1.15, icon: 'radio',
   wirkung: 'Alles +15 %', frei: (s) => s.lauf >= 2e8 });
+K({ id: 'schlossberg', name: 'Leuchtschrift am Schloßberg', kosten: 5e9, art: 'alle', mal: 1.1, icon: 'schlossberg',
+  wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2e9 });
 K({ id: 'filialen', name: 'Filialen in ganz Österreich', kosten: 5e10, art: 'alle', mal: 1.2, icon: 'filialen',
   wirkung: 'Alles +20 %', frei: (s) => s.lauf >= 2e10 });
 K({ id: 'bayern', name: 'Export nach Bayern', kosten: 5e12, art: 'alle', mal: 1.25, icon: 'bayern',
   wirkung: 'Alles +25 %', frei: (s) => s.lauf >= 2e12 });
 K({ id: 'kulturerbe', name: 'Immaterielles Kulturerbe', kosten: 5e14, art: 'alle', mal: 1.3, icon: 'kulturerbe',
   wirkung: 'Alles +30 %', frei: (s) => s.lauf >= 2e14 });
+K({ id: 'mond', name: 'Werbung auf dem Mond', kosten: 5e16, art: 'alle', mal: 1.35, icon: 'mond',
+  wirkung: 'Alles +35 %', frei: (s) => s.lauf >= 2e16 });
+K({ id: 'waehrung', name: 'Die Semmel als Weltwährung', kosten: 5e18, art: 'alle', mal: 1.4, icon: 'waehrung',
+  wirkung: 'Alles +40 %', frei: (s) => s.lauf >= 2e18 });
 
 K({ id: 'glas', name: 'Gurkerlglas', kosten: 777777, art: 'gold', oefter: 0.75, icon: 'glas',
   wirkung: 'Goldene Gurkerl kommen öfter', frei: (s) => s.gold >= 3 });
 K({ id: 'fass', name: 'Gurkerlfass', kosten: 7.77e9, art: 'gold', laenger: 1.5, icon: 'fass',
   wirkung: 'Gurkerl-Effekte halten länger', frei: (s) => s.gold >= 12 });
+K({ id: 'gurkerlfeld', name: 'Gurkerlfeld in der Südsteiermark', kosten: 7.77e13, art: 'gold', oefter: 0.8, icon: 'gurkerlfeld',
+  wirkung: 'Goldene Gurkerl kommen noch öfter', frei: (s) => s.gold >= 40 });
+K({ id: 'essig', name: 'Hausgemachter Gurkerlessig', kosten: 7.77e17, art: 'gold', laenger: 1.3, icon: 'essig',
+  wirkung: 'Gurkerl-Effekte halten noch länger', frei: (s) => s.gold >= 80 });
 
 const TIER_FARBEN = ['#a8692e', '#8d969e', '#c9971a', '#2f7d63', '#2f5c9e', '#9e2337', '#6d3d99', '#2b2b30'];
 const ART_FARBEN = { klick: '#5d7c2a', alle: '#b3122e', gold: '#c9961c' };
@@ -128,7 +147,7 @@ const STEMPEL = [
   ['frueh', 'Früh­aufsteher', 'Zwischen fünf und sieben Uhr früh Semmeln gemacht.', (s) => s.frueh],
   ['wochenende', 'Wochen­ende', 'Am Wochenende Semmeln gemacht.', (s) => s.wochenende],
 ].map(([id, kurz, text, pruef]) => ({ id, kurz, text, pruef }));
-const STEMPEL_KURZ = { lehrbub: 'Lehrling', oma: 'Oma', maschine: 'Maschine', greissler: 'Greißler', wuerstelstand: 'Würstel', fleischhauer: 'Fleischer', fabrik: 'Fabrik', pipeline: 'Pipeline', express: 'Express', raumstation: 'Station', zeitmaschine: 'Zeit\u00ADmaschine', universum: 'Universum' };
+const STEMPEL_KURZ = { lehrbub: 'Lehrling', oma: 'Oma', maschine: 'Maschine', greissler: 'Greißler', wuerstelstand: 'Würstel', fleischhauer: 'Fleischer', fabrik: 'Fabrik', pipeline: 'Pipeline', express: 'Express', raumstation: 'Station', zeitmaschine: 'Zeit\u00ADmaschine', universum: 'Universum', ki: 'KI', loch: 'Loch', urknall: 'Urknall' };
 PRODUZENTEN.forEach((p) => [1, 50, 100].forEach((n) => STEMPEL.push({
   id: `p-${p.id}-${n}`,
   kurz: n === 1 ? STEMPEL_KURZ[p.id] : `${n}× ${STEMPEL_KURZ[p.id]}`,
@@ -225,7 +244,7 @@ function pruefen(o) {
   ['nacht', 'frueh', 'wochenende'].forEach((k) => { n[k] = n[k] === true; });
   const sp = o.spieler;
   if (!sp || typeof sp.id !== 'string' || typeof sp.geheim !== 'string') n.spieler = neuerStand().spieler;
-  else n.spieler = { id: sp.id, geheim: sp.geheim, name: nameOk(sp.name) ? sp.name.trim() : zufallsName(), marke: typeof sp.marke === 'string' ? sp.marke.slice(0, 16) : '' };
+  else n.spieler = { id: sp.id, geheim: sp.geheim, name: nameOk(sp.name) ? sp.name.trim() : zufallsName() };
   if (typeof n.syncCode !== 'string' || !/^[A-Z0-9]{6}$/.test(n.syncCode)) n.syncCode = neuerSyncCode();
   n.v = VERSION;
   return n;
@@ -458,8 +477,9 @@ function produzentenZeichnen() {
     const leistbar = zustand === 'offen' && S.bank >= kosten;
     setAttr(z.b, 'aria-disabled', leistbar ? 'false' : 'true');
     setText(z.stueck, S.owned[p.i] ? nf0.format(S.owned[p.i]) : '');
-    setText(z.preis, S.menge === 0 && k > 1 ? `${kurz(kosten)} für ${nf0.format(k)}` : kurz(kosten));
-    setText(z.info, zustand === 'offen' ? `${beschreibung(p)} +${rate(D.proStueck[p.i])}/s` : 'Mach mehr Wurstsemmeln.');
+    setText(z.preis, k > 1 ? `${kurz(kosten)} für ${nf0.format(k)}` : kurz(kosten));
+    // bei mehreren auf einmal: was alle zusammen dazubringen
+    setText(z.info, zustand === 'offen' ? `+${rate(D.proStueck[p.i] * k)}/s · ${beschreibung(p)}` : 'Mach mehr Wurstsemmeln.');
     setAttr(z.b, 'aria-label', zustand === 'offen'
       ? `${p.name}, ${S.owned[p.i]} gekauft. ${k} Stück kosten ${kurz(kosten)} Wurstsemmeln.`
       : 'Noch nicht freigeschaltet');
@@ -486,6 +506,8 @@ function upsZeichnen() {
       b.title = mitMaus.matches ? '' : `${a.name}: ${a.wirkung} (${kurz(a.kosten)})`;
       b.addEventListener('click', () => upAngetippt(a, b));
       tippAn(b, () => tippAktion(a));
+      // neu aufgebaut, während die Info offen ist: Auswahl behalten
+      if (info.id === a.id && !info.el.hidden) b.classList.add('gewaehlt');
       el.ups.append(b);
     }
     el.upsBereich.hidden = frei.length === 0;
@@ -576,7 +598,7 @@ function tippProduzent(p) {
   if (!sichtbar(p)) return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt="" style="filter:brightness(0);opacity:.4"><div><h4>???</h4><div class="tipp-art">Noch nicht freigeschaltet</div></div></div><p>Mach mehr Wurstsemmeln.</p>`;
   const k = anzahlFuer(p), kosten = preis(p, k);
   const je = D.proStueck[p.i], ges = proBetrieb(p.i), gesamt = proSekunde() || 1;
-  const werte = `<b>+${rate(je)}</b>/s pro Stück` + (S.owned[p.i] ? `<br>Zusammen <b>${rate(ges)}</b>/s (${nf1.format(100 * ges / gesamt)} %)` : '');
+  const werte = (k > 1 ? `<b>+${rate(je * k)}</b>/s für ${nf0.format(k)} Stück (je +${rate(je)}/s)` : `<b>+${rate(je)}</b>/s pro Stück`) + (S.owned[p.i] ? `<br>Zusammen <b>${rate(ges)}</b>/s (${nf1.format(100 * ges / gesamt)} %)` : '');
   return `<div class="tipp-kopf"><img src="assets/icon/${p.id}.webp" alt=""><div><h4>${esc(p.name)}${k > 1 ? ` <span class="tipp-art">×${k}</span>` : ''}</h4><div class="preis${S.bank < kosten ? ' zu-teuer' : ''}">${kurz(kosten)}</div><div class="tipp-art">${nf0.format(S.owned[p.i])} gekauft</div></div></div><p>${esc(beschreibung(p))}</p><p class="tipp-werte">${werte}</p>`;
 }
 function tippAktion(a) {
@@ -1184,7 +1206,6 @@ function neuAufsperren() {
   allesNeu();
   stempelPruefen();
   speichern();
-  melden(true);
   Ton.tuer();
   meldung(`<b>Neu aufgesperrt.</b> ${nf0.format(S.stamm)} Stammkunden halten dir die Treue.`);
 }
@@ -1259,65 +1280,46 @@ function lb(pfad, opts = {}) {
   });
 }
 
-let zuletztGemeldet = { alle: -1, name: '', t: 0 };
-async function melden(sofort) {
-  // Erst ab 100 Wurstsemmeln in die Bestenliste, damit neue Geräte keine leeren Einträge anlegen
-  // nur wenn der Server-Teil fehlt; sonst kommt die Bestenliste direkt vom Server
-  if (!lbAktiv() || !aktiv || !lokal || gesperrt || S.alle < 100) return;
-  const jetzt = Date.now();
-  if (!sofort && jetzt - zuletztGemeldet.t < 50000) return;
-  if (Math.floor(S.alle) === zuletztGemeldet.alle && S.spieler.name === zuletztGemeldet.name) return;
-  zuletztGemeldet = { alle: Math.floor(S.alle), name: S.spieler.name, t: jetzt };
-  try {
-    const r = await lb('rpc/punkte_melden', {
-      method: 'POST',
-      body: JSON.stringify({
-        p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_name: S.spieler.name,
-        p_semmeln: Math.floor(S.alle), p_rate: Math.floor(D.basis * 10) / 10,
-      }),
-    });
-    if (!r.ok) zuletztGemeldet.alle = -1;
-  } catch (e) { zuletztGemeldet.alle = -1; }
-}
-
 // Kleine Schilder neben dem Namen: Level mit Titel, Admin, Gruppe, du
-// eigene und vom Admin vergebene Schilder ([{ t, f, a }])
-// Mit × entfernen: Admins jedes Schild, alle anderen ihr eigenes (das sie sich selbst gegeben haben)
-function schilder(box, liste, ziel = null, meins = false) {
+// eigene und vom Admin vergebene Schilder ([{ i, t, f, a }])
+// Mit × entfernen: Admins jedes Schild, alle anderen ihre eigenen (die sie sich selbst gegeben haben)
+function schilder(box, liste, meins = false) {
   for (const m of liste || []) {
     const x = document.createElement('span');
     x.className = 'marke ' + (m.a ? 'marke-farbe-' + m.f : 'marke-eigen');
     x.textContent = m.t;
     if (m.a) x.title = 'Vom Admin vergeben';
-    if ((istAdmin && ziel) || (meins && !m.a)) {
+    if (m.i) x.dataset.i = m.i;
+    if (m.i && (istAdmin || (meins && !m.a))) {
       const weg = document.createElement('button');
       weg.type = 'button';
       weg.className = 'marke-weg';
       weg.textContent = '×';
       weg.setAttribute('aria-label', `Schild „${m.t}“ entfernen`);
-      weg.addEventListener('click', (e) => { e.stopPropagation(); schildWeg(m, ziel, meins, x); });
+      weg.addEventListener('click', (e) => { e.stopPropagation(); schildWeg(m, x); });
       x.append(weg);
     }
     box.append(x);
   }
 }
-async function schildWeg(m, ziel, meins, chip) {
+async function schildWeg(m, chip) {
   chip.style.opacity = '.4';
   try {
-    if (istAdmin && ziel) await rpc('admin_marke_weg', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, ...ziel, p_von_admin: !!m.a }).then(antwort);
-    else {
-      await rpc('marke_setzen', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_text: '' }).then(antwort);
-      S.spieler.marke = '';
-      speichern();
-    }
+    if (istAdmin) await rpc('admin_schild_weg', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_marke: m.i }).then(antwort);
+    else eigeneSchilder = (await rpc('marken_eigene', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_neu: null, p_weg: m.i }).then(antwort)).marken;
+    // dasselbe Schild steht oft mehrmals da (Bestenliste, jede Chat-Nachricht)
+    for (const k of ['alle', 'gruppe']) for (const n of chat.liste[k]) if (n.marken) n.marken = n.marken.filter((x) => x.i !== m.i);
+    document.querySelectorAll(`.marke[data-i="${m.i}"]`).forEach((x) => x.remove());
     chip.remove();
+    eigeneSchilder = eigeneSchilder.filter((x) => x.i !== m.i);
+    eigeneZeichnen();
     meldung(`<b>Schild entfernt:</b> ${esc(m.t)}`);
   } catch (e) {
     chip.style.opacity = '';
-    meldung(e.message === '404' ? '<b>Das geht, sobald supabase-update-7.sql eingespielt ist.</b>' : '<b>Entfernen hat nicht geklappt.</b>');
+    meldung('<b>Entfernen hat nicht geklappt.</b> Prüf die Internetverbindung.');
   }
 }
-function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null, neu = 0, ziel = null } = {}) {
+function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene = null, neu = 0 } = {}) {
   const box = document.createElement('span');
   box.className = 'marken';
   const marke = (text, klasse, titelText) => {
@@ -1330,7 +1332,7 @@ function marken(tr, semmeln, { du = false, admin = false, gruppe = null, eigene 
   const n = level(semmeln);
   marke(`Lv ${n} · ${titel(n)}`, 'marke-level marke-l' + Math.min(6, Math.floor(n / 5)), `Level ${n}`);
   if (admin) marke('Admin', 'marke-admin');
-  schilder(box, eigene, ziel, du);
+  schilder(box, eigene, du);
   if (gruppe !== null) marke(`Gruppe · ${gruppe}`, 'marke-gruppe');
   if (neu > 0) marke(`Neu aufgesperrt ×${neu}`, 'marke-gruppe', 'Nach dem Neu-Aufsperren fängt der Betrieb wieder klein an; darum ist „pro Sekunde“ dann niedrig.');
   if (du) marke('Du', 'marke-du');
@@ -1346,7 +1348,6 @@ async function besteLaden() {
     return;
   }
   status.textContent = 'Wird geladen …';
-  await melden(true);
   if (!lokal) await abgleich();
   try {
     const r = await lb('bestenliste_oeffentlich?select=*&order=semmeln.desc&limit=100');
@@ -1372,7 +1373,7 @@ async function besteLaden() {
       const ichs = z.id === meineId;
       if (ichs) ichDrin = true;
       const tr = zeile(i + 1, z.name, z.semmeln, z.pro_sekunde, ichs ? 'ich' : '');
-      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken, neu: z.neu || 0, ziel: { p_stand: z.id, p_nachricht: null } });
+      marken(tr, z.semmeln, { du: ichs, admin: z.admin === true, gruppe: typeof z.mitglieder === 'number' ? z.mitglieder : null, eigene: z.marken, neu: z.neu || 0 });
       if (istAdmin) {
         const td = document.createElement('td');
         td.className = 'verwalten';
@@ -1432,7 +1433,7 @@ optPruefung.addEventListener('change', async () => {
     zuletztAbgleich = 0;
   } catch (e) {
     optPruefung.checked = !an;
-    adminMeldung.textContent = 'Hat nicht geklappt. Ist der Server-Teil eingerichtet?';
+    adminMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.';
   }
 });
 
@@ -1454,7 +1455,7 @@ async function schildSenden(text) {
     meldung(text ? `<b>Schild vergeben:</b> ${esc(text)}` : '<b>Schild entfernt.</b>');
     if ($('#dlg-beste').open) besteLaden();
     if (chat.offen) { chat.liste[chat.kanal] = []; chat.letzte[chat.kanal] = 0; chatLaden(); }
-  } catch (e) { $('#schild-meldung').textContent = 'Hat nicht geklappt. Ist der Server-Teil eingerichtet?'; }
+  } catch (e) { $('#schild-meldung').textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
 }
 $('#form-schild').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1462,7 +1463,6 @@ $('#form-schild').addEventListener('submit', (e) => {
   if (!t) { $('#schild-meldung').textContent = 'Schreib zuerst, was draufstehen soll.'; return; }
   schildSenden(t);
 });
-$('#btn-schild-weg').addEventListener('click', () => schildSenden(''));
 
 // Admin: alle offenen Spiele neu laden
 const neuKnopf = $('#btn-neuladen');
@@ -1479,7 +1479,7 @@ neuKnopf.addEventListener('click', async () => {
     await rpc('admin_neuladen', { p_id: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
     adminMeldung.textContent = 'Erledigt. Alle offenen Spiele laden in den nächsten Sekunden neu, auch dieses.';
     zuletztAbgleich = 0;
-  } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Ist der Server-Teil eingerichtet?'; }
+  } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
 });
 
 // Feedback: aus dem Spiel an die Datenbank; Admins lesen es unter Verwalten
@@ -1513,6 +1513,14 @@ async function feedbackLesen(erledigt = null) {
     const liste = await rpc('admin_feedback', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_erledigt: erledigt }).then(antwort);
     ol.textContent = '';
     if (!liste.length) { ol.innerHTML = '<li class="leer-f">Noch kein Feedback.</li>'; return; }
+    // alles auf einmal kopieren, zum Beispiel zum Weitergeben
+    const kopf = document.createElement('li');
+    kopf.innerHTML = '<button type="button" class="loeschen">Alles kopieren</button>';
+    kopf.querySelector('button').addEventListener('click', async (e) => {
+      const text = liste.map((f) => `${f.name} (${new Date(f.zeit).toLocaleString('de-AT')}, ${f.info}):\n${f.text}`).join('\n\n');
+      try { await navigator.clipboard.writeText(text); e.target.textContent = 'Kopiert'; } catch (err) { e.target.textContent = 'Kopieren geht hier nicht'; }
+    });
+    ol.append(kopf);
     for (const f of liste) {
       const li = document.createElement('li');
       li.innerHTML = '<div class="f-kopf"><b></b><time></time></div><p></p><div class="f-info"></div><button type="button" class="loeschen">Erledigt</button>';
@@ -1524,7 +1532,7 @@ async function feedbackLesen(erledigt = null) {
       ol.append(li);
     }
     setText($('#btn-feedback-lesen'), `Feedback lesen (${liste.length})`);
-  } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Ist update-3 eingespielt?</li>'; }
+  } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Versuch es gleich noch einmal.</li>'; }
 }
 $('#btn-feedback-lesen').addEventListener('click', () => feedbackLesen());
 
@@ -1550,7 +1558,7 @@ async function gesperrteZeigen(entsperren = null, alle = false) {
       li.querySelector('button').addEventListener('click', () => gesperrteZeigen(null, true));
       ol.append(li);
     }
-  } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Ist supabase-update-4.sql eingespielt?</li>'; }
+  } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Versuch es gleich noch einmal.</li>'; }
 }
 $('#btn-gesperrte').addEventListener('click', () => gesperrteZeigen());
 
@@ -1563,7 +1571,7 @@ async function adminPruefen() {
   $('#admin-bereich').hidden = !istAdmin;
   optPruefung.disabled = lokal;
   neuKnopf.disabled = lokal;
-  if (istAdmin && lokal) adminMeldung.textContent = 'Der Schalter geht, sobald supabase-server.sql in Supabase ausgeführt ist. Bis dahin ist kein Schutz aktiv.';
+  if (istAdmin && lokal) adminMeldung.textContent = 'Der Server ist gerade nicht erreichbar.';
   if (istAdmin && !lokal) pruefungAbfragen(null).catch(() => { optPruefung.disabled = true; });
 }
 async function eintragLoeschen(z, knopf) {
@@ -1803,7 +1811,7 @@ async function gruppeEinzahlen(anteil) {
     await abgleich();
     gruppeMeldung.textContent = mit > 0 ? `${mitWort(mit)} aus deinem eigenen Stand in die Gruppe gebracht.` : 'In deinem eigenen Stand ist gerade nichts.';
   } catch (e) {
-    gruppeMeldung.textContent = e.message === '404' ? 'Das geht, sobald supabase-update-3.sql eingespielt ist.' : 'Hat nicht geklappt.';
+    gruppeMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.';
   }
 }
 
@@ -2017,7 +2025,7 @@ async function anmelden() {
     if (inGruppe()) { try { localStorage.removeItem(GRUPPE_SPEICHER); } catch (e) { /* egal */ } }
     const behalten = persoenlich(S);
     S = Object.assign(neuerStand(), behalten, {
-      spieler: { id: r.spieler, geheim: r.geheim, name: S.spieler.name, marke: '' }, syncCode: r.code, konto: r.name,
+      spieler: { id: r.spieler, geheim: r.geheim, name: S.spieler.name }, syncCode: r.code, konto: r.name,
     });
     G = Object.assign(neueSitzung(r.code, true), { nameVomServer: true });
     zuletzt = Date.now();
@@ -2201,28 +2209,68 @@ function chatUngelesen() {
 }
 
 const uhrzeit = (t) => new Date(t).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+// Trennlinie zwischen Tagen: „Heute“, „Gestern“ oder das Datum
+function tagName(t) {
+  const d = new Date(t), h = new Date();
+  const tage = Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return tage === 0 ? 'Heute' : tage === 1 ? 'Gestern' : d.toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+let chatGezeigt = { kanal: '', letzte: 0 };
 function chatZeichnen(nachUnten) {
-  const unten = chatEl.liste.scrollHeight - chatEl.liste.scrollTop - chatEl.liste.clientHeight < 40;
-  chatEl.liste.textContent = '';
+  const l = chatEl.liste;
+  const unten = l.scrollHeight - l.scrollTop - l.clientHeight < 60;
   const liste = chat.liste[chat.kanal];
+  const letzte = liste.length ? liste[liste.length - 1].id : 0;
+  // neue Nachrichten, aber man liest gerade weiter oben: nicht wegspringen, sondern einen Knopf zeigen
+  const dazu = chatGezeigt.kanal === chat.kanal && letzte > chatGezeigt.letzte && chatGezeigt.letzte > 0;
+  chatGezeigt = { kanal: chat.kanal, letzte };
+  const hoehe = l.scrollTop;
+  l.textContent = '';
   if (!liste.length) {
     const li = document.createElement('li');
     li.className = 'chat-leer';
     li.textContent = chat.kanal === 'gruppe' ? 'Noch nichts in der Gruppe. Schreib als Erste oder Erster.' : 'Noch ist es still an der Theke. Sag Servus!';
-    chatEl.liste.append(li);
+    l.append(li);
   }
+  let vorher = null;
   for (const m of liste) {
+    const tag = tagName(m.zeit);
+    if (!vorher || tagName(vorher.zeit) !== tag) {
+      const t = document.createElement('li');
+      t.className = 'chat-tag';
+      t.textContent = tag;
+      l.append(t);
+    }
+    // mehrere Nachrichten hintereinander von derselben Person: der Kopf nur einmal
+    const folge = vorher && vorher.name === m.name && vorher.mein === m.mein && m.zeit - vorher.zeit < 5 * 60000 && tagName(vorher.zeit) === tag;
+    vorher = m;
     const li = document.createElement('li');
-    li.className = 'chat-nachricht' + (m.mein ? ' mein' : '');
-    li.innerHTML = '<div class="chat-wer"><b></b><span class="marken"></span><time></time></div><p></p>';
-    li.querySelector('b').textContent = m.name;
-    const marken = li.querySelector('.marken');
-    const marke = (text, klasse) => { const x = document.createElement('span'); x.className = 'marke ' + klasse; x.textContent = text; marken.append(x); };
-    marke(`Lv ${m.level}`, 'marke-level marke-l' + Math.min(6, Math.floor(m.level / 5)));
-    if (m.admin) marke('Admin', 'marke-admin');
-    schilder(marken, m.marken, { p_stand: null, p_nachricht: m.id }, m.mein);
-    li.querySelector('time').textContent = uhrzeit(m.zeit);
-    textMitNamen(li.querySelector('p'), m.text);
+    li.className = 'chat-nachricht' + (m.mein ? ' mein' : '') + (folge ? ' folge' : '');
+    if (m.mein && !folge) {
+      // eigene Nachricht: nur die Uhrzeit, Name und Schilder kennt man ja
+      const t = document.createElement('time');
+      t.className = 'chat-zeit';
+      t.textContent = uhrzeit(m.zeit);
+      li.append(t);
+    } else if (!folge) {
+      const wer = document.createElement('div');
+      wer.className = 'chat-wer';
+      wer.innerHTML = '<button type="button" class="chat-name"></button><span class="marken"></span><time></time>';
+      const nb = wer.querySelector('.chat-name');
+      nb.textContent = m.name;
+      nb.title = `@${m.name} schreiben`;
+      nb.addEventListener('click', () => erwaehnen(m.name));
+      const marken = wer.querySelector('.marken');
+      const marke = (text, klasse) => { const x = document.createElement('span'); x.className = 'marke ' + klasse; x.textContent = text; marken.append(x); };
+      marke(`Lv ${m.level}`, 'marke-level marke-l' + Math.min(6, Math.floor(m.level / 5)));
+      if (m.admin) marke('Admin', 'marke-admin');
+      schilder(marken, m.marken);
+      wer.querySelector('time').textContent = uhrzeit(m.zeit);
+      li.append(wer);
+    } else li.title = uhrzeit(m.zeit);
+    const p = document.createElement('p');
+    textMitNamen(p, m.text);
+    li.append(p);
     if (!m.mein && erwaehntMich(m.text)) li.classList.add('fuer-mich');
     if (istAdmin && !m.mein) {
       const box = document.createElement('div');
@@ -2241,10 +2289,38 @@ function chatZeichnen(nachUnten) {
       sb.addEventListener('click', () => schildDialog(m.name, { p_stand: null, p_nachricht: m.id }));
       box.append(sb);
       li.append(box);
+      // Verwalten-Knöpfe erst beim Zeigen oder Antippen, sonst wird der Chat unübersichtlich
+      li.classList.add('verwaltbar');
+      li.addEventListener('click', (e) => { if (!e.target.closest('button')) li.classList.toggle('zeigen'); });
     }
-    chatEl.liste.append(li);
+    l.append(li);
   }
-  if (nachUnten || unten) chatEl.liste.scrollTop = chatEl.liste.scrollHeight;
+  const eigene = dazu && liste[liste.length - 1].mein;
+  if (nachUnten && (unten || !dazu || eigene)) { l.scrollTop = l.scrollHeight; chatNeu.hidden = true; }
+  else if (unten) { l.scrollTop = l.scrollHeight; chatNeu.hidden = true; }
+  else { l.scrollTop = hoehe; if (dazu) chatNeu.hidden = false; }
+}
+const chatNeu = $('#chat-neu');
+chatNeu.addEventListener('click', () => { chatEl.liste.scrollTop = chatEl.liste.scrollHeight; chatNeu.hidden = true; });
+chatEl.liste.addEventListener('scroll', () => {
+  const l = chatEl.liste;
+  if (l.scrollHeight - l.scrollTop - l.clientHeight < 60) chatNeu.hidden = true;
+}, { passive: true });
+// Name antippen: @Name ins Feld
+function erwaehnen(name) {
+  const f = chatEl.feld;
+  const davor = f.value && !/\s$/.test(f.value) ? f.value + ' ' : f.value;
+  f.value = davor + '@' + name + ' ';
+  f.focus();
+  f.setSelectionRange(f.value.length, f.value.length);
+  zeichenZeigen();
+}
+// ab 400 Zeichen zeigen, wie viel noch geht
+const chatZeichen = $('#chat-zeichen');
+function zeichenZeigen() {
+  const n = chatEl.feld.value.length;
+  chatZeichen.hidden = n < 400;
+  setText(chatZeichen, `${n} / 500`);
 }
 
 async function chatLoeschen(m, knopf, sperren) {
@@ -2291,15 +2367,17 @@ function chatOeffnen(offen) {
 $('#chat-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = chatEl.feld.value.trim();
-  if (!text || lokal) return;
+  const knopf = $('#chat-form button[type="submit"]');
+  if (!text || lokal || knopf.disabled) return;
   chatEl.hinweis.textContent = '';
+  knopf.disabled = true;
   try {
     const was = await rpc('chat_senden', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_name: S.spieler.name, p_text: text, p_gruppe: chat.kanal === 'gruppe' && inGruppe() ? G.code : null }).then(antwort);
-    if (was === 'ok') { chatEl.feld.value = ''; await chatLaden(); chatEl.liste.scrollTop = chatEl.liste.scrollHeight; }
+    if (was === 'ok') { chatEl.feld.value = ''; zeichenZeigen(); while (chat.laeuft) await new Promise((r) => setTimeout(r, 50)); await chatLaden(); chatEl.liste.scrollTop = chatEl.liste.scrollHeight; chatNeu.hidden = true; }
     else chatEl.hinweis.textContent = { zu_schnell: 'Kurz warten, dann geht die nächste Nachricht.', gesperrt: 'Du bist gesperrt und kannst nicht schreiben.', leer: '', kein_kanal: 'Du bist in keiner Gruppe mehr.' }[was] || '';
   } catch (err) {
     chatEl.hinweis.textContent = err.message === '404' ? 'Der Chat geht, sobald der Server eingerichtet ist.' : 'Senden hat nicht geklappt.';
-  }
+  } finally { knopf.disabled = false; }
 });
 // Vorschläge beim Tippen von @
 const vorschlag = { el: $('#chat-vorschlag'), liste: [], wahl: 0, von: 0 };
@@ -2332,7 +2410,7 @@ function vorschlagNehmen(name) {
   vorschlag.liste = [];
   f.focus();
 }
-chatEl.feld.addEventListener('input', vorschlagZeigen);
+chatEl.feld.addEventListener('input', () => { vorschlagZeigen(); zeichenZeigen(); });
 chatEl.feld.addEventListener('blur', () => setTimeout(() => { vorschlag.el.hidden = true; }, 150));
 chatEl.feld.addEventListener('keydown', (e) => {
   if (vorschlag.el.hidden || !vorschlag.liste.length) return;
@@ -2408,7 +2486,6 @@ setInterval(() => {
 }, 100);
 setInterval(speichern, 5000);
 setInterval(() => tickerWechseln(), 10000);
-setInterval(() => melden(false), 60000);
 
 /* ================= Nur ein Tab ================= */
 
@@ -2570,12 +2647,52 @@ $('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); b
 
 function nameDialog() {
   $('#feld-name').value = S.spieler.name;
-  $('#feld-marke').value = S.spieler.marke || '';
+  $('#feld-marke').value = '';
   $('#name-meldung').textContent = '';
+  // in der Gruppe heißt nur man selbst anders, der Stand behält den Gruppennamen
+  $('#name-titel').textContent = inGruppe() ? 'Wie heißt du?' : 'Wie heißt dein Semmelstand?';
+  eigeneZeichnen();
   $('#dlg-name').showModal();
   $('#feld-name').select();
+  if (!lokal) eigeneSchilderTun(null).catch(() => {});
 }
-$('#btn-name').addEventListener('click', () => (inGruppe() ? optionenOeffnen() : nameDialog()));
+$('#btn-name').addEventListener('click', nameDialog);
+
+// Eigene Schilder: dazugeben und wegnehmen geht sofort, ohne Speichern
+let eigeneSchilder = [];
+function eigeneZeichnen() {
+  const box = $('#eigene-schilder');
+  box.textContent = '';
+  schilder(box, eigeneSchilder.map((m) => ({ ...m, a: false })), true);
+  box.hidden = !eigeneSchilder.length;
+  $('#btn-marke-dazu').disabled = eigeneSchilder.length >= 5;
+}
+async function eigeneSchilderTun(neu, nochmal = true) {
+  const r = await rpc('marken_eigene', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_neu: neu, p_weg: null }).then(antwort);
+  // der Server kennt das Gerät noch nicht: einmal abgleichen, dann noch einmal
+  if (r.was === 'unbekannt' && nochmal && G) { await abgleich(); return eigeneSchilderTun(neu, false); }
+  eigeneSchilder = r.marken || [];
+  eigeneZeichnen();
+  return r.was;
+}
+async function schildDazu() {
+  const feld = $('#feld-marke'), t = feld.value.trim().replace(/\s+/g, ' ');
+  const hinweis = $('#name-meldung');
+  if (!t) { feld.focus(); return; }
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+,:;()'"/#*~-]{1,200}$/.test(t) || /admin|moderat|offiziell/i.test(t)) {
+    hinweis.textContent = 'Ein Schild darf Buchstaben, Ziffern und die üblichen Satzzeichen haben, aber nicht „Admin“.';
+    return;
+  }
+  if (lokal) { hinweis.textContent = 'Schilder gehen gerade nicht.'; return; }
+  hinweis.textContent = '';
+  try {
+    const was = await eigeneSchilderTun(t);
+    if (was === 'ok') feld.value = '';
+    hinweis.textContent = { voll: 'Du hast schon 5 Schilder. Nimm zuerst eins weg.', doppelt: 'Das Schild hast du schon.', ungueltig: 'Das Schild geht so nicht.', gesperrt: 'Du bist gesperrt.' }[was] || '';
+  } catch (e) { hinweis.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
+}
+$('#btn-marke-dazu').addEventListener('click', schildDazu);
+$('#feld-marke').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); schildDazu(); } });
 $('#btn-name2').addEventListener('click', () => { $('#dlg-beste').close(); nameDialog(); });
 $('#btn-name-zufall').addEventListener('click', () => { $('#feld-name').value = zufallsName(); $('#feld-name').focus(); });
 $('#form-name').addEventListener('submit', (e) => {
@@ -2587,20 +2704,10 @@ $('#form-name').addEventListener('submit', (e) => {
   }
   S.spieler.name = n;
   if (n.toLowerCase() === 'heisenberg') setTimeout(heisenberg, 300);
-  const marke = $('#feld-marke').value.trim().replace(/\s+/g, ' ');
-  if (marke !== (S.spieler.marke || '')) {
-    if (marke && (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+,:;()'"/#*~-]{1,200}$/.test(marke) || /admin|moderat|offiziell/i.test(marke))) {
-      e.preventDefault();
-      $('#name-meldung').textContent = 'Das Schild darf Buchstaben, Ziffern und die üblichen Satzzeichen haben, aber nicht „Admin“.';
-      return;
-    }
-    S.spieler.marke = marke;
-    // Erst ein Abgleich, damit der Server den Spieler kennt, dann das Schild
-    if (!lokal) abgleich().then(() => rpc('marke_setzen', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_text: marke })).catch(() => {});
-  }
   gruppeZeichnen();
   speichern();
-  melden(true);
+  // der neue Name steht gleich in der Bestenliste
+  if (!lokal) abgleich();
 });
 
 const optMeldung = $('#optionen-meldung');
@@ -2753,7 +2860,6 @@ tickerWechseln(true);
 stempelPruefen();
 zaehlerZeichnen();
 document.title = `Wurstsemmeln: ${kurzAb(S.bank)}`;
-setTimeout(() => melden(true), 3000);
 if (!G && !lokal) G = neueSitzung(S.syncCode, true);
 abgleich();
 

@@ -97,5 +97,26 @@ window.BILDNACHWEISE = [
   "urheber": "NASA and the European Space Agency.",
   "lizenz": "Public domain",
   "url": "https://commons.wikimedia.org/wiki/File:Hubble_ultra_deep_field.jpg"
+ },
+ {
+  "wofuer": "Semmel-KI",
+  "titel": "Wikimedia Foundation Servers-8055 35.jpg",
+  "urheber": "Victor Grigas",
+  "lizenz": "CC BY-SA 3.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Wikimedia_Foundation_Servers-8055_35.jpg"
+ },
+ {
+  "wofuer": "Schwarzes Semmelloch",
+  "titel": "Black hole - Messier 87 crop max res.jpg",
+  "urheber": "Event Horizon Telescope",
+  "lizenz": "CC BY 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Black_hole_-_Messier_87_crop_max_res.jpg"
+ },
+ {
+  "wofuer": "Urknall-Bäckerei",
+  "titel": "WMAP 2012.png",
+  "urheber": "NASA / WMAP Science Team",
+  "lizenz": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:WMAP_2012.png"
  }
 ];

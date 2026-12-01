@@ -1,5 +1,6 @@
--- Wurstsemmel: Spielstände am Server. Damit lässt sich der Punktestand nicht mehr einfach im Browser ändern.
--- In Supabase: SQL Editor → New query → alles einfügen → Run. Kann gefahrlos mehrmals laufen.
+-- Wurstsemmel: alles, was der Server braucht, in einer Datei.
+-- In Supabase: SQL Editor → New query → alles einfügen → Run. Kann gefahrlos mehrmals laufen,
+-- auch über eine bestehende Datenbank: Spielstände, Konten, Chat und Schilder bleiben erhalten.
 --
 -- Der Browser schickt nur noch, was passiert ist (so oft geklickt, das gekauft, Goldenes Gurkerl erwischt …).
 -- Der Server rechnet selbst: Produktion, Wert eines Klicks, Preise, Gurkerl-Wirkung und Stempel.
@@ -8,6 +9,47 @@
 -- Die Bestenliste zeigt nur noch Stände, die der Server gerechnet hat.
 
 create extension if not exists pgcrypto with schema extensions;
+
+/* ---------- Grundlage: alte Bestenliste (für Admins und den Umzug alter Spielstände) ---------- */
+
+create table if not exists public.bestenliste (
+  id            uuid primary key,
+  geheim_hash   text not null,
+  name          text not null check (char_length(name) between 2 and 24),
+  semmeln       double precision not null default 0 check (semmeln >= 0),
+  pro_sekunde   double precision not null default 0 check (pro_sekunde >= 0),
+  erstellt      timestamptz not null default now(),
+  aktualisiert  timestamptz not null default now()
+);
+alter table public.bestenliste enable row level security;
+revoke all on public.bestenliste from anon, authenticated;
+
+create table if not exists public.admins (id uuid primary key references public.bestenliste (id) on delete cascade);
+alter table public.admins enable row level security;
+revoke all on public.admins from anon, authenticated;
+insert into public.admins (id) select id from public.bestenliste where id = 'c81560ff-ba95-4a39-9577-711595c124a1' on conflict do nothing;
+
+create or replace function public.ist_admin(p_id uuid, p_geheim text)
+returns boolean
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  select exists (
+    select 1 from public.admins a
+    join public.bestenliste b on b.id = a.id
+    where a.id = p_id and b.geheim_hash = encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex')
+  );
+$$;
+revoke all on function public.ist_admin(uuid, text) from public;
+grant execute on function public.ist_admin(uuid, text) to anon, authenticated;
+
+-- nicht mehr gebraucht: Melden und Sync von früher, ein Schild pro Art
+drop function if exists public.punkte_melden(uuid, text, text, double precision, double precision);
+drop function if exists public.stand_speichern(text, jsonb, double precision, boolean);
+drop function if exists public.stand_laden(text);
+drop function if exists public.marke_setzen(uuid, text, text);
+drop function if exists public.admin_marke_weg(uuid, text, uuid, bigint, boolean);
 
 /* ---------- Spieldaten (aus game.js) ---------- */
 
@@ -20,7 +62,7 @@ alter table public.spiel_stempel enable row level security;
 revoke all on public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel from anon, authenticated;
 
 truncate public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel;
-insert into public.spiel_produzenten values (0, 'lehrbub', 15.0, 0.1), (1, 'oma', 100.0, 1.0), (2, 'maschine', 1100.0, 8.0), (3, 'greissler', 12000.0, 47.0), (4, 'wuerstelstand', 130000.0, 260.0), (5, 'fleischhauer', 1400000.0, 1400.0), (6, 'fabrik', 20000000.0, 7800.0), (7, 'pipeline', 330000000.0, 44000.0), (8, 'express', 5100000000.0, 260000.0), (9, 'raumstation', 75000000000.0, 1600000.0), (10, 'zeitmaschine', 1000000000000.0, 10000000.0), (11, 'universum', 14000000000000.0, 65000000.0);
+insert into public.spiel_produzenten values (0, 'lehrbub', 15.0, 0.1), (1, 'oma', 100.0, 1.0), (2, 'maschine', 1100.0, 8.0), (3, 'greissler', 12000.0, 47.0), (4, 'wuerstelstand', 130000.0, 260.0), (5, 'fleischhauer', 1400000.0, 1400.0), (6, 'fabrik', 20000000.0, 7800.0), (7, 'pipeline', 330000000.0, 44000.0), (8, 'express', 5100000000.0, 260000.0), (9, 'raumstation', 75000000000.0, 1600000.0), (10, 'zeitmaschine', 1000000000000.0, 10000000.0), (11, 'universum', 14000000000000.0, 65000000.0), (12, 'ki', 200000000000000.0, 430000000.0), (13, 'loch', 3000000000000000.0, 2900000000.0), (14, 'urknall', 45000000000000000.0, 21000000000.0);
 insert into public.spiel_aktionen values
   ('lehrbub-0', 150.0, 'prod', 0, null, null, null, null),
   ('lehrbub-1', 750.0, 'prod', 0, null, null, null, null),
@@ -53,7 +95,7 @@ insert into public.spiel_aktionen values
   ('greissler-4', 60000000000.0, 'prod', 3, null, null, null, null),
   ('greissler-5', 6000000000000.0, 'prod', 3, null, null, null, null),
   ('greissler-6', 600000000000000.0, 'prod', 3, null, null, null, null),
-  ('greissler-7', 6e+16, 'prod', 3, null, null, null, null),
+  ('greissler-7', 60000000000000000.0, 'prod', 3, null, null, null, null),
   ('wuerstelstand-0', 1300000.0, 'prod', 4, null, null, null, null),
   ('wuerstelstand-1', 6500000.0, 'prod', 4, null, null, null, null),
   ('wuerstelstand-2', 65000000.0, 'prod', 4, null, null, null, null),
@@ -61,63 +103,87 @@ insert into public.spiel_aktionen values
   ('wuerstelstand-4', 650000000000.0, 'prod', 4, null, null, null, null),
   ('wuerstelstand-5', 65000000000000.0, 'prod', 4, null, null, null, null),
   ('wuerstelstand-6', 6500000000000000.0, 'prod', 4, null, null, null, null),
-  ('wuerstelstand-7', 6.5e+17, 'prod', 4, null, null, null, null),
+  ('wuerstelstand-7', 650000000000000000.0, 'prod', 4, null, null, null, null),
   ('fleischhauer-0', 14000000.0, 'prod', 5, null, null, null, null),
   ('fleischhauer-1', 70000000.0, 'prod', 5, null, null, null, null),
   ('fleischhauer-2', 700000000.0, 'prod', 5, null, null, null, null),
   ('fleischhauer-3', 70000000000.0, 'prod', 5, null, null, null, null),
   ('fleischhauer-4', 7000000000000.0, 'prod', 5, null, null, null, null),
   ('fleischhauer-5', 700000000000000.0, 'prod', 5, null, null, null, null),
-  ('fleischhauer-6', 7e+16, 'prod', 5, null, null, null, null),
-  ('fleischhauer-7', 7e+18, 'prod', 5, null, null, null, null),
+  ('fleischhauer-6', 70000000000000000.0, 'prod', 5, null, null, null, null),
+  ('fleischhauer-7', 7000000000000000000.0, 'prod', 5, null, null, null, null),
   ('fabrik-0', 200000000.0, 'prod', 6, null, null, null, null),
   ('fabrik-1', 1000000000.0, 'prod', 6, null, null, null, null),
   ('fabrik-2', 10000000000.0, 'prod', 6, null, null, null, null),
   ('fabrik-3', 1000000000000.0, 'prod', 6, null, null, null, null),
   ('fabrik-4', 100000000000000.0, 'prod', 6, null, null, null, null),
-  ('fabrik-5', 1e+16, 'prod', 6, null, null, null, null),
-  ('fabrik-6', 1e+18, 'prod', 6, null, null, null, null),
-  ('fabrik-7', 1e+20, 'prod', 6, null, null, null, null),
+  ('fabrik-5', 10000000000000000.0, 'prod', 6, null, null, null, null),
+  ('fabrik-6', 1000000000000000000.0, 'prod', 6, null, null, null, null),
+  ('fabrik-7', 100000000000000000000.0, 'prod', 6, null, null, null, null),
   ('pipeline-0', 3300000000.0, 'prod', 7, null, null, null, null),
   ('pipeline-1', 16500000000.0, 'prod', 7, null, null, null, null),
   ('pipeline-2', 165000000000.0, 'prod', 7, null, null, null, null),
   ('pipeline-3', 16500000000000.0, 'prod', 7, null, null, null, null),
   ('pipeline-4', 1650000000000000.0, 'prod', 7, null, null, null, null),
-  ('pipeline-5', 1.65e+17, 'prod', 7, null, null, null, null),
-  ('pipeline-6', 1.65e+19, 'prod', 7, null, null, null, null),
+  ('pipeline-5', 165000000000000000.0, 'prod', 7, null, null, null, null),
+  ('pipeline-6', 16500000000000000000.0, 'prod', 7, null, null, null, null),
   ('pipeline-7', 1.65e+21, 'prod', 7, null, null, null, null),
   ('express-0', 51000000000.0, 'prod', 8, null, null, null, null),
   ('express-1', 255000000000.0, 'prod', 8, null, null, null, null),
   ('express-2', 2550000000000.0, 'prod', 8, null, null, null, null),
   ('express-3', 255000000000000.0, 'prod', 8, null, null, null, null),
-  ('express-4', 2.55e+16, 'prod', 8, null, null, null, null),
-  ('express-5', 2.55e+18, 'prod', 8, null, null, null, null),
-  ('express-6', 2.55e+20, 'prod', 8, null, null, null, null),
+  ('express-4', 25500000000000000.0, 'prod', 8, null, null, null, null),
+  ('express-5', 2550000000000000000.0, 'prod', 8, null, null, null, null),
+  ('express-6', 255000000000000000000.0, 'prod', 8, null, null, null, null),
   ('express-7', 2.55e+22, 'prod', 8, null, null, null, null),
   ('raumstation-0', 750000000000.0, 'prod', 9, null, null, null, null),
   ('raumstation-1', 3750000000000.0, 'prod', 9, null, null, null, null),
   ('raumstation-2', 37500000000000.0, 'prod', 9, null, null, null, null),
   ('raumstation-3', 3750000000000000.0, 'prod', 9, null, null, null, null),
-  ('raumstation-4', 3.75e+17, 'prod', 9, null, null, null, null),
-  ('raumstation-5', 3.75e+19, 'prod', 9, null, null, null, null),
+  ('raumstation-4', 375000000000000000.0, 'prod', 9, null, null, null, null),
+  ('raumstation-5', 37500000000000000000.0, 'prod', 9, null, null, null, null),
   ('raumstation-6', 3.75e+21, 'prod', 9, null, null, null, null),
   ('raumstation-7', 3.75e+23, 'prod', 9, null, null, null, null),
   ('zeitmaschine-0', 10000000000000.0, 'prod', 10, null, null, null, null),
   ('zeitmaschine-1', 50000000000000.0, 'prod', 10, null, null, null, null),
   ('zeitmaschine-2', 500000000000000.0, 'prod', 10, null, null, null, null),
-  ('zeitmaschine-3', 5e+16, 'prod', 10, null, null, null, null),
-  ('zeitmaschine-4', 5e+18, 'prod', 10, null, null, null, null),
-  ('zeitmaschine-5', 5e+20, 'prod', 10, null, null, null, null),
+  ('zeitmaschine-3', 50000000000000000.0, 'prod', 10, null, null, null, null),
+  ('zeitmaschine-4', 5000000000000000000.0, 'prod', 10, null, null, null, null),
+  ('zeitmaschine-5', 500000000000000000000.0, 'prod', 10, null, null, null, null),
   ('zeitmaschine-6', 5e+22, 'prod', 10, null, null, null, null),
   ('zeitmaschine-7', 5e+24, 'prod', 10, null, null, null, null),
   ('universum-0', 140000000000000.0, 'prod', 11, null, null, null, null),
   ('universum-1', 700000000000000.0, 'prod', 11, null, null, null, null),
   ('universum-2', 7000000000000000.0, 'prod', 11, null, null, null, null),
-  ('universum-3', 7e+17, 'prod', 11, null, null, null, null),
-  ('universum-4', 7e+19, 'prod', 11, null, null, null, null),
+  ('universum-3', 700000000000000000.0, 'prod', 11, null, null, null, null),
+  ('universum-4', 70000000000000000000.0, 'prod', 11, null, null, null, null),
   ('universum-5', 7e+21, 'prod', 11, null, null, null, null),
   ('universum-6', 7e+23, 'prod', 11, null, null, null, null),
   ('universum-7', 7e+25, 'prod', 11, null, null, null, null),
+  ('ki-0', 2000000000000000.0, 'prod', 12, null, null, null, null),
+  ('ki-1', 10000000000000000.0, 'prod', 12, null, null, null, null),
+  ('ki-2', 100000000000000000.0, 'prod', 12, null, null, null, null),
+  ('ki-3', 10000000000000000000.0, 'prod', 12, null, null, null, null),
+  ('ki-4', 1e+21, 'prod', 12, null, null, null, null),
+  ('ki-5', 1e+23, 'prod', 12, null, null, null, null),
+  ('ki-6', 1e+25, 'prod', 12, null, null, null, null),
+  ('ki-7', 1e+27, 'prod', 12, null, null, null, null),
+  ('loch-0', 30000000000000000.0, 'prod', 13, null, null, null, null),
+  ('loch-1', 150000000000000000.0, 'prod', 13, null, null, null, null),
+  ('loch-2', 1500000000000000000.0, 'prod', 13, null, null, null, null),
+  ('loch-3', 150000000000000000000.0, 'prod', 13, null, null, null, null),
+  ('loch-4', 1.5e+22, 'prod', 13, null, null, null, null),
+  ('loch-5', 1.5e+24, 'prod', 13, null, null, null, null),
+  ('loch-6', 1.5e+26, 'prod', 13, null, null, null, null),
+  ('loch-7', 1.5e+28, 'prod', 13, null, null, null, null),
+  ('urknall-0', 450000000000000000.0, 'prod', 14, null, null, null, null),
+  ('urknall-1', 2250000000000000000.0, 'prod', 14, null, null, null, null),
+  ('urknall-2', 22500000000000000000.0, 'prod', 14, null, null, null, null),
+  ('urknall-3', 2.25e+21, 'prod', 14, null, null, null, null),
+  ('urknall-4', 2.25e+23, 'prod', 14, null, null, null, null),
+  ('urknall-5', 2.25e+25, 'prod', 14, null, null, null, null),
+  ('urknall-6', 2.25e+27, 'prod', 14, null, null, null, null),
+  ('urknall-7', 2.25e+29, 'prod', 14, null, null, null, null),
   ('messer', 100.0, 'klick', null, 2.0, null, null, null),
   ('gurkerl', 600.0, 'klick', null, 2.0, null, null, null),
   ('senf', 9000.0, 'klick', null, 2.0, null, null, null),
@@ -126,14 +192,22 @@ insert into public.spiel_aktionen values
   ('kren', 20000000.0, 'klick', null, null, 0.02, null, null),
   ('kaese', 3000000000.0, 'klick', null, null, 0.02, null, null),
   ('zwiebel', 500000000000.0, 'klick', null, null, 0.02, null, null),
+  ('kernoel', 80000000000000.0, 'klick', null, null, 0.02, null, null),
+  ('steirerkas', 100000000000000000.0, 'klick', null, null, 0.02, null, null),
+  ('hauptplatz', 5000.0, 'alle', null, 1.1, null, null, null),
   ('sackerl', 50000.0, 'alle', null, 1.1, null, null, null),
   ('stammtisch', 5000000.0, 'alle', null, 1.1, null, null, null),
   ('radio', 500000000.0, 'alle', null, 1.15, null, null, null),
+  ('schlossberg', 5000000000.0, 'alle', null, 1.1, null, null, null),
   ('filialen', 50000000000.0, 'alle', null, 1.2, null, null, null),
   ('bayern', 5000000000000.0, 'alle', null, 1.25, null, null, null),
   ('kulturerbe', 500000000000000.0, 'alle', null, 1.3, null, null, null),
+  ('mond', 50000000000000000.0, 'alle', null, 1.35, null, null, null),
+  ('waehrung', 5000000000000000000.0, 'alle', null, 1.4, null, null, null),
   ('glas', 777777.0, 'gold', null, null, null, 0.75, null),
-  ('fass', 7770000000.0, 'gold', null, null, null, null, 1.5);
+  ('fass', 7770000000.0, 'gold', null, null, null, null, 1.5),
+  ('gurkerlfeld', 77700000000000.0, 'gold', null, null, null, 0.8, null),
+  ('essig', 777000000000000000.0, 'gold', null, null, null, null, 1.3);
 insert into public.spiel_stempel values
   ('erste', 'alle', 1.0, null),
   ('hundert', 'alle', 100.0, null),
@@ -203,7 +277,16 @@ insert into public.spiel_stempel values
   ('p-zeitmaschine-100', 'owned', 100.0, 10),
   ('p-universum-1', 'owned', 1.0, 11),
   ('p-universum-50', 'owned', 50.0, 11),
-  ('p-universum-100', 'owned', 100.0, 11);
+  ('p-universum-100', 'owned', 100.0, 11),
+  ('p-ki-1', 'owned', 1.0, 12),
+  ('p-ki-50', 'owned', 50.0, 12),
+  ('p-ki-100', 'owned', 100.0, 12),
+  ('p-loch-1', 'owned', 1.0, 13),
+  ('p-loch-50', 'owned', 50.0, 13),
+  ('p-loch-100', 'owned', 100.0, 13),
+  ('p-urknall-1', 'owned', 1.0, 14),
+  ('p-urknall-50', 'owned', 50.0, 14),
+  ('p-urknall-100', 'owned', 100.0, 14);
 
 /* ---------- Stände und Mitglieder ---------- */
 
@@ -243,14 +326,24 @@ create table if not exists public.gesperrt (spieler uuid primary key, seit times
 create table if not exists public.einstellungen (schluessel text primary key, wert jsonb not null);
 insert into public.einstellungen values ('pruefung', 'true') on conflict do nothing;
 insert into public.einstellungen values ('neuladen', '0') on conflict do nothing;
--- Schilder neben dem Namen: eins, das man sich selbst gibt, und eins vom Admin
+-- Schilder neben dem Namen: bis zu 5, die man sich selbst gibt, und bis zu 10 vom Admin
 create table if not exists public.marken (
+  id        bigserial primary key,
   spieler   uuid not null,
   von_admin boolean not null,
   text      text not null check (char_length(text) between 1 and 200),
-  farbe     text not null default 'braun',
-  primary key (spieler, von_admin)
+  farbe     text not null default 'braun'
 );
+-- früher gab es nur eins pro Art (Schlüssel spieler + von_admin): auf eine eigene Nummer umbauen
+alter table public.marken add column if not exists id bigserial;
+do $$
+begin
+  if (select array_length(conkey, 1) from pg_constraint where conrelid = 'public.marken'::regclass and contype = 'p') = 2 then
+    alter table public.marken drop constraint marken_pkey;
+    alter table public.marken add primary key (id);
+  end if;
+end $$;
+create index if not exists marken_spieler on public.marken (spieler);
 alter table public.marken enable row level security;
 revoke all on public.marken from anon, authenticated;
 alter table public.gesperrt enable row level security;
@@ -282,7 +375,7 @@ set search_path = public
 as $$
 declare
   a record;
-  mul double precision[] := array_fill(1::float8, array[12]);
+  mul double precision[] := array_fill(1::float8, array[(select count(*)::int from public.spiel_produzenten)]);
   alle_mal double precision := 1;
   km double precision := 1;
   bonus double precision;
@@ -299,7 +392,7 @@ begin
   bonus := (1 + 0.01 * jsonb_array_length(coalesce(st->'stempel', '[]'::jsonb))) * (1 + 0.02 * coalesce((st->>'stamm')::float8, 0))
            * (1 + 0.01 * (public.ws_level(p_alle) - 1));
   alle_mal := alle_mal * bonus;
-  pro := array_fill(0::float8, array[12]);
+  pro := array_fill(0::float8, array[(select count(*)::int from public.spiel_produzenten)]);
   basis := 0;
   for a in select * from public.spiel_produzenten loop
     pro[a.i + 1] := a.rate * mul[a.i + 1] * alle_mal;
@@ -329,7 +422,7 @@ create or replace function public.ws_leer()
 returns jsonb
 language sql stable
 as $$
-  select jsonb_build_object('owned', '[0,0,0,0,0,0,0,0,0,0,0,0]'::jsonb, 'ups', '[]'::jsonb, 'stempel', '[]'::jsonb,
+  select jsonb_build_object('owned', (select jsonb_agg(0) from public.spiel_produzenten), 'ups', '[]'::jsonb, 'stempel', '[]'::jsonb,
     'stamm', 0, 'neu', 0, 'klicks', 0, 'klickSemmeln', 0, 'gold', 0, 'gefangen', 0,
     'nacht', false, 'frueh', false, 'wochenende', false, 'buffs', '[]'::jsonb, 'rate', 0,
     'beginn', floor(extract(epoch from now()) * 1000), 'laufBeginn', floor(extract(epoch from now()) * 1000));
@@ -403,7 +496,7 @@ begin
       if ausgegeben + bank > lauf * 1.01 + 100 and public.pruefung_an() then ok := false; end if;
       if ok then
         st := st || jsonb_build_object(
-          'owned', (select jsonb_agg(least(2000, greatest(0, floor(coalesce((p_import->'owned'->>i)::float8, 0))))) from generate_series(0, 11) i),
+          'owned', (select jsonb_agg(least(2000, greatest(0, floor(coalesce((p_import->'owned'->>i)::float8, 0))))) from generate_series(0, (select count(*)::int - 1 from public.spiel_produzenten)) i),
           'ups', coalesce((select jsonb_agg(x.id) from public.spiel_aktionen x where x.id in (select jsonb_array_elements_text(p_import->'ups'))), '[]'::jsonb));
       else
         bank := least(bank, 1000); lauf := bank;
@@ -491,6 +584,10 @@ begin
   end if;
 
   st := r.stand;
+  -- ältere Stände kennen noch nicht alle Betriebe: Liste auffüllen, damit Käufe an der richtigen Stelle landen
+  if jsonb_array_length(coalesce(st->'owned', '[]'::jsonb)) < (select count(*) from public.spiel_produzenten) then
+    st := jsonb_set(st, '{owned}', (select jsonb_agg(coalesce((st->'owned'->>i)::float8, 0) order by i) from generate_series(0, (select count(*)::int - 1 from public.spiel_produzenten)) i));
+  end if;
   select * into w from public.ws_werte(st, r.alle);
 
   -- Produktion seit der letzten Meldung, mit den Gurkerl-Wirkungen, die in der Zeit galten
@@ -603,7 +700,7 @@ begin
         if plus >= 1 then
           r.bank := 0; r.lauf := 0;
           st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::int, 0) + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
-            'owned', '[0,0,0,0,0,0,0,0,0,0,0,0]'::jsonb, 'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
+            'owned', (select jsonb_agg(0) from public.spiel_produzenten), 'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
           r.version := r.version + 1;
           select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
@@ -615,7 +712,7 @@ begin
           r.lauf := least(r.alle, greatest(0, coalesce((b->>'lauf')::float8, r.lauf)));
           r.bank := least(r.lauf, greatest(0, coalesce((b->>'bank')::float8, r.bank)));
           st := st || jsonb_build_object(
-            'owned', (select jsonb_agg(least(100000, greatest(0, floor(coalesce((b->'owned'->>x)::float8, 0))))) from generate_series(0, 11) x),
+            'owned', (select jsonb_agg(least(100000, greatest(0, floor(coalesce((b->'owned'->>x)::float8, 0))))) from generate_series(0, (select count(*)::int - 1 from public.spiel_produzenten)) x),
             'ups', coalesce((select jsonb_agg(a.id) from public.spiel_aktionen a where a.id in (select jsonb_array_elements_text(coalesce(b->'ups', '[]'::jsonb)))), '[]'::jsonb),
             'stamm', greatest(0, floor(coalesce((b->>'stamm')::float8, 0))), 'neu', greatest(0, floor(coalesce((b->>'neu')::float8, 0))),
             'klicks', greatest(0, coalesce((b->>'klicks')::float8, 0)), 'klickSemmeln', greatest(0, coalesce((b->>'klickSemmeln')::float8, 0)),
@@ -699,8 +796,9 @@ create or replace view public.bestenliste_oeffentlich as
   select s.id, s.name, s.alle as semmeln, coalesce((s.stand->>'rate')::float8, 0) as pro_sekunde, s.zeit as aktualisiert,
          case when s.allein then null else (select count(*)::integer from public.staende_mitglieder x where x.stand = s.id) end as mitglieder,
          s.allein and exists (select 1 from public.staende_mitglieder x join public.admins a on a.id = x.spieler where x.stand = s.id) as admin,
-         case when s.allein then (select jsonb_agg(jsonb_build_object('t', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc)
-           from (select distinct on (k.von_admin) k.* from public.marken k join public.staende_mitglieder x on x.spieler = k.spieler where x.stand = s.id) k) end as marken,
+         case when s.allein then (select jsonb_agg(jsonb_build_object('i', k.id, 't', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc, k.id)
+           from (select distinct on (k.von_admin, k.text) k.* from public.marken k join public.staende_mitglieder x on x.spieler = k.spieler where x.stand = s.id
+                 order by k.von_admin, k.text, k.id) k) end as marken,
          coalesce((s.stand->>'neu')::integer, 0) as neu
   from public.staende s
   where s.alle >= 100;
@@ -741,50 +839,12 @@ begin
 end;
 $$;
 
--- Alte Meldefunktion: gesperrte Spieler kommen nicht mehr zurück
-create or replace function public.punkte_melden(
-  p_id uuid, p_geheim text, p_name text, p_semmeln double precision, p_rate double precision
-) returns void
-language plpgsql
-security definer
-set search_path = public, extensions
-as $$
-declare
-  r public.bestenliste%rowtype;
-  h text;
-  sekunden double precision;
-  erlaubt double precision;
-begin
-  if exists (select 1 from public.gesperrt where spieler = p_id) then return; end if;
-  p_name := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
-  if p_name !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._-]{2,24}$' then raise exception 'Ungültiger Name'; end if;
-  if p_geheim is null or char_length(p_geheim) < 32 or char_length(p_geheim) > 128 then raise exception 'Ungültiges Geheimnis'; end if;
-  if p_semmeln is null or p_semmeln < 0 or p_semmeln > 1e300 or p_semmeln = 'NaN'::float8
-     or p_rate is null or p_rate < 0 or p_rate > 1e300 or p_rate = 'NaN'::float8 then raise exception 'Ungültige Zahl'; end if;
-  h := encode(digest(p_geheim, 'sha256'), 'hex');
-  select * into r from public.bestenliste where id = p_id;
-  if not found then
-    insert into public.bestenliste (id, geheim_hash, name, semmeln, pro_sekunde) values (p_id, h, p_name, case when public.pruefung_an() then least(p_semmeln, 1e7) else p_semmeln end, p_rate);
-    return;
-  end if;
-  if r.geheim_hash <> h then raise exception 'Falsches Geheimnis'; end if;
-  if r.aktualisiert > now() - interval '10 seconds' then return; end if;
-  sekunden := extract(epoch from now() - r.aktualisiert);
-  erlaubt := r.semmeln * 3 + greatest(r.pro_sekunde, 1000) * sekunden * 20 + 1e6;
-  if p_semmeln > erlaubt and public.pruefung_an() then raise exception 'Unplausibler Sprung'; end if;
-  update public.bestenliste set name = p_name, semmeln = greatest(r.semmeln, p_semmeln), pro_sekunde = p_rate, aktualisiert = now() where id = p_id;
-end;
-$$;
-
 revoke all on function public.admin_pruefung(uuid, text, boolean) from public;
 grant execute on function public.admin_pruefung(uuid, text, boolean) to anon, authenticated;
 revoke all on function public.pruefung_an() from public, anon, authenticated;
 
-/* ---------- Geschummelte Einträge der alten Bestenliste ---------- */
--- (früher standen hier drei gesperrte Schummler; sie sind wieder entsperrt. Sperren geht jetzt unter Verwalten.)
-
 /* ---------- Chat ---------- */
--- Ein Kanal für alle und einer pro Gruppe. Höchstens eine Nachricht alle 3 Sekunden, 200 Zeichen.
+-- Ein Kanal für alle und einer pro Gruppe. Höchstens eine Nachricht alle 2 Sekunden, 500 Zeichen.
 -- Level und Admin-Schild kommen vom Server, nicht vom Browser.
 
 create table if not exists public.chat (
@@ -834,13 +894,13 @@ begin
   if n !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._-]{2,24}$' then raise exception 'Ungültiger Name'; end if;
   t := btrim(regexp_replace(regexp_replace(coalesce(p_text, ''), '[[:cntrl:]]', ' ', 'g'), '\s+', ' ', 'g'));
   if char_length(t) < 1 then return 'leer'; end if;
-  t := left(t, 200);
+  t := left(t, 500);
   k := public.chat_kanal(p_gruppe, p_spieler);
   if k is null then return 'kein_kanal'; end if;
   select * into c from public.chat_spieler where spieler = p_spieler for update;
   if found then
     if c.geheim_hash <> h then raise exception 'Falsches Geheimnis'; end if;
-    if c.zuletzt > now() - interval '3 seconds' then return 'zu_schnell'; end if;
+    if c.zuletzt > now() - interval '2 seconds' then return 'zu_schnell'; end if;
     update public.chat_spieler set zuletzt = now() where spieler = p_spieler;
   else
     insert into public.chat_spieler (spieler, geheim_hash) values (p_spieler, h);
@@ -863,7 +923,7 @@ set search_path = public, extensions
 as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'level', m.level, 'admin', m.admin, 'text', m.text,
            'zeit', floor(extract(epoch from m.zeit) * 1000), 'mein', m.spieler = p_spieler,
-           'marken', (select jsonb_agg(jsonb_build_object('t', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc) from public.marken k where k.spieler = m.spieler)
+           'marken', (select jsonb_agg(jsonb_build_object('i', k.id, 't', k.text, 'f', k.farbe, 'a', k.von_admin) order by k.von_admin desc, k.id) from public.marken k where k.spieler = m.spieler)
          ) order by m.id), '[]'::jsonb)
   from (select * from public.chat
         where kanal = public.chat_kanal(p_gruppe, p_spieler) and id > coalesce(p_nach, 0)
@@ -897,29 +957,44 @@ grant execute on function public.chat_senden(uuid, text, text, text, text), publ
 
 /* ---------- Schilder und Neuladen ---------- */
 
--- Eigenes Schild (bis 200 Zeichen, nicht „Admin“); leer löscht es
-create or replace function public.marke_setzen(p_spieler uuid, p_geheim text, p_text text)
-returns text
+-- Eigene Schilder (je bis 200 Zeichen, nicht „Admin“, höchstens 5): p_neu dazugeben, p_weg (Nummer) entfernen.
+-- Gibt die eigenen Schilder zurück: {"was": "ok" | "voll" | "ungueltig" | ..., "marken": [{i, t}]}
+create or replace function public.marken_eigene(p_spieler uuid, p_geheim text, p_neu text, p_weg bigint)
+returns jsonb
 language plpgsql
 security definer
 set search_path = public, extensions
 as $$
 declare
-  t text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+  t text := btrim(regexp_replace(coalesce(p_neu, ''), '\s+', ' ', 'g'));
   h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  was text := 'ok';
 begin
   if not exists (select 1 from public.staende_mitglieder where spieler = p_spieler and geheim_hash = h)
-     and not exists (select 1 from public.chat_spieler where spieler = p_spieler and geheim_hash = h) then return 'unbekannt'; end if;
-  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
-  if t = '' then delete from public.marken where spieler = p_spieler and not von_admin; return 'ok'; end if;
-  if t !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+,:;()''"/#*~-]{1,200}$' or t ~* '(admin|moderat|offiziell)' then return 'ungueltig'; end if;
-  insert into public.marken (spieler, von_admin, text, farbe) values (p_spieler, false, t, 'braun')
-    on conflict (spieler, von_admin) do update set text = excluded.text;
-  return 'ok';
+     and not exists (select 1 from public.chat_spieler where spieler = p_spieler and geheim_hash = h) then
+    return jsonb_build_object('was', 'unbekannt', 'marken', '[]'::jsonb);
+  end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return jsonb_build_object('was', 'gesperrt', 'marken', '[]'::jsonb); end if;
+  if p_weg is not null then
+    -- auch Schilder, die man sich auf einem anderen Gerät desselben Stands gegeben hat
+    delete from public.marken k where k.id = p_weg and not k.von_admin and (k.spieler = p_spieler or k.spieler in (
+      select x2.spieler from public.staende_mitglieder x1 join public.staende g on g.id = x1.stand and g.allein
+        join public.staende_mitglieder x2 on x2.stand = x1.stand where x1.spieler = p_spieler));
+  end if;
+  if t <> '' then
+    if t !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?&+,:;()''"/#*~-]{1,200}$' or t ~* '(admin|moderat|offiziell)' then was := 'ungueltig';
+    elsif exists (select 1 from public.marken where spieler = p_spieler and not von_admin and lower(text) = lower(t)) then was := 'doppelt';
+    elsif (select count(*) from public.marken where spieler = p_spieler and not von_admin) >= 5 then was := 'voll';
+    else insert into public.marken (spieler, von_admin, text, farbe) values (p_spieler, false, t, 'braun');
+    end if;
+  end if;
+  return jsonb_build_object('was', was, 'marken', coalesce((select jsonb_agg(jsonb_build_object('i', k.id, 't', k.text) order by k.id)
+    from public.marken k where k.spieler = p_spieler and not k.von_admin), '[]'::jsonb));
 end;
 $$;
 
--- Admin: Schild mit Farbe vergeben, für einen Eintrag der Bestenliste (Stand) oder den Schreiber einer Chat-Nachricht
+-- Admin: ein Schild mit Farbe dazugeben (gleicher Text: nur neue Farbe), für einen Eintrag der Bestenliste (Stand)
+-- oder den Schreiber einer Chat-Nachricht. Höchstens 10 pro Spieler.
 create or replace function public.admin_marke(p_id uuid, p_geheim text, p_stand uuid, p_nachricht bigint, p_text text, p_farbe text)
 returns void
 language plpgsql
@@ -932,15 +1007,14 @@ begin
   if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
   if p_farbe is null or p_farbe not in ('braun', 'rot', 'gruen', 'blau', 'lila', 'gold', 'schwarz') then p_farbe := 'gold'; end if;
   if char_length(t) > 200 then t := left(t, 200); end if;
-  if t = '' then
-    delete from public.marken where von_admin and spieler in (
-      select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht);
-  else
-    insert into public.marken (spieler, von_admin, text, farbe)
-      select z.spieler, true, t, p_farbe from (
-        select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht) z
-      on conflict (spieler, von_admin) do update set text = excluded.text, farbe = excluded.farbe;
-  end if;
+  if t = '' then return; end if;
+  update public.marken k set farbe = p_farbe where k.von_admin and lower(k.text) = lower(t) and k.spieler in (
+    select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht);
+  insert into public.marken (spieler, von_admin, text, farbe)
+    select z.spieler, true, t, p_farbe from (
+      select x.spieler from public.staende_mitglieder x where x.stand = p_stand union select c.spieler from public.chat c where c.id = p_nachricht) z
+    where not exists (select 1 from public.marken k where k.spieler = z.spieler and k.von_admin and lower(k.text) = lower(t))
+      and (select count(*) from public.marken k where k.spieler = z.spieler and k.von_admin) < 10;
 end;
 $$;
 
@@ -958,8 +1032,8 @@ begin
 end;
 $$;
 
-revoke all on function public.marke_setzen(uuid, text, text), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) from public;
-grant execute on function public.marke_setzen(uuid, text, text), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) to anon, authenticated;
+revoke all on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) from public;
+grant execute on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) to anon, authenticated;
 
 /* ---------- Konten: mit Benutzername und Passwort auf jedem Gerät weiterspielen ---------- */
 -- Das Passwort wird nur als bcrypt-Hash gespeichert. Nach 8 falschen Versuchen in 10 Minuten ist das Konto kurz zu.
@@ -1177,9 +1251,8 @@ revoke all on function public.admin_gesperrte(uuid, text, uuid, boolean) from pu
 grant execute on function public.admin_gesperrte(uuid, text, uuid, boolean) to anon, authenticated;
 
 /* ---------- Schilder entfernen ---------- */
--- Admin: ein Schild entfernen, egal ob selbst gegeben oder vom Admin (p_von_admin sagt, welches).
--- Ziel ist ein Eintrag der Bestenliste (p_stand) oder der Schreiber einer Chat-Nachricht (p_nachricht).
-create or replace function public.admin_marke_weg(p_id uuid, p_geheim text, p_stand uuid, p_nachricht bigint, p_von_admin boolean)
+-- Admin: ein Schild entfernen (über seine Nummer), egal ob selbst gegeben oder vom Admin
+create or replace function public.admin_schild_weg(p_id uuid, p_geheim text, p_marke bigint)
 returns void
 language plpgsql
 security definer
@@ -1187,11 +1260,8 @@ set search_path = public, extensions
 as $$
 begin
   if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
-  delete from public.marken
-   where von_admin = coalesce(p_von_admin, true)
-     and spieler in (select x.spieler from public.staende_mitglieder x where x.stand = p_stand
-                     union select c.spieler from public.chat c where c.id = p_nachricht);
+  delete from public.marken where id = p_marke;
 end;
 $$;
-revoke all on function public.admin_marke_weg(uuid, text, uuid, bigint, boolean) from public;
-grant execute on function public.admin_marke_weg(uuid, text, uuid, bigint, boolean) to anon, authenticated;
+revoke all on function public.admin_schild_weg(uuid, text, bigint) from public;
+grant execute on function public.admin_schild_weg(uuid, text, bigint) to anon, authenticated;

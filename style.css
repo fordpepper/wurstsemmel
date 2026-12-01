@@ -533,16 +533,38 @@ p { margin: 0; }
 .chat-nachricht { max-width: 88%; padding: 6px 10px 7px; background: rgba(255, 246, 230, .75); border-radius: 10px 10px 10px 3px; box-shadow: 0 1px 1px rgba(70, 35, 8, .2); }
 .chat-nachricht.mein { align-self: flex-end; background: #f2d9a8; border-radius: 10px 10px 3px 10px; }
 .chat-wer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
-.chat-wer b { font-weight: 700; }
 .chat-wer .marken { margin: 0; }
 .chat-wer .marke { font-size: 10.5px; }
 .chat-wer time { margin-left: auto; font-size: 11.5px; color: var(--leise); }
+.chat-zeit { display: block; font-size: 11.5px; text-align: right; color: var(--leise); }
 .chat-nachricht p { margin-top: 2px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.chat-admin { display: flex; gap: 6px; margin-top: 4px; }
+.chat-admin { display: none; gap: 6px; margin-top: 4px; }
+.chat-nachricht.verwaltbar { cursor: pointer; }
+.chat-nachricht.zeigen .chat-admin, .chat-nachricht:focus-within .chat-admin { display: flex; }
+@media (hover: hover) { .chat-nachricht:hover .chat-admin { display: flex; } }
 .chat-admin button { padding: 1px 8px; font-size: 12px; font-weight: 650; color: var(--rot); background: none; border: 1px solid var(--kante); border-radius: 6px; }
 .chat-admin button.scharf { color: #fff; background: #b3312a; border-color: #b3312a; }
 .chat-hinweis { margin: 6px 2px 0 !important; }
-.chat { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.chat { grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
+.chat-tag { align-self: center; margin: 4px 0 0; padding: 1px 10px; font-size: 11.5px; font-weight: 650; color: var(--matt); background: rgba(255, 246, 230, .55); border-radius: 999px; }
+.chat-nachricht.folge { margin-top: -3px; padding-top: 4px; }
+.chat-name { padding: 0; font: inherit; font-weight: 700; color: inherit; background: none; border: 0; cursor: pointer; }
+.chat-name:hover { text-decoration: underline; }
+.chat-neu {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbf1e2;
+  background: var(--gebrannt);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(40, 20, 4, .35);
+}
+.chat-zeichen { margin: 4px 2px 0; font-size: 12px; text-align: right; color: var(--leise); }
 .chat-vorschlag { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .chat-vorschlag button { padding: 4px 9px; font-size: 13.5px; font-weight: 650; color: var(--tinte); background: var(--brett-hell); border: 0; border-radius: 999px; box-shadow: 0 0 0 1px var(--kante); }
 .chat-vorschlag button[aria-selected="true"] { color: #fbf1e2; background: var(--gebrannt); }
@@ -1076,3 +1098,9 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
   .ticker p { transition: none; }
   .liste button.gekauft, .reihe-betrieb.neu { animation: none; }
 }
+
+/* ---------- eigene Schilder im Namens-Dialog ---------- */
+.eigene-schilder { margin: 8px 0 2px; }
+.eigene-schilder .marke { font-size: 13px; }
+.schild-neu { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.schild-neu .aktion-knopf { height: 42px; }

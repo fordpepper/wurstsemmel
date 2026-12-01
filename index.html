@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wurstsemmeln: 0</title>
-<meta name="description" content="Klick auf die Wurstsemmel, stell Leute ein und bau dein eigenes Semmelimperium auf. Ein Klickspiel aus Wien.">
+<meta name="description" content="Klick auf die Wurstsemmel, stell Leute ein und bau dein eigenes Semmelimperium auf. Ein Klickspiel aus Graz.">
 <meta name="theme-color" content="#d4a46a">
 <meta property="og:title" content="Wurstsemmel-Clicker">
 <meta property="og:description" content="Klick auf die Wurstsemmel. Stell Leute ein. Bau ein Semmelimperium.">
@@ -119,12 +119,14 @@
     <button type="button" class="zu" id="chat-zu" aria-label="Chat schließen">×</button>
   </div>
   <ol class="chat-liste" id="chat-liste" aria-live="polite"></ol>
+  <button type="button" class="chat-neu" id="chat-neu" hidden>Neue Nachrichten</button>
   <p class="karte-klein chat-hinweis" id="chat-hinweis" role="status"></p>
   <div class="chat-vorschlag" id="chat-vorschlag" role="listbox" aria-label="Namen" hidden></div>
   <form class="chat-form" id="chat-form">
-    <input id="chat-feld" maxlength="200" placeholder="Nachricht an alle (@ für einen Namen)" autocomplete="off" aria-label="Nachricht">
+    <input id="chat-feld" maxlength="500" placeholder="Nachricht an alle (@ für einen Namen)" autocomplete="off" enterkeyhint="send" aria-label="Nachricht">
     <button type="submit" class="aktion-knopf haupt">Senden</button>
   </form>
+  <p class="chat-zeichen" id="chat-zeichen" aria-live="polite" hidden></p>
 </section>
 
 <div class="tipp" id="tipp" hidden></div>
@@ -233,9 +235,13 @@
     <p class="karte-hinweis">Steht über der Theke und in der Bestenliste. 2 bis 24 Zeichen.</p>
     <label class="feld-label" for="feld-name">Name</label>
     <input id="feld-name" maxlength="24" autocomplete="off" spellcheck="false">
-    <label class="feld-label" for="feld-marke">Dein Schild <span class="feld-zusatz">(freiwillig)</span></label>
-    <input id="feld-marke" maxlength="200" autocomplete="off" spellcheck="false" placeholder="zum Beispiel Semmelfan">
-    <p class="karte-klein">Steht neben deinem Namen in der Bestenliste und im Chat.</p>
+    <label class="feld-label" for="feld-marke">Deine Schilder <span class="feld-zusatz">(freiwillig, bis zu 5)</span></label>
+    <div class="marken eigene-schilder" id="eigene-schilder"></div>
+    <div class="schild-neu">
+      <input id="feld-marke" maxlength="200" autocomplete="off" spellcheck="false" placeholder="zum Beispiel Semmelfan">
+      <button type="button" class="aktion-knopf" id="btn-marke-dazu">Dazugeben</button>
+    </div>
+    <p class="karte-klein">Stehen neben deinem Namen in der Bestenliste und im Chat. Mit × nimmst du eins wieder weg.</p>
     <p class="karte-klein" id="name-meldung" role="status"></p>
     <div class="reihe">
       <button type="submit" class="aktion-knopf haupt">Speichern</button>
@@ -250,7 +256,7 @@
       <h2 id="schild-titel">Schild vergeben</h2>
       <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
     </div>
-    <p class="karte-hinweis">Für <b id="schild-wer"></b>. Das Schild kann nur ein Admin ändern.</p>
+    <p class="karte-hinweis">Für <b id="schild-wer"></b>. Kommt zu den anderen Schildern dazu; wegnehmen geht mit × am Schild.</p>
     <label class="feld-label" for="feld-schild">Text</label>
     <input id="feld-schild" maxlength="200" autocomplete="off" placeholder="zum Beispiel VIP">
     <div class="farben" role="radiogroup" aria-label="Farbe">
@@ -264,7 +270,6 @@
     <p class="karte-klein" id="schild-meldung" role="status"></p>
     <div class="reihe">
       <button type="submit" class="aktion-knopf haupt">Vergeben</button>
-      <button type="button" class="aktion-knopf gefahr" id="btn-schild-weg">Schild entfernen</button>
     </div>
   </form>
 </dialog>
