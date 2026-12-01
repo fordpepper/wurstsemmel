@@ -191,6 +191,15 @@ function bühne(canvas) {
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
 
   const teile = [];
+  let leerTex = null;
+  const leer = () => {
+    if (!leerTex) {
+      leerTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, leerTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255]));
+    }
+    return leerTex;
+  };
   return {
     gl,
     textur(quelle, wiederholen) {
@@ -239,7 +248,8 @@ function bühne(canvas) {
         const m = t.mat;
         if (!m.tex) continue;
         gl.uniform1f(U.uPoren, m.detail ? m.poren : 0);
-        if (m.detail) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.detail); gl.activeTexture(gl.TEXTURE0); }
+        // Einheit 1 braucht immer eine Textur, sonst warnen manche Handys bei jedem Bild (und zeichnen langsamer)
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.detail || leer()); gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, m.tex);
         gl.uniform3fv(U.uTint, m.tint);
         gl.uniform1f(U.uSpec, m.spec); gl.uniform1f(U.uGlanz, m.glanz); gl.uniform1f(U.uWrap, m.wrap);

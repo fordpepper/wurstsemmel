@@ -2081,7 +2081,8 @@ $('#btn-konto-neu').addEventListener('click', () => { ausOptionen(); kontoAnlege
 $('#form-willkommen').addEventListener('submit', (e) => { e.preventDefault(); ausWillkommen(); anmelden(); });
 $('#w-neu').addEventListener('click', () => { ausWillkommen(); kontoAnlegen(); });
 $('#w-ohne').addEventListener('click', () => { S.kontoGefragt = true; speichern(); $('#dlg-willkommen').close(); });
-$('#dlg-willkommen').addEventListener('cancel', () => { S.kontoGefragt = true; speichern(); });
+// egal wie geschlossen (Escape, Zurück-Taste der App, Knopf): danach nicht mehr fragen
+$('#dlg-willkommen').addEventListener('close', () => { if (!S.kontoGefragt) { S.kontoGefragt = true; speichern(); } });
 // Beim ersten Öffnen (und einmal für alle, die noch kein Konto haben): anmelden oder Konto anlegen
 function willkommenZeigen() {
   if (S.konto || S.kontoGefragt || lokal || !aktiv) return;
