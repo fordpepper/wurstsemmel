@@ -79,6 +79,18 @@ const ART_FARBEN = { klick: '#5d7c2a', alle: '#b3122e', gold: '#c9961c' };
 const iconSvg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.ICONS || {})[name] || ''}</svg>`;
 const farbe = (a) => (a.art === 'prod' ? TIER_FARBEN[a.stufe] : ART_FARBEN[a.art]);
 const AKTION = Object.fromEntries(AKTIONEN.map((a) => [a.id, a]));
+// einmal nach Preis sortiert; die freien Verbesserungen werden alle 0,3 s gebraucht, aber höchstens einmal pro Takt berechnet
+const NACH_PREIS = [...AKTIONEN].sort((a, b) => a.kosten - b.kosten);
+let freiCache = null, freiSchluessel = '';
+function freieUps() {
+  const schluessel = takte + '|' + S.ups.length + '|' + anzahlGesamt(S) + '|' + S.stamm;
+  if (schluessel !== freiSchluessel || !freiCache) {
+    const hat = new Set(S.ups);
+    freiCache = NACH_PREIS.filter((a) => !hat.has(a.id) && a.frei(S));
+    freiSchluessel = schluessel;
+  }
+  return freiCache;
+}
 
 const anzahlGesamt = (s) => s.owned.reduce((a, b) => a + b, 0);
 const STEMPEL = [
@@ -458,7 +470,7 @@ function produzentenZeichnen() {
 
 let upsSchluessel = '';
 function upsZeichnen() {
-  const frei = AKTIONEN.filter((a) => !S.ups.includes(a.id) && a.frei(S)).sort((a, b) => a.kosten - b.kosten);
+  const frei = freieUps();
   const schluessel = frei.map((a) => a.id).join(',');
   if (schluessel !== upsSchluessel) {
     upsSchluessel = schluessel;
@@ -693,9 +705,12 @@ function klick(x, y) {
   klickVerlauf.push([performance.now(), w]);
   Ton.knusper();
   if (window.Semmel3D) window.Semmel3D.druck();
-  el.semmel.classList.add('druck');
-  clearTimeout(klick._t);
-  klick._t = setTimeout(() => el.semmel.classList.remove('druck'), 70);
+  // Drücken als CSS nur fürs Ersatzbild; die 3D-Semmel federt selbst
+  if (!el.semmel.classList.contains('drei-d')) {
+    el.semmel.classList.add('druck');
+    clearTimeout(klick._t);
+    klick._t = setTimeout(() => el.semmel.classList.remove('druck'), 70);
+  }
   plusZeigen(x, y, '+' + rate(w), buffMal('klick') > 1 || mal > 2 ? 'gross' : '');
   if (!ruhig.matches) broesel(x, y);
   zaehlerZeichnen();
@@ -731,21 +746,73 @@ function flappyOeffnen() {
   document.head.append(sc);
 }
 
-function plusZeigen(x, y, text, klasse) {
-  if (el.fx.childElementCount > 90) return;
-  const d = document.createElement('div');
-  d.className = 'plus ' + (klasse || '');
-  d.textContent = text;
-  d.style.left = x + (Math.random() - 0.5) * 30 + 'px';
-  d.style.top = y + 'px';
-  el.fx.append(d);
-  const weg = ruhig.matches ? 0 : 90;
-  d.animate([
-    { transform: 'translateY(0)', opacity: 1 },
-    { transform: `translateY(-${weg}px)`, opacity: 0 },
-  ], { duration: 950, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => d.remove();
+// Fliegende Zahlen und Brösel auf einer einzigen Zeichenfläche: keine Seitenelemente pro Klick,
+// und gezeichnet wird nur, solange etwas fliegt
+const fx = { g: el.fx.getContext('2d'), teile: [], laeuft: false, dpr: 1 };
+function fxGroesse() {
+  fx.dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  el.fx.width = Math.round(innerWidth * fx.dpr);
+  el.fx.height = Math.round(innerHeight * fx.dpr);
+}
+fxGroesse();
+addEventListener('resize', fxGroesse);
+const PLUS_ART = {
+  '': [25, '#fff8ec'], gross: [34, '#ffd86b'], minus: [21, '#ffb3a3'], andere: [17, '#e8f5c8'],
+};
+const glatt = (t) => 1 - Math.pow(1 - t, 3);
+function fxStart() {
+  if (fx.laeuft) return;
+  fx.laeuft = true;
+  requestAnimationFrame(fxBild);
+}
+function fxBild(jetzt) {
+  const g = fx.g, d = fx.dpr;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, el.fx.width, el.fx.height);
+  g.setTransform(d, 0, 0, d, 0, 0);
+  fx.teile = fx.teile.filter((p) => jetzt - p.t0 < p.dauer);
+  for (const p of fx.teile) {
+    const t = Math.max(0, (jetzt - p.t0) / p.dauer);
+    if (p.text) {
+      const [groesse, farbe] = PLUS_ART[p.art] || PLUS_ART[''];
+      g.globalAlpha = 1 - t;
+      g.font = `800 ${groesse}px Archivo, sans-serif`;
+      if ('fontStretch' in g) g.fontStretch = 'semi-condensed';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(50, 25, 6, .85)';
+      const y = p.y - (ruhig.matches ? 0 : 90 * glatt(t));
+      g.strokeText(p.text, p.x, y);
+      g.fillStyle = farbe;
+      g.fillText(p.text, p.x, y);
+    } else {
+      // Brösel: hoch, dann fallen, dabei drehen
+      const a = Math.min(1, t / 0.35), f = Math.max(0, (t - 0.35) / 0.65);
+      const x = p.x + (t < 0.35 ? p.vx * 0.5 * glatt(a) : p.vx * 0.5 + p.vx * 0.5 * f);
+      const y = p.y + (t < 0.35 ? -p.hoch * glatt(a) : -p.hoch + (p.fall + p.hoch) * f * f);
+      g.globalAlpha = t < 0.35 ? 1 : 1 - f;
+      g.save();
+      g.translate(x, y);
+      g.rotate(p.vx * 2 * t * Math.PI / 180);
+      g.fillStyle = p.farbe;
+      g.beginPath();
+      g.ellipse(0, 0, p.w / 2, p.h / 2, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  }
+  g.globalAlpha = 1;
+  if (fx.teile.length) requestAnimationFrame(fxBild);
+  else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, el.fx.width, el.fx.height); fx.laeuft = false; }
 }
 
+function plusZeigen(x, y, text, klasse) {
+  if (fx.teile.length > 160) return;
+  fx.teile.push({ text, art: klasse || '', x: x + (Math.random() - 0.5) * 30, y, t0: performance.now(), dauer: 950 });
+  fxStart();
+}
 function ausgabeZeigen(betrag) {
   const r = el.anzahl.getBoundingClientRect();
   plusZeigen(r.left + r.width / 2, r.bottom + 34, '−' + kurzAb(betrag), 'minus');
@@ -753,27 +820,16 @@ function ausgabeZeigen(betrag) {
 
 const BROESEL = ['#c98a45', '#e7b06a', '#a8652c', '#f1dcb2'];
 function broesel(x, y) {
-  if (el.fx.childElementCount > 130) return;
-  const n = 4 + Math.floor(Math.random() * 3);
+  if (fx.teile.length > 160) return;
+  // weniger Brösel, wenn schon viel herumfliegt
+  const n = fx.teile.length > 80 ? 2 : 4 + Math.floor(Math.random() * 3);
+  const t0 = performance.now();
   for (let i = 0; i < n; i++) {
-    const d = document.createElement('div');
-    d.className = 'broesel';
-    const s = 3 + Math.random() * 5;
-    d.style.width = s + 'px';
-    d.style.height = s * (0.7 + Math.random() * 0.5) + 'px';
-    d.style.background = BROESEL[i % BROESEL.length];
-    d.style.left = x + 'px';
-    d.style.top = y + 'px';
-    el.fx.append(d);
-    const vx = (Math.random() - 0.5) * 220;
-    const hoch = 40 + Math.random() * 70;
-    const fall = 120 + Math.random() * 120;
-    d.animate([
-      { transform: 'translate(0,0) rotate(0)', opacity: 1 },
-      { transform: `translate(${vx * 0.5}px, ${-hoch}px) rotate(${vx}deg)`, opacity: 1, offset: 0.35 },
-      { transform: `translate(${vx}px, ${fall}px) rotate(${vx * 2}deg)`, opacity: 0 },
-    ], { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(.3,.6,.6,1)' }).onfinish = () => d.remove();
+    const w = 3 + Math.random() * 5;
+    fx.teile.push({ x, y, w, h: w * (0.7 + Math.random() * 0.5), farbe: BROESEL[i % BROESEL.length], t0,
+      vx: (Math.random() - 0.5) * 220, hoch: 40 + Math.random() * 70, fall: 120 + Math.random() * 120, dauer: 700 + Math.random() * 300 });
   }
+  fxStart();
 }
 
 function kaufen(p) {
@@ -795,7 +851,7 @@ function kaufen(p) {
 
 // Alle Verbesserungen, die sich ausgehen, die billigsten zuerst
 function leistbareUps() {
-  const frei = AKTIONEN.filter((a) => !S.ups.includes(a.id) && a.frei(S)).sort((a, b) => a.kosten - b.kosten);
+  const frei = freieUps();
   const raus = [];
   let bank = S.bank;
   for (const a of frei) { if (bank < a.kosten) break; bank -= a.kosten; raus.push(a); }
@@ -2175,7 +2231,8 @@ setInterval(() => {
   // Mit dem Server abgleichen: bald, wenn etwas passiert ist oder andere mitspielen, sonst selten
   if (G && !lokal && !abgleichLaeuft && !document.hidden) {
     const andere = G.mitglieder.some((m) => m[2] && !m[3]);
-    if (Date.now() - zuletztAbgleich > (G.ops.length ? 1500 : andere ? 3000 : 15000)) abgleich();
+    // allein und nichts passiert: alle 30 Sekunden reicht (die Produktion rechnet der Server sowieso)
+    if (Date.now() - zuletztAbgleich > (G.ops.length ? 1500 : andere ? 3000 : 30000)) abgleich();
   }
   if (!lokal && !document.hidden && Date.now() - chat.zuletzt > (chat.offen ? 4000 : 60000)) chatLaden();
   if (takte % 12 === 0) {
@@ -2483,6 +2540,11 @@ function allesNeu() {
   rateZeichnen();
 }
 
+// Falls die 3D-Semmel gar nicht startet (Skript fehlt, sehr alter Browser): nach ein paar Sekunden das Bild zeigen
+setTimeout(() => {
+  const i = el.semmel.querySelector('img');
+  if (!el.semmel.classList.contains('drei-d') && !i.getAttribute('src')) i.src = i.dataset.src;
+}, 5000);
 laden();
 gruppeLaden();
 window.SemmelBelag = S.skin;

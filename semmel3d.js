@@ -505,15 +505,21 @@ function gurkerlHautBild() {
 
 const knopf = document.getElementById('semmel');
 
+// Das Ersatzbild der Semmel wird nur geladen, wenn 3D nicht geht (spart den Download)
+function bildZeigen() {
+  const i = knopf && knopf.querySelector('img');
+  if (i && !i.getAttribute('src') && i.dataset.src) i.src = i.dataset.src;
+}
+
 async function semmelStarten() {
-  if (!knopf) return;
+  if (!knopf) return false;
   const canvas = document.createElement('canvas');
   let B;
-  try { B = bühne(canvas); } catch (e) { return; }
-  if (!B) return;
+  try { B = bühne(canvas); } catch (e) { return false; }
+  if (!B) return false;
 
   let bilder;
-  try { bilder = await Promise.all(['assets/tex/oben.webp', 'assets/tex/krume.webp', 'assets/tex/wurst.webp'].map(bildLaden)); } catch (e) { return; }
+  try { bilder = await Promise.all(['assets/tex/oben.webp', 'assets/tex/krume.webp', 'assets/tex/wurst.webp'].map(bildLaden)); } catch (e) { return false; }
   const [bildOben, bildKrume, bildWurst] = bilder;
 
   // Relief aus dem Foto: Hochpass, die hellen Einschnitte liegen tiefer
@@ -781,7 +787,7 @@ async function semmelStarten() {
   let belagTeile = [], belagJetzt = '';
   function belagSetzen(name) {
     if (!BELAEGE[name]) name = 'extrawurst';
-    if (name === belagJetzt) return;
+    if (name === belagJetzt) return false;
     belagJetzt = name;
     for (const t of belagTeile) B.entfernen(t);
     belagTeile = BELAEGE[name]().map(([N, m]) => B.teil(N, m));
@@ -801,7 +807,7 @@ async function semmelStarten() {
   function groesse() {
     const r = knopf.getBoundingClientRect();
     const w = Math.round(r.width), h = Math.round(r.height);
-    if (w === w0 && h === h0 && VP) return;
+    if (w === w0 && h === h0 && VP) return false;
     w0 = w; h0 = h;
     puffer(canvas, w, h, 9e5);
     VP = mal(perspektive(29.5 * Math.PI / 180, w / Math.max(1, h), 2.4, 7), V);
@@ -834,7 +840,7 @@ async function semmelStarten() {
     neigZ += (zielZ - neigZ) * Math.min(1, dt * 6);
   }
   function zeichnen(jetzt) {
-    if (!VP) return;
+    if (!VP) return false;
     const t = jetzt / 1000;
     const kipp = ruhig.matches ? 0 : 0.15 * Math.sin(t * 0.45);
     const sq = Math.max(-0.12, Math.min(0.12, druck));
@@ -844,18 +850,18 @@ async function semmelStarten() {
   }
   const bewegt = () => Math.abs(druckV) > 0.02 || Math.abs(druck) > 0.002 || drall > 0.02 || Math.abs(zielX - neigX) > 0.002 || Math.abs(zielZ - neigZ) > 0.002;
   function frame(jetzt) {
-    if (!sichtbar || document.hidden) { laeuft = false; return; }
+    if (!sichtbar || document.hidden) { laeuft = false; return false; }
     const aktiv = bewegt();
     // ohne Bewegung und mit reduzierter Bewegung: schlafen bis zum nächsten Klick
-    if (ruhig.matches && !aktiv) { bewegen(jetzt); zeichnen(jetzt); laeuft = false; return; }
+    if (ruhig.matches && !aktiv) { bewegen(jetzt); zeichnen(jetzt); laeuft = false; return false; }
     requestAnimationFrame(frame);
-    if (!aktiv && jetzt - zuletztGemalt < 32) return;
+    if (!aktiv && jetzt - zuletztGemalt < 32) return false;
     zuletztGemalt = jetzt;
     bewegen(jetzt);
     zeichnen(jetzt);
   }
   function wecken() {
-    if (laeuft || !sichtbar || document.hidden) return;
+    if (laeuft || !sichtbar || document.hidden) return false;
     laeuft = true;
     zuletzt = performance.now();
     requestAnimationFrame(frame);
@@ -863,15 +869,15 @@ async function semmelStarten() {
   document.addEventListener('visibilitychange', wecken);
   new IntersectionObserver((e) => { sichtbar = e[e.length - 1].isIntersecting; wecken(); }).observe(knopf);
   new ResizeObserver(groesse).observe(knopf);
-  canvas.addEventListener('webglcontextlost', () => { knopf.classList.remove('drei-d'); canvas.remove(); sichtbar = false; });
+  canvas.addEventListener('webglcontextlost', () => { knopf.classList.remove('drei-d'); canvas.remove(); sichtbar = false; bildZeigen(); });
 
   knopf.prepend(canvas);
   knopf.classList.add('drei-d');
   groesse();
   wecken();
+  return true;
 }
-
-semmelStarten();
+semmelStarten().then((ok) => { if (!ok) bildZeigen(); }, bildZeigen);
 
 /* ================= Goldenes Gurkerl ================= */
 
