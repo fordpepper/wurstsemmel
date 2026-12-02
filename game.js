@@ -958,7 +958,12 @@ function goldPruefen() {
   if (Date.now() - goldGesehen > 5000) goldWeiter();
   goldGesehen = Date.now();
   if (goldEl || document.hidden || Date.now() < naechstesGold) return;
+  goldErzeugen(false);
+}
+// admin: das Gurkerl bringt sicher den 777-fachen Mittagsansturm
+function goldErzeugen(admin) {
   const b = document.createElement('button');
+  b._admin = admin;
   b.type = 'button';
   b.className = 'gold';
   b.setAttribute('aria-label', 'Goldenes Gurkerl, schnell anklicken');
@@ -991,9 +996,9 @@ function goldGeklickt(e, b) {
   if (serverRechnet()) {
     // Was das Gurkerl bringt, würfelt der Server; die Antwort kommt gleich
     goldOrt = [x, y];
-    gOp({ t: 'gold' });
+    gOp(b._admin ? { t: 'gold', admin: true } : { t: 'gold' });
     abgleich();
-  } else goldEffekt(Math.random(), x, y);
+  } else goldEffekt(b._admin ? 0.7 : Math.random(), x, y);
   goldWeg(b);
   allesZeichnen();
   stempelPruefen();
@@ -1465,6 +1470,12 @@ $('#form-schild').addEventListener('submit', (e) => {
 });
 
 // Admin: alle offenen Spiele neu laden
+// Admin: ein Goldenes Gurkerl mit 777-fachem Mittagsansturm erscheinen lassen
+$('#btn-admin-gold').addEventListener('click', () => {
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  if (goldEl) goldWeg(goldEl);
+  goldErzeugen(true);
+});
 const neuKnopf = $('#btn-neuladen');
 neuKnopf.addEventListener('click', async () => {
   if (!neuKnopf.classList.contains('scharf')) {

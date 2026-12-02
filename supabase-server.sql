@@ -560,6 +560,7 @@ declare
   v_beitrag double precision := 0;
   zz double precision;
   pruefung boolean := public.pruefung_an();
+  admin_gold boolean;
 begin
   if p_code is null or p_code !~ '^[A-Z0-9]{6}$' then return null; end if;
   if p_geheim is null or char_length(p_geheim) < 32 or char_length(p_geheim) > 128 then raise exception 'Ungültiges Geheimnis'; end if;
@@ -627,9 +628,11 @@ begin
         r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
         st := st || jsonb_build_object('klicks', coalesce((st->>'klicks')::float8, 0) + n, 'klickSemmeln', coalesce((st->>'klickSemmeln')::float8, 0) + wert);
       when 'gold' then
-        if t1 - coalesce((st->>'goldZeit')::float8, 0) >= 25000 * w.oefter or not pruefung then
+        -- Admin-Gurkerl ({"t":"gold","admin":true}): kommt sofort und bringt immer den 777-fachen Mittagsansturm
+        admin_gold := coalesce((op->>'admin')::boolean, false) and public.ist_admin(p_spieler, p_geheim);
+        if admin_gold or t1 - coalesce((st->>'goldZeit')::float8, 0) >= 25000 * w.oefter or not pruefung then
           st := st || jsonb_build_object('goldZeit', t1, 'gold', coalesce((st->>'gold')::float8, 0) + 1);
-          zz := random();
+          zz := case when admin_gold then 0.7 else random() end;
           if zz >= 0.8 and w.basis <= 0 then zz := 0.5; end if;
           if zz < 0.38 then
             wert := least(r.bank * 0.15, w.basis * 900) + 13;
