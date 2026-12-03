@@ -315,6 +315,7 @@ create table if not exists public.staende_mitglieder (
   flappy_guthaben double precision not null default 40,
   flappy_zaehler  double precision not null default 0,
   flappy_gemeldet double precision not null default 0,
+  geschenke       integer not null default 0,
   zuletzt         timestamptz not null default now(),
   primary key (stand, spieler)
 );
@@ -322,6 +323,7 @@ create table if not exists public.staende_mitglieder (
 -- für die Flappy-Bestenliste: wie viele Flügelschläge der Server gezählt hat
 alter table public.staende_mitglieder add column if not exists flappy_zaehler double precision not null default 0;
 alter table public.staende_mitglieder add column if not exists flappy_gemeldet double precision not null default 0;
+alter table public.staende_mitglieder add column if not exists geschenke integer not null default 0;
 alter table public.staende enable row level security;
 alter table public.staende_mitglieder enable row level security;
 revoke all on public.staende, public.staende_mitglieder from anon, authenticated;
@@ -638,7 +640,11 @@ begin
         r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
         st := st || jsonb_build_object('klicks', coalesce((st->>'klicks')::float8, 0) + n, 'klickSemmeln', coalesce((st->>'klickSemmeln')::float8, 0) + wert);
       when 'gold' then
-        admin_gold := coalesce((op->>'admin')::boolean, false) and public.ist_admin(p_spieler, p_geheim);
+        admin_gold := false;
+        if coalesce((op->>'admin')::boolean, false) then
+          update public.staende_mitglieder set geschenke = geschenke - 1 where stand = r.id and spieler = p_spieler and geschenke > 0;
+          admin_gold := found or public.ist_admin(p_spieler, p_geheim);
+        end if;
         if admin_gold or t1 - coalesce((st->>'goldZeit')::float8, 0) >= 25000 * w.oefter or not pruefung then
           st := st || jsonb_build_object('goldZeit', t1, 'gold', coalesce((st->>'gold')::float8, 0) + 1);
           zz := case when admin_gold then 0.7 else random() end;
@@ -775,6 +781,7 @@ begin
     'klick', (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', t1)) * public.ws_buff(st, 'klick', t1),
     'stand', case when r.version <> coalesce(p_version, -1) or jsonb_array_length(abgelehnt) > 0 then st else null end,
     'abgelehnt', abgelehnt,
+    'geschenk', (select x.geschenke from public.staende_mitglieder x where x.stand = r.id and x.spieler = p_spieler),
     'mitglieder', (select coalesce(jsonb_agg(jsonb_build_array(x.name, x.beitrag, x.zuletzt > now() - interval '20 seconds', x.spieler = p_spieler) order by x.beitrag desc), '[]'::jsonb)
                    from public.staende_mitglieder x where x.stand = r.id)
   );
@@ -1332,4 +1339,24 @@ end;
 $$;
 revoke all on function public.flappy_melden(uuid, text, text, integer) from public;
 grant execute on function public.flappy_melden(uuid, text, text, integer) to anon, authenticated;
+
+/* ---------- Admin: jemandem ein besonderes Gurkerl schicken ---------- */
+-- p_ziel: der Stand aus der Bestenliste; bei einer Gruppe bekommen es alle außer dem Admin selbst
+create or replace function public.admin_geschenk(p_id uuid, p_geheim text, p_ziel uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  n integer;
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  update public.staende_mitglieder set geschenke = least(geschenke + 1, 20) where stand = p_ziel and spieler <> p_id;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.admin_geschenk(uuid, text, uuid) from public;
+grant execute on function public.admin_geschenk(uuid, text, uuid) to anon, authenticated;
 

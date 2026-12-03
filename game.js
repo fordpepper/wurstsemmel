@@ -794,6 +794,15 @@ async function flappyMelden(punkte) {
     return r;
   } catch (e) { return null; }
 }
+async function geschenkSchicken(z, knopf) {
+  knopf.disabled = true;
+  try {
+    const n = await rpc('admin_geschenk', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_ziel: z.id }).then(antwort);
+    knopf.textContent = n ? '✓' : '–';
+    meldung(n ? `<b>Unterwegs zu ${esc(z.name)}.</b> Erscheint beim nächsten Abgleich, spätestens in anderthalb Minuten.` : '<b>Da ist niemand, der es bekommen kann.</b>');
+  } catch (e) { knopf.textContent = '!'; }
+  setTimeout(() => { knopf.textContent = '777'; knopf.disabled = false; }, 2500);
+}
 let flappyLaedt = false;
 function flappyOeffnen() {
   if (!aktiv || flappyLaedt) return;
@@ -1407,6 +1416,12 @@ async function besteLaden() {
           td.append(s1);
         }
         if (!ichs) {
+          const g = document.createElement('button');
+          g.type = 'button';
+          g.className = 'loeschen schild';
+          g.textContent = '777';
+          g.addEventListener('click', () => geschenkSchicken(z, g));
+          td.append(g);
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'loeschen';
@@ -1795,6 +1810,8 @@ function standUebernehmen(d, gesendet) {
 
   // Goldene Gurkerl: was der Server gewürfelt hat
   for (const e of d.gold || []) goldZeigen(e);
+  // vom Admin geschickt: das Gurkerl erscheint, bis es erwischt wurde
+  if (d.geschenk > 0 && !(goldEl && goldEl._admin) && !document.hidden) { if (goldEl) goldWeg(goldEl); goldErzeugen(true); }
   const zurueck = (d.abgelehnt || []).filter((i) => { const o = gesendet[i]; return o && (o.t === 'kauf' || o.t === 'up'); });
   if (zurueck.length) {
     meldung(G.allein ? '<b>Kauf hat nicht geklappt.</b> Dafür haben die Semmeln doch nicht gereicht.' : '<b>Hat nicht geklappt.</b> Jemand aus der Gruppe hat die Semmeln gerade ausgegeben.');
