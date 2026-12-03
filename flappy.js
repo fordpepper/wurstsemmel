@@ -34,7 +34,7 @@ const bild = new Image();
 bild.src = 'assets/semmel-klein.webp';
 
 let api = null;
-let zustand = 'bereit', y = 0, vy = 0, weite = 0, punkte = 0, verdient = 0, auszeit = 0, wuerstel = [], plusse = [];
+let zustand = 'bereit', y = 0, vy = 0, weite = 0, punkte = 0, verdient = 0, auszeit = 0, wuerstel = [], plusse = [], platz = '';
 let laeuft = false, zuletzt = 0, rest = 0;
 
 // Hintergrund einmal malen: helles Schneidbrett mit Maserung
@@ -58,7 +58,7 @@ hg.width = B; hg.height = H;
 })();
 
 function neu() {
-  zustand = 'bereit'; y = H * 0.42; vy = 0; weite = 0; punkte = 0; verdient = 0; wuerstel = []; plusse = [];
+  zustand = 'bereit'; y = H * 0.42; vy = 0; weite = 0; punkte = 0; verdient = 0; wuerstel = []; plusse = []; platz = '';
 }
 
 function wurstDazu(x) {
@@ -88,6 +88,11 @@ function aus() {
   auszeit = performance.now() + 850;
   api.ton('platsch');
   if (punkte > api.rekord()) api.rekordSetzen(punkte);
+  // für die Bestenliste: nur wenn es ein neuer Rekord am Server sein könnte
+  if (punkte > 0 && api.melden) {
+    const lauf = punkte;
+    api.melden(punkte).then((r) => { if (r && r.platz && zustand === 'aus' && punkte === lauf) platz = r.rekord > lauf ? `Dein Rekord ${r.rekord}: Platz ${r.platz}` : `Platz ${r.platz} in der Bestenliste`; });
+  }
 }
 
 function schritt(dt) {
@@ -192,6 +197,7 @@ function malen() {
     text('Aus!', B / 2, H * 0.3, 44);
     text(`${punkte} Würstel geschafft, Rekord ${api.rekord()}`, B / 2, H * 0.38, 18);
     text(`+${api.kurz(verdient)} Wurstsemmeln`, B / 2, H * 0.44, 20);
+    if (platz) text(platz, B / 2, H * 0.5, 18);
     if (performance.now() >= auszeit) text('Nochmal: Leertaste oder Klick', B / 2, H * 0.62, 18);
   }
 }

@@ -43,4 +43,4 @@ Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Der Br
 
 ## Technik
 
-HTML, CSS und JavaScript ohne Framework und ohne Build-Schritt. `semmel3d.js` zeichnet Semmel und Goldenes Gurkerl mit WebGL (nur solange sichtbar, höchstens 30 Bilder pro Sekunde); ohne WebGL zeigt das Spiel ein Bild. `ton.js` erzeugt Musik und Geräusche mit der Web Audio API. Schriften: Archivo und Source Serif 4 (SIL Open Font License), auf die gebrauchten Zeichen verkleinert, in `fonts/`. Fotos von Wikimedia Commons, Details in `credits.js`. Icons von Lucide (ISC, siehe `LICENSE-lucide.txt`).
+HTML, CSS und JavaScript ohne Framework und ohne Build-Schritt. `semmel3d.js` zeichnet Semmel und Goldenes Gurkerl mit WebGL (nur solange sichtbar, in Ruhe 20 Bilder pro Sekunde); ohne WebGL zeigt das Spiel ein Bild. `ton.js` erzeugt Musik und Geräusche mit der Web Audio API. Schriften: Archivo und Source Serif 4 (SIL Open Font License), auf die gebrauchten Zeichen verkleinert, in `fonts/`. Fotos von Wikimedia Commons, Details in `credits.js`. Icons von Lucide (ISC, siehe `LICENSE-lucide.txt`).

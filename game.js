@@ -284,11 +284,15 @@ function speichern() {
   } catch (e) { /* voll oder gesperrt */ }
 }
 // Merken, was passiert ist, damit der Server es nachrechnen kann. est: was der Browser dafür schon anzeigt.
+// Klicks merken sich, wann sie passiert sind und welche Gurkerl-Wirkung galt: der Server rechnet sie zu diesem Zeitpunkt
+const MIT_ZEIT = ['klick', 'flappy', 'fang'];
 function gOp(op) {
   if (!G || lokal) return;
+  if (MIT_ZEIT.includes(op.t)) { op.w0 = op.w1 = Date.now(); op.b = buffMal('klick') + '|' + buffMal('prod'); }
+  if (!G.ops.length) G.ersteOp = Date.now();
   const l = G.ops[G.ops.length - 1];
-  if (l && l.t === op.t && !op.neu && (op.t === 'klick' || op.t === 'flappy' || op.t === 'fang')) {
-    l.n += op.n; l.est += op.est;
+  if (l && l.t === op.t && !op.neu && MIT_ZEIT.includes(op.t) && l.b === op.b) {
+    l.n += op.n; l.est += op.est; l.w1 = op.w1;
     if (op.t1) l.t1 = op.t1;
     return;
   }
@@ -778,6 +782,18 @@ function mehrfachKlick(n) {
   zaehlerZeichnen();
   return w;
 }
+// Flappy-Bestenliste: erst die Flügelschläge zum Server, dann den Lauf melden (nur wenn er den Rekord dort schlagen kann)
+let flappyServerRekord = 0;
+async function flappyMelden(punkte) {
+  if (lokal || gesperrt || punkte <= flappyServerRekord) return null;
+  try {
+    while (abgleichLaeuft) await new Promise((r) => setTimeout(r, 100));
+    await abgleich();
+    const r = await rpc('flappy_melden', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_name: S.spieler.name, p_punkte: punkte }).then(antwort);
+    if (r && r.rekord) flappyServerRekord = r.rekord;
+    return r;
+  } catch (e) { return null; }
+}
 let flappyLaedt = false;
 function flappyOeffnen() {
   if (!aktiv || flappyLaedt) return;
@@ -786,6 +802,7 @@ function flappyOeffnen() {
     ton: (n) => Ton[n](),
     rekord: () => S.flappy,
     rekordSetzen: (n) => { S.flappy = n; speichern(); },
+    melden: flappyMelden,
   };
   if (window.Flappy) { window.Flappy.oeffnen(api); return; }
   flappyLaedt = true;
@@ -960,7 +977,6 @@ function goldPruefen() {
   if (goldEl || document.hidden || Date.now() < naechstesGold) return;
   goldErzeugen(false);
 }
-// admin: das Gurkerl bringt sicher den 777-fachen Mittagsansturm
 function goldErzeugen(admin) {
   const b = document.createElement('button');
   b._admin = admin;
@@ -1470,11 +1486,23 @@ $('#form-schild').addEventListener('submit', (e) => {
 });
 
 // Admin: alle offenen Spiele neu laden
-// Admin: ein Goldenes Gurkerl mit 777-fachem Mittagsansturm erscheinen lassen
-$('#btn-admin-gold').addEventListener('click', () => {
+function sonderGold() {
+  if (!istAdmin) return;
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   if (goldEl) goldWeg(goldEl);
   goldErzeugen(true);
+}
+let sonderTasten = '';
+document.addEventListener('keydown', (e) => {
+  if (!istAdmin || e.target.closest('input, textarea')) return;
+  sonderTasten = (sonderTasten + e.key).slice(-3);
+  if (sonderTasten === '777') { sonderTasten = ''; sonderGold(); }
+});
+let sonderTipps = [];
+$('#admin-bereich h3').addEventListener('click', () => {
+  const t = Date.now();
+  sonderTipps = sonderTipps.filter((x) => t - x < 1200).concat(t);
+  if (sonderTipps.length >= 3) { sonderTipps = []; sonderGold(); }
 });
 const neuKnopf = $('#btn-neuladen');
 neuKnopf.addEventListener('click', async () => {
@@ -1635,7 +1663,10 @@ function zumSenden(ops) {
     for (const k of GRUPPEN_FELDER) s[k] = S[k];
     return [{ t: 'setzen', s }];
   }
-  return ops.map(({ est, neu, t0, t1, ...o }) => (o.t === 'klick' ? { ...o, d: o.n > 1 ? (t1 - t0) / 1000 * o.n / (o.n - 1) : 1 } : o));
+  return ops.map(({ est, neu, t0, t1, w0, w1, b, ...o }) => {
+    if (w0) o.z = Math.round((w0 + w1) / 2 - uhrVersatz);
+    return o.t === 'klick' ? { ...o, d: o.n > 1 ? (t1 - t0) / 1000 * o.n / (o.n - 1) : 1 } : o;
+  });
 }
 function mitbringen() {
   const s = { bank: S.bank, lauf: S.lauf, alle: S.alle };
@@ -1692,6 +1723,7 @@ const buffName = (art) => (art === 'prod' ? 'Gurkerl-Rausch' : art === 'klick' ?
   : (PRODUZENTEN[Number(art.slice(1))] || PRODUZENTEN[0]).name.split(' ')[0] + ' im Schwung');
 
 let neuladenSeit = null;
+let uhrVersatz = 0; // Gerät minus Server, in ms
 function standUebernehmen(d, gesendet) {
   G.id = d.id;
   G.name = d.name || G.name;
@@ -1751,6 +1783,7 @@ function standUebernehmen(d, gesendet) {
   for (const k of ['klicks', 'klickSemmeln', 'gold', 'gefangen', 'spielzeit']) if (d.zahlen && typeof d.zahlen[k] === 'number') S[k] = d.zahlen[k] + offen[k];
   // Uhr des Servers und des Geräts können ein paar Sekunden auseinander liegen
   const versatz = Date.now() - (d.jetzt || Date.now());
+  uhrVersatz = versatz;
   S.buffs = (d.buffs || []).map((b) => ({ art: b.art, mal: b.mal, bis: b.bis + versatz, dauer: b.dauer, name: buffName(b.art) }));
   zuletzt = Date.now();
   berechnen();
@@ -2475,14 +2508,15 @@ setInterval(() => {
   rateZeichnen();
   goldPruefen();
   if (tippQuelle) tippZeichnen();
-  // Mit dem Server abgleichen: bald, wenn etwas passiert ist oder andere mitspielen, sonst selten
+  // Mit dem Server abgleichen, so selten wie möglich (spart Daten und Akku): die Produktion rechnet der Server sowieso,
+  // Klicks sammeln sich und gehen gebündelt hinaus. Öfter nur, wenn andere aus der Gruppe gerade mitspielen.
   if (G && !lokal && !abgleichLaeuft && !document.hidden) {
     const andere = G.mitglieder.some((m) => m[2] && !m[3]);
-    // allein und nichts passiert: alle 30 Sekunden reicht (die Produktion rechnet der Server sowieso)
-    if (Date.now() - zuletztAbgleich > (G.ops.length ? 1500 : andere ? 3000 : 30000)) abgleich();
+    const seit = Date.now() - zuletztAbgleich;
+    if (andere ? seit > 6000 : G.ops.length ? Date.now() - G.ersteOp > 8000 && seit > 4000 : seit > 90000) abgleich();
   }
-  // offen: der sichtbare Kanal alle 4 s; zu: abwechselnd „alle“ und die Gruppe einmal pro Minute (für @-Erwähnungen)
-  if (!lokal && !document.hidden && Date.now() - chat.zuletzt > (chat.offen ? 4000 : 60000)) {
+  // offen: der sichtbare Kanal alle 6 s; zu: abwechselnd „alle“ und die Gruppe alle 2 Minuten (für @-Erwähnungen)
+  if (!lokal && !document.hidden && Date.now() - chat.zuletzt > (chat.offen ? 6000 : 120000)) {
     chatLaden(chat.offen ? chat.kanal : inGruppe() && (chat.wechsel = !chat.wechsel) ? 'gruppe' : 'alle');
   }
   if (takte % 12 === 0) {
@@ -2654,7 +2688,39 @@ $('.zaehler').addEventListener('click', () => {
 $('#btn-stempel').addEventListener('click', () => { stempelkarteZeichnen(); $('#dlg-stempel').showModal(); });
 $('#btn-statistik').addEventListener('click', () => { statistikZeichnen(); $('#dlg-statistik').showModal(); });
 $('#btn-belag').addEventListener('click', () => { belaegePruefen(); belaegeZeichnen(); $('#dlg-belag').showModal(); });
-$('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); besteLaden(); });
+$('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); besteListe === 'flappy' ? flappyBesteLaden() : besteLaden(); });
+
+// Bestenliste: Wurstsemmeln oder Flappy Wurstsemmel
+let besteListe = 'semmeln';
+document.querySelectorAll('.beste-tabs button').forEach((b) => b.addEventListener('click', () => {
+  besteListe = b.dataset.liste;
+  document.querySelectorAll('.beste-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('#semmel-wrap').hidden = besteListe !== 'semmeln';
+  $('#flappy-wrap').hidden = besteListe !== 'flappy';
+  if (besteListe === 'flappy') flappyBesteLaden(); else besteLaden();
+}));
+async function flappyBesteLaden() {
+  const status = $('#beste-status'), tb = $('#flappy-beste');
+  status.textContent = 'Wird geladen …';
+  try {
+    const r = await lb('flappy_oeffentlich?select=name,punkte&order=punkte.desc,zeit.asc&limit=50');
+    if (!r.ok) throw new Error(r.status);
+    const liste = await r.json();
+    tb.textContent = '';
+    liste.forEach((z, i) => {
+      const tr = document.createElement('tr');
+      if (z.name === S.spieler.name) tr.className = 'ich';
+      tr.innerHTML = '<td></td><td><span class="wer"></span></td><td class="zahl"></td>';
+      tr.children[0].textContent = i + 1;
+      tr.children[1].firstChild.textContent = z.name;
+      tr.children[2].textContent = nf0.format(z.punkte);
+      tb.append(tr);
+    });
+    status.textContent = liste.length
+      ? 'Wie viele Würstel jemand bei Flappy Wurstsemmel geschafft hat. Rechtsklick auf die Semmel, am Handy lange drücken.'
+      : 'Noch niemand drin. Rechtsklick auf die Semmel (am Handy lange drücken) und los.';
+  } catch (e) { status.textContent = 'Die Flappy-Bestenliste ist gerade nicht erreichbar.'; }
+}
 
 function nameDialog() {
   $('#feld-name').value = S.spieler.name;

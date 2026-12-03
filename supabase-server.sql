@@ -313,10 +313,15 @@ create table if not exists public.staende_mitglieder (
   beitrag         double precision not null default 0,
   klick_guthaben  double precision not null default 200,
   flappy_guthaben double precision not null default 40,
+  flappy_zaehler  double precision not null default 0,
+  flappy_gemeldet double precision not null default 0,
   zuletzt         timestamptz not null default now(),
   primary key (stand, spieler)
 );
 
+-- für die Flappy-Bestenliste: wie viele Flügelschläge der Server gezählt hat
+alter table public.staende_mitglieder add column if not exists flappy_zaehler double precision not null default 0;
+alter table public.staende_mitglieder add column if not exists flappy_gemeldet double precision not null default 0;
 alter table public.staende enable row level security;
 alter table public.staende_mitglieder enable row level security;
 revoke all on public.staende, public.staende_mitglieder from anon, authenticated;
@@ -561,6 +566,8 @@ declare
   zz double precision;
   pruefung boolean := public.pruefung_an();
   admin_gold boolean;
+  tz double precision;
+  v_flaps double precision := 0;
 begin
   if p_code is null or p_code !~ '^[A-Z0-9]{6}$' then return null; end if;
   if p_geheim is null or char_length(p_geheim) < 32 or char_length(p_geheim) > 128 then raise exception 'Ungültiges Geheimnis'; end if;
@@ -613,11 +620,14 @@ begin
 
   for op in select * from jsonb_array_elements(p_ops) loop
     begin
-      kw := (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', t1)) * public.ws_buff(st, 'klick', t1);
+      -- Klicks zählen mit den Gurkerl-Wirkungen, die galten, als geklickt wurde (z: Zeitpunkt am Server, höchstens 2 Minuten zurück).
+      -- Sonst gingen Klicks aus den letzten Sekunden eines Mittagsansturms verloren, wenn sie erst danach ankommen.
+      tz := case when op ? 'z' then least(t1, greatest(t1 - 120000, coalesce((op->>'z')::float8, t1))) else t1 end;
+      kw := (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', tz)) * public.ws_buff(st, 'klick', tz);
       case op->>'t'
       when 'klick', 'flappy' then
         n := greatest(0, floor(coalesce((op->>'n')::float8, 0)));
-        if op->>'t' = 'klick' then n := floor(least(n, kg)); kg := kg - n; else n := floor(least(n, fg)); fg := fg - n; n := n * 10; end if;
+        if op->>'t' = 'klick' then n := floor(least(n, kg)); kg := kg - n; else n := floor(least(n, fg)); fg := fg - n; v_flaps := v_flaps + n; n := n * 10; end if;
         wert := n * kw;
         -- Tempo: je schneller hintereinander geklickt wird, desto mehr bringt ein Klick (bis ×2,5 ab 12 Klicks pro Sekunde).
         -- d = Dauer der Klickfolge in Sekunden; schneller als 20 pro Sekunde zählt nicht.
@@ -628,7 +638,6 @@ begin
         r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
         st := st || jsonb_build_object('klicks', coalesce((st->>'klicks')::float8, 0) + n, 'klickSemmeln', coalesce((st->>'klickSemmeln')::float8, 0) + wert);
       when 'gold' then
-        -- Admin-Gurkerl ({"t":"gold","admin":true}): kommt sofort und bringt immer den 777-fachen Mittagsansturm
         admin_gold := coalesce((op->>'admin')::boolean, false) and public.ist_admin(p_spieler, p_geheim);
         if admin_gold or t1 - coalesce((st->>'goldZeit')::float8, 0) >= 25000 * w.oefter or not pruefung then
           st := st || jsonb_build_object('goldZeit', t1, 'gold', coalesce((st->>'gold')::float8, 0) + 1);
@@ -738,8 +747,8 @@ begin
     idx := idx + 1;
   end loop;
 
-  -- abgelaufene Wirkungen weg, Stempel vergeben
-  st := jsonb_set(st, '{buffs}', coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(st->'buffs', '[]'::jsonb)) x where (x->>'bis')::float8 > t1), '[]'::jsonb));
+  -- abgelaufene Wirkungen weg (noch 2 Minuten aufheben, für Klicks, die spät ankommen), Stempel vergeben
+  st := jsonb_set(st, '{buffs}', coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(st->'buffs', '[]'::jsonb)) x where (x->>'bis')::float8 > t1 - 120000), '[]'::jsonb));
   b := public.ws_stempel(st, r.alle, w.basis);
   if b <> coalesce(st->'stempel', '[]'::jsonb) then
     st := jsonb_set(st, '{stempel}', b);
@@ -754,7 +763,7 @@ begin
    where id = r.id;
   update public.staende_mitglieder
      set name = left(coalesce(nullif(btrim(p_name), ''), '?'), 24), beitrag = staende_mitglieder.beitrag + v_beitrag,
-         klick_guthaben = kg, flappy_guthaben = fg, zuletzt = now()
+         klick_guthaben = kg, flappy_guthaben = fg, flappy_zaehler = staende_mitglieder.flappy_zaehler + v_flaps, zuletzt = now()
    where stand = r.id and spieler = p_spieler;
 
   return jsonb_build_object(
@@ -1268,3 +1277,59 @@ end;
 $$;
 revoke all on function public.admin_schild_weg(uuid, text, bigint) from public;
 grant execute on function public.admin_schild_weg(uuid, text, bigint) to anon, authenticated;
+
+/* ---------- Flappy Wurstsemmel: Bestenliste ---------- */
+-- Ein Rekord zählt nur, wenn der Server seit der letzten Meldung mindestens so viele Flügelschläge gezählt hat,
+-- wie Würstel geschafft wurden (jedes Würstel braucht mindestens einen).
+create table if not exists public.flappy_rekorde (
+  spieler uuid primary key,
+  name    text not null,
+  punkte  integer not null check (punkte > 0),
+  zeit    timestamptz not null default now()
+);
+alter table public.flappy_rekorde enable row level security;
+revoke all on public.flappy_rekorde from anon, authenticated;
+
+create or replace view public.flappy_oeffentlich as
+  select f.name, f.punkte, f.zeit from public.flappy_rekorde f
+  where f.spieler not in (select spieler from public.gesperrt);
+revoke all on public.flappy_oeffentlich from anon, authenticated;
+grant select on public.flappy_oeffentlich to anon, authenticated;
+
+-- Gibt den eigenen Rekord und den Platz zurück: {"was": "ok" | "zu_wenig" | ..., "rekord": n, "platz": n}
+create or replace function public.flappy_melden(p_spieler uuid, p_geheim text, p_name text, p_punkte integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  frei double precision;
+  n text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  was text := 'ok';
+  r integer;
+begin
+  if not exists (select 1 from public.staende_mitglieder where spieler = p_spieler and geheim_hash = h) then
+    return jsonb_build_object('was', 'unbekannt');
+  end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return jsonb_build_object('was', 'gesperrt'); end if;
+  if n !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._-]{2,24}$' then n := '?'; end if;
+  select sum(flappy_zaehler - flappy_gemeldet) into frei from public.staende_mitglieder where spieler = p_spieler;
+  if p_punkte is null or p_punkte < 1 or p_punkte > 100000 then was := 'ungueltig';
+  elsif p_punkte > coalesce(frei, 0) and public.pruefung_an() then was := 'zu_wenig';
+  else
+    update public.staende_mitglieder set flappy_gemeldet = flappy_zaehler where spieler = p_spieler;
+    insert into public.flappy_rekorde (spieler, name, punkte) values (p_spieler, n, p_punkte)
+      on conflict (spieler) do update set name = excluded.name,
+        punkte = greatest(flappy_rekorde.punkte, excluded.punkte),
+        zeit = case when excluded.punkte > flappy_rekorde.punkte then now() else flappy_rekorde.zeit end;
+  end if;
+  select punkte into r from public.flappy_rekorde where spieler = p_spieler;
+  return jsonb_build_object('was', was, 'rekord', r,
+    'platz', case when r is null then null else 1 + (select count(*) from public.flappy_oeffentlich o where o.punkte > r) end);
+end;
+$$;
+revoke all on function public.flappy_melden(uuid, text, text, integer) from public;
+grant execute on function public.flappy_melden(uuid, text, text, integer) to anon, authenticated;
+

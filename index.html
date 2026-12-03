@@ -197,8 +197,18 @@
     <h2 id="beste-titel">Bestenliste</h2>
     <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
   </div>
+  <div class="beste-tabs" role="tablist" aria-label="Liste">
+    <button type="button" role="tab" data-liste="semmeln" aria-selected="true">Wurstsemmeln</button>
+    <button type="button" role="tab" data-liste="flappy" aria-selected="false">Flappy Wurstsemmel</button>
+  </div>
   <p class="karte-hinweis" id="beste-status">Wird geladen …</p>
-  <div class="beste-wrap">
+  <div class="beste-wrap" id="flappy-wrap" hidden>
+    <table class="beste">
+      <thead><tr><th scope="col">Platz</th><th scope="col">Name</th><th scope="col" class="zahl">Würstel</th></tr></thead>
+      <tbody id="flappy-beste"></tbody>
+    </table>
+  </div>
+  <div class="beste-wrap" id="semmel-wrap">
     <table class="beste">
       <thead><tr><th scope="col">Platz</th><th scope="col">Name</th><th scope="col" class="zahl">Je gemacht</th><th scope="col" class="zahl" title="Was der Betrieb gerade pro Sekunde macht, ohne Klicks. Nach dem Neu-Aufsperren wieder klein.">Betrieb pro Sek.</th><th scope="col" id="beste-admin-kopf" hidden><span class="sr">Verwalten</span></th></tr></thead>
       <tbody id="beste"></tbody>
@@ -212,13 +222,9 @@
     <label class="umschalter"><input type="checkbox" id="opt-pruefung"><span>Schummel-Schutz</span></label>
     <p class="karte-klein" id="admin-meldung" role="status">Ist er an, rechnet der Server jeden Stand selbst nach. Löschen sperrt den Spieler auch.</p>
     <div class="reihe">
-      <button type="button" class="aktion-knopf" id="btn-admin-gold">777× Gurkerl</button>
-    </div>
-    <p class="karte-klein">Lässt bei dir sofort ein Goldenes Gurkerl erscheinen. Wer es erwischt, bekommt den Mittagsansturm: 13 Sekunden lang zählt jeder Klick 777-fach.</p>
-    <div class="reihe">
       <button type="button" class="aktion-knopf" id="btn-neuladen">Alle Spiele neu laden</button>
     </div>
-    <p class="karte-klein">Lädt bei allen, die gerade spielen, die Seite neu, zum Beispiel nach einem Update. Dauert bis zu 15 Sekunden.</p>
+    <p class="karte-klein">Lädt bei allen, die gerade spielen, die Seite neu, zum Beispiel nach einem Update. Dauert bis zu anderthalb Minuten.</p>
     <div class="reihe">
       <button type="button" class="aktion-knopf" id="btn-feedback-lesen">Feedback lesen</button>
     </div>

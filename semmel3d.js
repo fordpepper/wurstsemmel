@@ -865,7 +865,8 @@ async function semmelStarten() {
     // ohne Bewegung und mit reduzierter Bewegung: schlafen bis zum nächsten Klick
     if (ruhig.matches && !aktiv) { bewegen(jetzt); zeichnen(jetzt); laeuft = false; return false; }
     requestAnimationFrame(frame);
-    if (!aktiv && jetzt - zuletztGemalt < 32) return false;
+    // in Ruhe dreht sie sich langsam: 20 Bilder pro Sekunde reichen und schonen den Akku
+    if (!aktiv && jetzt - zuletztGemalt < 50) return false;
     zuletztGemalt = jetzt;
     bewegen(jetzt);
     zeichnen(jetzt);

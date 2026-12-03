@@ -512,9 +512,9 @@ p { margin: 0; }
   box-shadow: 0 0 0 1px rgba(84, 46, 14, .25), 0 20px 50px rgba(40, 20, 4, .45);
 }
 .chat-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.chat-tabs { display: flex; gap: 2px; padding: 2px; background: var(--mulde); border-radius: 8px; box-shadow: inset 0 1px 2px rgba(70, 35, 8, .2); }
-.chat-tabs button { height: 30px; padding: 0 14px; font-weight: 650; font-size: 14px; color: var(--matt); background: none; border: 0; border-radius: 6px; }
-.chat-tabs button[aria-selected="true"] { color: var(--tinte); background: var(--brett-hell); box-shadow: 0 1px 2px rgba(70, 35, 8, .3); }
+.chat-tabs, .beste-tabs { display: flex; gap: 2px; padding: 2px; background: var(--mulde); border-radius: 8px; box-shadow: inset 0 1px 2px rgba(70, 35, 8, .2); }
+.chat-tabs button, .beste-tabs button { height: 30px; padding: 0 14px; font-weight: 650; font-size: 14px; color: var(--matt); background: none; border: 0; border-radius: 6px; }
+.chat-tabs button[aria-selected="true"], .beste-tabs button[aria-selected="true"] { color: var(--tinte); background: var(--brett-hell); box-shadow: 0 1px 2px rgba(70, 35, 8, .3); }
 .chat-liste {
   list-style: none;
   margin: 0;
@@ -1104,3 +1104,6 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 .eigene-schilder .marke { font-size: 13px; }
 .schild-neu { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .schild-neu .aktion-knopf { height: 42px; }
+
+/* ---------- Bestenliste: Wurstsemmeln oder Flappy ---------- */
+.beste-tabs { display: inline-flex; margin-top: 4px; }
