@@ -357,6 +357,75 @@ alter table public.gesperrt enable row level security;
 alter table public.einstellungen enable row level security;
 revoke all on public.gesperrt, public.einstellungen from anon, authenticated;
 
+/* ---------- Protokoll (nur für Admins) ---------- */
+-- pro Spieler und Stunde zusammengezählt, was am Server ankam; dazu einzelne Ereignisse.
+-- Wird nach 30 Tagen gelöscht. Auffälligkeiten berechnet ws_gruende.
+create table if not exists public.protokoll_stunden (
+  spieler        uuid not null,
+  stunde         timestamptz not null,
+  name           text not null default '?',
+  anfragen       integer not null default 0,
+  klicks         double precision not null default 0,
+  klicks_gekappt double precision not null default 0,
+  flaps          double precision not null default 0,
+  flaps_gekappt  double precision not null default 0,
+  gold           integer not null default 0,
+  gold_abgelehnt integer not null default 0,
+  kaeufe         integer not null default 0,
+  abgelehnt      integer not null default 0,
+  semmeln        double precision not null default 0,
+  primary key (spieler, stunde)
+);
+create table if not exists public.protokoll (
+  id       bigserial primary key,
+  zeit     timestamptz not null default now(),
+  spieler  uuid not null,
+  name     text not null default '?',
+  art      text not null,
+  text     text not null default '',
+  verdacht boolean not null default false
+);
+create index if not exists protokoll_spieler on public.protokoll (spieler, zeit desc);
+-- „Geprüft“: was davor war, zählt nicht mehr als auffällig
+create table if not exists public.protokoll_geprueft (spieler uuid primary key, bis timestamptz not null default now());
+alter table public.protokoll_stunden enable row level security;
+alter table public.protokoll enable row level security;
+alter table public.protokoll_geprueft enable row level security;
+revoke all on public.protokoll_stunden, public.protokoll, public.protokoll_geprueft from anon, authenticated;
+
+create or replace function public.ws_log(p_spieler uuid, p_name text, p_art text, p_text text, p_verdacht boolean)
+returns void
+language sql
+security definer
+set search_path = public, extensions
+as $$
+  insert into public.protokoll (spieler, name, art, text, verdacht)
+  values (p_spieler, left(coalesce(nullif(btrim(p_name), ''), '?'), 24), p_art, left(coalesce(p_text, ''), 300), coalesce(p_verdacht, false));
+$$;
+revoke all on function public.ws_log(uuid, text, text, text, boolean) from public, anon, authenticated;
+
+-- Warum jemand auffällt (seit der letzten Prüfung durch den Admin), als Liste von Sätzen
+create or replace function public.ws_gruende(p uuid)
+returns jsonb
+language sql stable
+security definer
+set search_path = public, extensions
+as $$
+  with ab as (select greatest(now() - interval '30 days', coalesce((select g.bis from public.protokoll_geprueft g where g.spieler = p), '-infinity'::timestamptz)) bis),
+  s as (select x.* from public.protokoll_stunden x, ab where x.spieler = p and x.stunde >= ab.bis)
+  select coalesce(jsonb_agg(z.g), '[]'::jsonb) from (
+    select 'Klickt schneller als erlaubt: ' || sum(klicks_gekappt)::bigint || ' Klicks abgewiesen (Autoklicker?)' g from s having sum(klicks_gekappt) > 300
+    union all select 'Über 25.000 Klicks in einer Stunde (' || max(klicks)::bigint || ')' from s having max(klicks) > 25000
+    union all select 'Klickt fast rund um die Uhr: in ' || count(*) || ' der letzten 24 Stunden' from s where stunde > now() - interval '24 hours' and klicks > 100 having count(*) >= 18
+    union all select sum(abgelehnt) || ' abgelehnte Aktionen (verändertes Spiel?)' from s having sum(abgelehnt) > 30
+    union all select 'Flappy schneller als möglich: ' || sum(flaps_gekappt)::bigint || ' Flügelschläge abgewiesen' from s having sum(flaps_gekappt) > 100
+    union all select sum(gold_abgelehnt) || '× ein Gurkerl gemeldet, das es nicht geben konnte' from s having sum(gold_abgelehnt) > 3
+    union all select e.text || case when count(*) > 1 then ' (' || count(*) || '×)' else '' end
+      from public.protokoll e, ab where e.spieler = p and e.verdacht and e.zeit >= ab.bis group by e.text
+  ) z;
+$$;
+revoke all on function public.ws_gruende(uuid) from public, anon, authenticated;
+
 create or replace function public.pruefung_an()
 returns boolean
 language sql stable
@@ -532,6 +601,13 @@ begin
   if g is null then return 'vergeben'; end if;
   insert into public.staende_mitglieder (stand, spieler, geheim_hash, name)
     values (g, p_spieler, encode(digest(p_geheim, 'sha256'), 'hex'), left(coalesce(p_name, '?'), 24));
+  if p_gruppe is null then
+    perform public.ws_log(p_spieler, n, 'angelegt',
+      case when ok then 'Stand angelegt' || case when alle > 0 then ', mitgebracht: ' || trim(to_char(alle, '9.99EEEE')) || ' Semmeln' else '' end
+      else 'Mitgebrachter Spielstand war nicht möglich und wurde gekürzt' end, not ok);
+  else
+    perform public.ws_log(p_spieler, p_name, 'gruppe', 'Gruppe „' || n || '“ gegründet', false);
+  end if;
   return case when ok then 'ok' else 'gekuerzt' end;
 end;
 $$;
@@ -570,6 +646,8 @@ declare
   admin_gold boolean;
   tz double precision;
   v_flaps double precision := 0;
+  v_klicks double precision := 0; v_kgekappt double precision := 0; v_fgekappt double precision := 0;
+  v_gold integer := 0; v_gold_ab integer := 0; v_kaeufe integer := 0;
 begin
   if p_code is null or p_code !~ '^[A-Z0-9]{6}$' then return null; end if;
   if p_geheim is null or char_length(p_geheim) < 32 or char_length(p_geheim) > 128 then raise exception 'Ungültiges Geheimnis'; end if;
@@ -629,7 +707,13 @@ begin
       case op->>'t'
       when 'klick', 'flappy' then
         n := greatest(0, floor(coalesce((op->>'n')::float8, 0)));
-        if op->>'t' = 'klick' then n := floor(least(n, kg)); kg := kg - n; else n := floor(least(n, fg)); fg := fg - n; v_flaps := v_flaps + n; n := n * 10; end if;
+        if op->>'t' = 'klick' then
+          v_kgekappt := v_kgekappt + greatest(0, n - floor(least(n, kg)));
+          n := floor(least(n, kg)); kg := kg - n; v_klicks := v_klicks + n;
+        else
+          v_fgekappt := v_fgekappt + greatest(0, n - floor(least(n, fg)));
+          n := floor(least(n, fg)); fg := fg - n; v_flaps := v_flaps + n; n := n * 10;
+        end if;
         wert := n * kw;
         -- Tempo: je schneller hintereinander geklickt wird, desto mehr bringt ein Klick (bis ×2,5 ab 12 Klicks pro Sekunde).
         -- d = Dauer der Klickfolge in Sekunden; schneller als 20 pro Sekunde zählt nicht.
@@ -644,9 +728,11 @@ begin
         if coalesce((op->>'admin')::boolean, false) then
           update public.staende_mitglieder set geschenke = geschenke - 1 where stand = r.id and spieler = p_spieler and geschenke > 0;
           admin_gold := found or public.ist_admin(p_spieler, p_geheim);
+          if found then perform public.ws_log(p_spieler, p_name, 'geschenk', '777×-Gurkerl vom Admin erwischt', false); end if;
         end if;
         if admin_gold or t1 - coalesce((st->>'goldZeit')::float8, 0) >= 25000 * w.oefter or not pruefung then
           st := st || jsonb_build_object('goldZeit', t1, 'gold', coalesce((st->>'gold')::float8, 0) + 1);
+          v_gold := v_gold + 1;
           zz := case when admin_gold then 0.7 else random() end;
           if zz >= 0.8 and w.basis <= 0 then zz := 0.5; end if;
           if zz < 0.38 then
@@ -670,6 +756,7 @@ begin
           end if;
         else
           abgelehnt := abgelehnt || to_jsonb(idx);
+          v_gold_ab := v_gold_ab + 1;
         end if;
       when 'fang' then
         n := least(greatest(0, floor(coalesce((op->>'n')::float8, 0))), coalesce((st->'regen'->>'rest')::float8, 0));
@@ -687,7 +774,7 @@ begin
           if r.bank >= kosten then
             r.bank := r.bank - kosten;
             st := jsonb_set(st, array['owned', vi::text], to_jsonb(coalesce((st->'owned'->>vi)::int, 0) + k));
-            r.version := r.version + 1;
+            r.version := r.version + 1; v_kaeufe := v_kaeufe + 1;
             select * into w from public.ws_werte(st, r.alle);
           else abgelehnt := abgelehnt || to_jsonb(idx); end if;
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
@@ -696,7 +783,7 @@ begin
         if kosten is not null and r.bank >= kosten and not (coalesce(st->'ups', '[]'::jsonb) ? (op->>'id')) then
           r.bank := r.bank - kosten;
           st := jsonb_set(st, '{ups}', coalesce(st->'ups', '[]'::jsonb) || to_jsonb(op->>'id'));
-          r.version := r.version + 1;
+          r.version := r.version + 1; v_kaeufe := v_kaeufe + 1;
           select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'zeit' then
@@ -720,6 +807,7 @@ begin
           st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::int, 0) + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
             'owned', (select jsonb_agg(0) from public.spiel_produzenten), 'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
           r.version := r.version + 1;
+          perform public.ws_log(p_spieler, p_name, 'neu', 'Neu aufgesperrt, ' || plus || ' neue Stammkunden', false);
           select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'setzen' then
@@ -737,11 +825,15 @@ begin
             'gold', greatest(0, coalesce((b->>'gold')::float8, 0)), 'gefangen', greatest(0, coalesce((b->>'gefangen')::float8, 0)));
           r.version := r.version + 1;
           select * into w from public.ws_werte(st, r.alle);
-        else abgelehnt := abgelehnt || to_jsonb(idx); end if;
+        else
+          abgelehnt := abgelehnt || to_jsonb(idx);
+          if pruefung then perform public.ws_log(p_spieler, p_name, 'setzen', 'Wollte den Spielstand direkt setzen, obwohl der Schummel-Schutz an ist', true); end if;
+        end if;
       when 'loeschen' then
         if r.allein then
           st := public.ws_leer(); r.bank := 0; r.lauf := 0; r.alle := 0;
           r.version := r.version + 1;
+          perform public.ws_log(p_spieler, p_name, 'loeschen', 'Spielstand gelöscht', false);
           select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       else
@@ -771,6 +863,14 @@ begin
      set name = left(coalesce(nullif(btrim(p_name), ''), '?'), 24), beitrag = staende_mitglieder.beitrag + v_beitrag,
          klick_guthaben = kg, flappy_guthaben = fg, flappy_zaehler = staende_mitglieder.flappy_zaehler + v_flaps, zuletzt = now()
    where stand = r.id and spieler = p_spieler;
+
+  insert into public.protokoll_stunden as x (spieler, stunde, name, anfragen, klicks, klicks_gekappt, flaps, flaps_gekappt, gold, gold_abgelehnt, kaeufe, abgelehnt, semmeln)
+    values (p_spieler, date_trunc('hour', now()), left(coalesce(nullif(btrim(p_name), ''), '?'), 24), 1, v_klicks, v_kgekappt, v_flaps, v_fgekappt,
+            v_gold, v_gold_ab, v_kaeufe, jsonb_array_length(abgelehnt), v_beitrag)
+    on conflict (spieler, stunde) do update set name = excluded.name, anfragen = x.anfragen + 1, klicks = x.klicks + excluded.klicks,
+      klicks_gekappt = x.klicks_gekappt + excluded.klicks_gekappt, flaps = x.flaps + excluded.flaps, flaps_gekappt = x.flaps_gekappt + excluded.flaps_gekappt,
+      gold = x.gold + excluded.gold, gold_abgelehnt = x.gold_abgelehnt + excluded.gold_abgelehnt, kaeufe = x.kaeufe + excluded.kaeufe,
+      abgelehnt = x.abgelehnt + excluded.abgelehnt, semmeln = x.semmeln + excluded.semmeln;
 
   return jsonb_build_object(
     'id', r.id, 'allein', r.allein, 'pruefung', pruefung, 'jetzt', t1,
@@ -1324,8 +1424,13 @@ begin
   if n !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._-]{2,24}$' then n := '?'; end if;
   select sum(flappy_zaehler - flappy_gemeldet) into frei from public.staende_mitglieder where spieler = p_spieler;
   if p_punkte is null or p_punkte < 1 or p_punkte > 100000 then was := 'ungueltig';
-  elsif p_punkte > coalesce(frei, 0) and public.pruefung_an() then was := 'zu_wenig';
+  elsif p_punkte > coalesce(frei, 0) and public.pruefung_an() then
+    was := 'zu_wenig';
+    perform public.ws_log(p_spieler, n, 'flappy', 'Flappy-Rekord gemeldet, ohne genug Flügelschläge', p_punkte > coalesce(frei, 0) + 5);
   else
+    if p_punkte > coalesce((select punkte from public.flappy_rekorde where spieler = p_spieler), 0) then
+      perform public.ws_log(p_spieler, n, 'flappy', 'Neuer Flappy-Rekord: ' || p_punkte, false);
+    end if;
     update public.staende_mitglieder set flappy_gemeldet = flappy_zaehler where spieler = p_spieler;
     insert into public.flappy_rekorde (spieler, name, punkte) values (p_spieler, n, p_punkte)
       on conflict (spieler) do update set name = excluded.name,
@@ -1354,9 +1459,60 @@ begin
   if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
   update public.staende_mitglieder set geschenke = least(geschenke + 1, 20) where stand = p_ziel and spieler <> p_id;
   get diagnostics n = row_count;
+  insert into public.protokoll (spieler, name, art, text)
+    select x.spieler, x.name, 'geschenk', '777×-Gurkerl vom Admin geschickt' from public.staende_mitglieder x where x.stand = p_ziel and x.spieler <> p_id;
   return n;
 end;
 $$;
 revoke all on function public.admin_geschenk(uuid, text, uuid) from public;
 grant execute on function public.admin_geschenk(uuid, text, uuid) to anon, authenticated;
+
+/* ---------- Admin: Protokoll ansehen ---------- */
+-- ohne p_spieler: alle, die in den letzten 30 Tagen da waren, Auffällige zuerst.
+-- mit p_spieler: Stunden und Ereignisse dieser Person.
+-- p_geprueft: alles bisher als in Ordnung abhaken. p_sperren: eigenen Stand löschen und sperren.
+create or replace function public.admin_protokoll(p_id uuid, p_geheim text, p_spieler uuid, p_geprueft uuid, p_sperren uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  delete from public.protokoll_stunden where stunde < now() - interval '30 days';
+  delete from public.protokoll where zeit < now() - interval '30 days';
+  if p_geprueft is not null then
+    insert into public.protokoll_geprueft (spieler, bis) values (p_geprueft, now()) on conflict (spieler) do update set bis = now();
+    perform public.ws_log(p_geprueft, (select name from public.protokoll_stunden where spieler = p_geprueft order by stunde desc limit 1), 'geprueft', 'Vom Admin geprüft', false);
+  end if;
+  if p_sperren is not null and p_sperren <> p_id then
+    insert into public.gesperrt (spieler) values (p_sperren) on conflict do nothing;
+    delete from public.staende g where g.allein and g.id in (select x.stand from public.staende_mitglieder x where x.spieler = p_sperren);
+    perform public.ws_log(p_sperren, (select name from public.protokoll_stunden where spieler = p_sperren order by stunde desc limit 1), 'gesperrt', 'Vom Admin gesperrt', false);
+  end if;
+  if p_spieler is not null then
+    return jsonb_build_object(
+      'gruende', public.ws_gruende(p_spieler),
+      'gesperrt', exists (select 1 from public.gesperrt where spieler = p_spieler),
+      'stunden', coalesce((select jsonb_agg(to_jsonb(x) - 'spieler' - 'name' order by x.stunde desc) from (
+        select * from public.protokoll_stunden where spieler = p_spieler order by stunde desc limit 72) x), '[]'::jsonb),
+      'ereignisse', coalesce((select jsonb_agg(jsonb_build_object('zeit', e.zeit, 'text', e.text, 'verdacht', e.verdacht) order by e.zeit desc) from (
+        select * from public.protokoll where spieler = p_spieler order by zeit desc limit 150) e), '[]'::jsonb));
+  end if;
+  return coalesce((select jsonb_agg(z order by jsonb_array_length(z->'gruende') > 0 desc, z->>'letzte' desc) from (
+    select jsonb_build_object(
+      'spieler', a.spieler,
+      'name', (select x.name from public.protokoll_stunden x where x.spieler = a.spieler order by x.stunde desc limit 1),
+      'letzte', a.letzte,
+      'klicks', (select coalesce(sum(x.klicks), 0) from public.protokoll_stunden x where x.spieler = a.spieler and x.stunde > now() - interval '24 hours'),
+      'semmeln', (select coalesce(sum(x.semmeln), 0) from public.protokoll_stunden x where x.spieler = a.spieler and x.stunde > now() - interval '24 hours'),
+      'admin', exists (select 1 from public.admins d where d.id = a.spieler),
+      'gesperrt', exists (select 1 from public.gesperrt g where g.spieler = a.spieler),
+      'gruende', public.ws_gruende(a.spieler)) z
+    from (select spieler, max(stunde) letzte from public.protokoll_stunden group by spieler order by max(stunde) desc limit 300) a
+  ) y), '[]'::jsonb);
+end;
+$$;
+revoke all on function public.admin_protokoll(uuid, text, uuid, uuid, uuid) from public;
+grant execute on function public.admin_protokoll(uuid, text, uuid, uuid, uuid) to anon, authenticated;
 

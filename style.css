@@ -1107,3 +1107,37 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 
 /* ---------- Bestenliste: Wurstsemmeln oder Flappy ---------- */
 .beste-tabs { display: inline-flex; margin-top: 4px; }
+
+/* ---------- Admin: Protokoll ---------- */
+#protokoll-inhalt { margin-top: 10px; max-height: 62vh; overflow-y: auto; }
+.p-liste { list-style: none; margin: 0; padding: 0; }
+.p-liste li + li { border-top: 1px solid var(--kante); }
+.p-person { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; width: 100%; padding: 10px 4px; text-align: left; color: var(--tinte); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.p-person:hover { background: rgba(255, 255, 255, .25); }
+.p-person b { font-size: 15px; overflow-wrap: anywhere; }
+.p-person .p-wann, .p-person .p-zahlen { font-size: 12.5px; color: var(--matt); }
+.p-person .p-wann { text-align: right; }
+.p-person .p-gruende { grid-column: 1 / -1; }
+.p-gruende { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; font-weight: 600; color: #b3312a; }
+.p-gruende li::before { content: "! "; }
+.p-ok { font-size: 13px; color: var(--matt); }
+.p-marke { display: inline-block; margin-left: 6px; padding: 0 6px; font-size: 11.5px; font-weight: 700; border-radius: 4px; color: #fff; background: #b3312a; vertical-align: 2px; }
+.p-marke.ruhig { color: var(--matt); background: var(--mulde); }
+.p-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.p-kopf h3 { margin: 0; font-size: 18px; flex: 1; overflow-wrap: anywhere; }
+.p-aktionen { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.p-ereignisse { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+.p-ereignisse li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--kante); }
+.p-ereignisse time { flex: none; width: 92px; font-size: 12.5px; color: var(--matt); font-variant-numeric: tabular-nums; }
+.p-ereignisse .verdacht { color: #b3312a; font-weight: 650; }
+.p-stunden-wrap { overflow-x: auto; margin-top: 6px; border-radius: 8px; background: var(--mulde); }
+.p-stunden { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.p-stunden th { padding: 6px 8px; text-align: right; font-weight: 650; color: var(--matt); background: #dcb583; }
+.p-stunden td { padding: 5px 8px; text-align: right; border-top: 1px solid var(--kante); }
+.p-stunden th:first-child, .p-stunden td:first-child { text-align: left; }
+.p-stunden td.rot { color: #b3312a; font-weight: 700; }
+.p-unter { margin: 14px 0 0; font-size: 14px; font-weight: 700; }
+#protokoll-inhalt .loeschen { height: 30px; padding: 0 10px; font-size: 13px; font-weight: 650; color: var(--rot); background: none; border: 1px solid var(--kante); border-radius: 6px; cursor: pointer; }
+#protokoll-inhalt .loeschen.schild { color: var(--gebrannt); }
+#protokoll-inhalt .loeschen.scharf { color: #fff; background: #b3312a; border-color: #b3312a; }
+span.p-gruende { display: block; white-space: pre-line; }

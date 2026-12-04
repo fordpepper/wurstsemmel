@@ -226,6 +226,10 @@
     </div>
     <p class="karte-klein">Lädt bei allen, die gerade spielen, die Seite neu, zum Beispiel nach einem Update. Dauert bis zu anderthalb Minuten.</p>
     <div class="reihe">
+      <button type="button" class="aktion-knopf" id="btn-protokoll">Protokoll</button>
+    </div>
+    <p class="karte-klein">Was jede Person in den letzten 30 Tagen gemacht hat. Wer auffällt, steht oben.</p>
+    <div class="reihe">
       <button type="button" class="aktion-knopf" id="btn-feedback-lesen">Feedback lesen</button>
     </div>
     <ol class="feedback-liste" id="feedback-liste" hidden></ol>
@@ -234,6 +238,16 @@
     </div>
     <ol class="feedback-liste" id="gesperrte-liste" hidden></ol>
   </div>
+</dialog>
+
+<dialog class="karte breit" id="dlg-protokoll" aria-labelledby="protokoll-titel">
+  <div class="karte-kopf">
+    <h2 id="protokoll-titel">Protokoll</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <p class="karte-hinweis" id="protokoll-status" role="status">Wird geladen …</p>
+  <label class="umschalter" id="protokoll-filter"><input type="checkbox" id="opt-auffaellig"><span>Nur Auffällige</span></label>
+  <div id="protokoll-inhalt"></div>
 </dialog>
 
 <dialog class="karte" id="dlg-name" aria-labelledby="name-titel">

@@ -1616,6 +1616,132 @@ async function gesperrteZeigen(entsperren = null, alle = false) {
 }
 $('#btn-gesperrte').addEventListener('click', () => gesperrteZeigen());
 
+// Admin: Protokoll. Pro Person, wer auffällt, steht oben; antippen zeigt die Einzelheiten.
+const pRpc = (o) => rpc('admin_protokoll', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_spieler: null, p_geprueft: null, p_sperren: null, ...o }).then(antwort);
+const vorWann = (t) => {
+  const min = Math.round((Date.now() - new Date(t)) / 60000);
+  return min < 60 ? 'diese Stunde' : min < 1440 ? `vor ${Math.round(min / 60)} Std.` : `vor ${Math.round(min / 1440)} Tg.`;
+};
+const gruendeListe = (gruende) => {
+  const ul = document.createElement('ul');
+  ul.className = 'p-gruende';
+  for (const g of gruende) { const li = document.createElement('li'); li.textContent = g; ul.append(li); }
+  return ul;
+};
+let protokollDaten = [];
+async function protokollZeigen() {
+  const status = $('#protokoll-status'), box = $('#protokoll-inhalt');
+  $('#protokoll-filter').hidden = false;
+  status.textContent = 'Wird geladen …';
+  try { protokollDaten = await pRpc({}); } catch (e) { status.textContent = 'Geht gerade nicht. Versuch es gleich noch einmal.'; return; }
+  const auffaellig = protokollDaten.filter((p) => p.gruende.length).length;
+  setText($('#btn-protokoll'), auffaellig ? `Protokoll (${auffaellig} auffällig)` : 'Protokoll');
+  status.textContent = `${protokollDaten.length} ${protokollDaten.length === 1 ? 'Person' : 'Personen'} in den letzten 30 Tagen, ${auffaellig ? auffaellig + ' davon auffällig' : 'niemand auffällig'}. Zahlen: letzte 24 Stunden.`;
+  const nur = $('#opt-auffaellig').checked;
+  const ul = document.createElement('ul');
+  ul.className = 'p-liste';
+  for (const p of protokollDaten) {
+    if (nur && !p.gruende.length) continue;
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'p-person';
+    b.innerHTML = '<span><b></b></span><span class="p-wann"></span><span class="p-zahlen"></span>';
+    b.querySelector('b').textContent = p.name;
+    if (p.admin) b.firstChild.insertAdjacentHTML('beforeend', '<span class="p-marke ruhig">Admin</span>');
+    if (p.gesperrt) b.firstChild.insertAdjacentHTML('beforeend', '<span class="p-marke ruhig">gesperrt</span>');
+    if (p.gruende.length) b.firstChild.insertAdjacentHTML('beforeend', '<span class="p-marke">prüfen</span>');
+    b.querySelector('.p-wann').textContent = vorWann(p.letzte);
+    b.querySelector('.p-zahlen').textContent = `${nf0.format(p.klicks)} Klicks · ${kurz(p.semmeln)} Semmeln`;
+    if (p.gruende.length) {
+      const g = document.createElement('span');
+      g.className = 'p-gruende';
+      g.textContent = p.gruende.map((x) => '! ' + x).join('\n');
+      b.append(g);
+    }
+    b.addEventListener('click', () => personZeigen(p));
+    li.append(b);
+    ul.append(li);
+  }
+  box.textContent = '';
+  if (!ul.children.length) box.innerHTML = `<p class="leer-f">${nur ? 'Niemand ist auffällig.' : 'Noch nichts protokolliert.'}</p>`;
+  else box.append(ul);
+}
+async function personZeigen(p, aktion = {}) {
+  const status = $('#protokoll-status'), box = $('#protokoll-inhalt');
+  status.textContent = 'Wird geladen …';
+  let d;
+  try { d = await pRpc({ p_spieler: p.spieler, ...aktion }); } catch (e) { status.textContent = 'Geht gerade nicht. Versuch es gleich noch einmal.'; return; }
+  $('#protokoll-filter').hidden = true;
+  status.textContent = d.gruende.length ? 'Fällt auf, seit zuletzt geprüft:' : 'Nichts Auffälliges seit der letzten Prüfung.';
+  box.textContent = '';
+  const kopf = document.createElement('div');
+  kopf.className = 'p-kopf';
+  kopf.innerHTML = '<button type="button" class="loeschen">← Alle</button><h3></h3>';
+  kopf.querySelector('h3').textContent = p.name;
+  if (d.gesperrt) kopf.querySelector('h3').insertAdjacentHTML('beforeend', '<span class="p-marke ruhig">gesperrt</span>');
+  kopf.querySelector('button').addEventListener('click', protokollZeigen);
+  box.append(kopf);
+  if (d.gruende.length) box.append(gruendeListe(d.gruende));
+  if (!p.admin) {
+    const akt = document.createElement('div');
+    akt.className = 'p-aktionen';
+    if (d.gruende.length) {
+      const ok = document.createElement('button');
+      ok.type = 'button'; ok.className = 'loeschen schild'; ok.textContent = 'Geprüft, ist in Ordnung';
+      ok.addEventListener('click', () => personZeigen(p, { p_geprueft: p.spieler }));
+      akt.append(ok);
+    }
+    if (!d.gesperrt) {
+      const weg = document.createElement('button');
+      weg.type = 'button'; weg.className = 'loeschen'; weg.textContent = 'Löschen und sperren';
+      weg.addEventListener('click', () => {
+        if (!weg.classList.contains('scharf')) {
+          weg.classList.add('scharf'); weg.textContent = 'Sicher?';
+          setTimeout(() => { weg.classList.remove('scharf'); weg.textContent = 'Löschen und sperren'; }, 4000);
+          return;
+        }
+        personZeigen(p, { p_sperren: p.spieler });
+      });
+      akt.append(weg);
+    }
+    if (akt.children.length) box.append(akt);
+  }
+  const h1 = document.createElement('h4');
+  h1.className = 'p-unter'; h1.textContent = 'Ereignisse';
+  box.append(h1);
+  const ev = document.createElement('ul');
+  ev.className = 'p-ereignisse';
+  for (const e of d.ereignisse) {
+    const li = document.createElement('li');
+    li.innerHTML = '<time></time><span></span>';
+    li.firstChild.textContent = new Date(e.zeit).toLocaleString('de-AT', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    li.lastChild.textContent = e.text;
+    if (e.verdacht) li.lastChild.className = 'verdacht';
+    ev.append(li);
+  }
+  if (!d.ereignisse.length) ev.innerHTML = '<li class="leer-f">Keine.</li>';
+  box.append(ev);
+  const h2 = document.createElement('h4');
+  h2.className = 'p-unter'; h2.textContent = 'Pro Stunde';
+  box.append(h2);
+  const wrap = document.createElement('div');
+  wrap.className = 'p-stunden-wrap';
+  const spalten = [['klicks', 'Klicks'], ['klicks_gekappt', 'zu schnell'], ['flaps', 'Flappy'], ['gold', 'Gurkerl'], ['kaeufe', 'Käufe'], ['abgelehnt', 'abgelehnt'], ['semmeln', 'Semmeln'], ['anfragen', 'Abgleiche']];
+  const rot = { klicks_gekappt: 50, abgelehnt: 10, klicks: 25000 };
+  let html = '<table class="p-stunden"><thead><tr><th>Stunde</th>' + spalten.map(([, t]) => `<th>${t}</th>`).join('') + '</tr></thead><tbody>';
+  for (const z of d.stunden) {
+    const t = new Date(z.stunde).toLocaleString('de-AT', { day: 'numeric', month: 'numeric', hour: '2-digit' });
+    html += `<tr><td>${esc(t)}</td>` + spalten.map(([k]) => `<td${rot[k] && z[k] > rot[k] ? ' class="rot"' : ''}>${k === 'semmeln' ? esc(kurz(z[k])) : nf0.format(z[k])}</td>`).join('') + '</tr>';
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = d.stunden.length ? html : '<p class="leer-f" style="padding: 8px">Keine.</p>';
+  box.append(wrap);
+  box.scrollTop = 0;
+}
+$('#btn-protokoll').addEventListener('click', () => { $('#dlg-protokoll').showModal(); $('#opt-auffaellig').checked = false; protokollZeigen(); });
+$('#opt-auffaellig').addEventListener('change', protokollZeigen);
+
 let istAdmin = false;
 async function adminPruefen() {
   try {
