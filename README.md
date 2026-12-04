@@ -12,8 +12,9 @@ Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Fotos für Personal und Betriebe, Icons für die Verbesserungen (Bildnachweise im Spiel unter Optionen)
 - Goldene Gurkerl mit fünf verschiedenen Wirkungen, darunter ein Semmelregen
 - Stadtnachrichten und Sprüche aus der Schlange, die sich nach Spielstand, Tageszeit und Wochentag richten
-- Stempelkarte mit 78 Stempeln, jeder bringt 1 % mehr
+- Stempelkarte mit 113 Stempeln, jeder bringt 1 % mehr
 - Neu aufsperren mit Stammkunden als dauerhaftem Bonus
+- Stammtisch: 32 Verbesserungen in fünf Ästen, mit Stammkunden freigeschaltet, bleiben beim Neu-Aufsperren (`baum.js`, gleich in `supabase-server.sql`)
 - „Pro Sekunde“ zählt auch das Klicken mit
 - Die Zeit, in der das Spiel zu war, wird voll nachgerechnet
 - Läuft immer nur in einem Tab, damit sich zwei Tabs nicht gegenseitig den Spielstand überschreiben

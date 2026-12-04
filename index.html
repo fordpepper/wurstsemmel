@@ -87,6 +87,12 @@
       <div class="ups" id="ups"></div>
     </section>
 
+    <button type="button" class="stammtisch-knopf" id="btn-stammtisch" aria-haspopup="dialog" hidden>
+      <span class="st-icon" id="stammtisch-icon" aria-hidden="true"></span>
+      <span class="st-text"><b>Stammtisch</b><span id="stammtisch-info"></span></span>
+      <span class="st-frei" id="stammtisch-frei"></span>
+    </button>
+
     <div class="laden-kopf">
       <h2 class="laden-titel">Personal und Betriebe</h2>
       <div class="menge" role="group" aria-label="Wie viele auf einmal kaufen">
@@ -408,12 +414,24 @@
   </details>
 </dialog>
 
+<dialog class="karte breit" id="dlg-stammtisch" aria-labelledby="stammtisch-titel">
+  <div class="karte-kopf">
+    <h2 id="stammtisch-titel">Stammtisch</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <p class="karte-hinweis" id="baum-kopf"></p>
+  <div class="baum-rahmen">
+    <div class="baum" id="baum"></div>
+  </div>
+  <div class="baum-info" id="baum-info" aria-live="polite"></div>
+</dialog>
+
 <dialog class="karte" id="dlg-neu" aria-labelledby="neu-titel">
   <div class="karte-kopf">
     <h2 id="neu-titel">Zusperren und neu aufsperren?</h2>
     <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
   </div>
-  <p>Du fängst mit einem leeren Geschäft neu an. Semmeln, Personal, Betriebe und Verbesserungen sind weg, deine Stempel bleiben.</p>
+  <p>Du fängst mit einem leeren Geschäft neu an. Semmeln, Personal, Betriebe und Verbesserungen sind weg. Deine Stempel und der Stammtisch bleiben.</p>
   <p id="neu-text"></p>
   <div class="reihe">
     <button type="button" class="aktion-knopf haupt" id="btn-neu-ja">Neu aufsperren</button>
@@ -445,6 +463,7 @@
 <script src="config.js"></script>
 <script src="icons.js"></script>
 <script src="texte.js"></script>
+<script src="baum.js"></script>
 <script src="credits.js"></script>
 <script src="ton.js"></script>
 <script src="game.js"></script>

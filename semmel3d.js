@@ -435,6 +435,119 @@ function kristallBild() {
   });
 }
 
+// Kürbiskernöl: tiefgrün, rotbraun schimmernde Schlieren
+function kernoelBild() {
+  const z = rng(137), n = rauschen(z, 10, 10), m = rauschen(z, 40, 40);
+  return scheibenBild(256, (r, x, y) => {
+    const v = Math.sin((x + y) * 18 + n(x, y) * 9);
+    let f = mischen([24, 44, 12], [62, 84, 18], m(x, y));
+    if (v > 0.6) f = mischen(f, [120, 52, 14], (v - 0.6) * 2);
+    return r > 0.95 ? mischen(f, [10, 20, 6], 0.5) : f;
+  });
+}
+// Pixelwurst: grobe Quadrate wie in alten Videospielen
+function pixelBild() {
+  const z = rng(139), farben = [[232, 120, 140], [250, 160, 170], [200, 80, 110], [255, 210, 220]], feld = Array.from({ length: 16 * 16 }, () => farben[Math.floor(z() * 4)]);
+  return scheibenBild(256, (r, x, y) => {
+    const fx = Math.floor(x * 16), fy = Math.floor(y * 16);
+    const rq = Math.hypot((fx + 0.5) / 8 - 1, (fy + 0.5) / 8 - 1);
+    return rq > 0.86 ? [120, 40, 60] : feld[fy * 16 + fx];
+  });
+}
+// Zebrawurst: schwarz-weiße Wellenstreifen
+function zebraBild() {
+  const z = rng(149), n = rauschen(z, 8, 8);
+  return scheibenBild(256, (r, x, y) => (Math.sin((x * 9 + n(x, y) * 2.2 + y * 2) * Math.PI) > 0 ? [240, 236, 228] : [26, 24, 24]));
+}
+// Eis: hellblau mit weißen Sprüngen
+function eisBild() {
+  const z = rng(151), punkte = Array.from({ length: 40 }, () => [z(), z(), z()]);
+  return scheibenBild(256, (r, x, y) => {
+    let d1 = 9, d2 = 9, k = 0;
+    for (let i = 0; i < punkte.length; i++) {
+      const dx = x - punkte[i][0], dy = y - punkte[i][1], d = dx * dx + dy * dy;
+      if (d < d1) { d2 = d1; d1 = d; k = i; } else if (d < d2) d2 = d;
+    }
+    const kante = Math.sqrt(d2) - Math.sqrt(d1);
+    let f = mischen([150, 200, 240], [214, 240, 255], punkte[k][2]);
+    if (kante < 0.006) f = [250, 254, 255];
+    return f;
+  });
+}
+// Matrix: schwarz mit fallenden grünen Zeichen
+function matrixBild() {
+  const z = rng(157), spalten = Array.from({ length: 28 }, () => [z(), 0.3 + z() * 0.6]), punkte = Array.from({ length: 28 * 40 }, z);
+  return scheibenBild(256, (r, x, y) => {
+    const sx = Math.floor(x * 28), sy = Math.floor(y * 40);
+    const [kopf, laenge] = spalten[sx];
+    const abstand = (kopf - y + 1) % 1;
+    if (abstand > laenge || punkte[sy * 28 + sx] < 0.35) return [4, 14, 6];
+    const u = (x * 28) % 1, v = (y * 40) % 1;
+    if (u < 0.15 || u > 0.85 || v < 0.1 || v > 0.9) return [4, 14, 6];
+    const h = 1 - abstand / laenge;
+    return abstand < 0.03 ? [200, 255, 210] : mischen([10, 60, 20], [60, 230, 90], h);
+  });
+}
+// Marmor: weiß mit grauen und goldenen Adern
+function marmorBild() {
+  const z = rng(163), n = rauschen(z, 6, 6), m = rauschen(z, 30, 30);
+  return scheibenBild(256, (r, x, y) => {
+    const v = Math.abs(Math.sin(x * 5 + y * 3 + n(x, y) * 7 + m(x, y) * 0.6));
+    let f = mischen([236, 232, 226], [250, 248, 244], m(x, y));
+    if (v < 0.07) f = mischen([120, 116, 112], f, v / 0.07);
+    else if (v > 0.985) f = [214, 170, 70];
+    return f;
+  });
+}
+// Plasma: leuchtende Wellen in Lila und Türkis
+function plasmaBild() {
+  return scheibenBild(256, (r, x, y) => {
+    const v = Math.sin(x * 14) + Math.sin(y * 11 + x * 4) + Math.sin(Math.hypot(x - 0.5, y - 0.5) * 30);
+    return farbton(0.5 + v * 0.07, 0.95, 0.55);
+  });
+}
+// Ereignishorizont: schwarzes Loch mit glühender Scheibe
+function lochBild() {
+  const z = rng(167), n = rauschen(z, 30, 30);
+  return scheibenBild(256, (r, x, y) => {
+    if (r < 0.42) return [0, 0, 0];
+    const ring = Math.exp(-Math.pow((r - 0.58) / 0.09, 2)) * (0.75 + 0.5 * n(x, y));
+    return mischen([10, 6, 14], [255, 190, 90], Math.min(1, ring));
+  });
+}
+// Opal: milchig mit Farbsplittern
+function opalBild() {
+  const z = rng(173), n = rauschen(z, 14, 14), m = rauschen(z, 50, 50);
+  return scheibenBild(256, (r, x, y) => {
+    const v = n(x, y), s = m(x, y);
+    const f = mischen([236, 238, 244], farbton((v * 3 + x) % 1, 0.8, 0.65), Math.max(0, s - 0.35) * 1.6);
+    return f;
+  });
+}
+// Urknall: weißglühende Mitte, dann Feuer, dann Galaxie mit Sternen
+function urknallBild() {
+  const z = rng(179), n = rauschen(z, 16, 16), sterne = flecken(z, 200, 0.003, 0.008);
+  return scheibenBild(256, (r, x, y, i) => {
+    const t = Math.min(1, r * 1.2 + (n(x, y) - 0.5) * 0.25);
+    let f;
+    if (t < 0.2) f = mischen([255, 255, 250], [255, 230, 140], t / 0.2);
+    else if (t < 0.45) f = mischen([255, 230, 140], [255, 110, 30], (t - 0.2) / 0.25);
+    else if (t < 0.7) f = mischen([255, 110, 30], [120, 30, 120], (t - 0.45) / 0.25);
+    else f = mischen([120, 30, 120], [16, 12, 48], (t - 0.7) / 0.3);
+    if (t > 0.55 && sterne[i] >= 0) f = [255, 255, 255];
+    return f;
+  });
+}
+// Unendlichkeit: Gold mit einem Regenbogenrand, der rundherum läuft
+function unendlichBild() {
+  const z = rng(181), n = rauschen(z, 20, 20);
+  return scheibenBild(256, (r, x, y) => {
+    const w = (Math.atan2(y - 0.5, x - 0.5) / (Math.PI * 2) + 1) % 1;
+    if (r > 0.8) return farbton(w, 0.9, 0.6);
+    return mischen([200, 150, 40], [255, 226, 120], n(x, y));
+  });
+}
+
 // Panier: goldbraun, gröbere dunkle und helle Brösel
 function schnitzelBild() {
   const z = rng(67), n = rauschen(z, 40, 40), m = rauschen(z, 10, 10), dunkel = flecken(z, 420, 0.004, 0.012), hell = flecken(z, 380, 0.003, 0.01);
@@ -752,6 +865,17 @@ async function semmelStarten() {
       { ...GURKERL, tint: [0.7, 1.3, 0.5], leucht: 0.45 }),
     kristall: () => wurstStapel({ tex: textur('kristall', kristallBild), tint: [0.9, 1, 1.1], spec: 0.6, glanz: 80, wrap: 0.2, leucht: 0.15 },
       { ...GURKERL, tint: [0.5, 0.8, 1.2], spec: 0.5, glanz: 60 }),
+    kernoel: () => wurstStapel({ tex: textur('kernoel', kernoelBild), tint: [1, 1, 1], spec: 0.5, glanz: 60, wrap: 0.3 }, GURKERL),
+    pixel: () => wurstStapel({ tex: textur('pixel', pixelBild), tint: [1, 1, 1], spec: 0.02, glanz: 8, wrap: 0.4 }, { ...GURKERL, tint: [0.5, 1.1, 0.4] }),
+    zebra: () => wurstStapel({ tex: textur('zebra', zebraBild), tint: [1, 1, 1], spec: 0.1, glanz: 24, wrap: 0.35 }, { ...GURKERL, tint: [0.4, 0.4, 0.4] }),
+    eis: () => wurstStapel({ tex: textur('eis', eisBild), tint: [1, 1, 1.05], spec: 0.8, glanz: 90, wrap: 0.2, leucht: 0.12 }, { ...GURKERL, tint: [0.7, 0.95, 1.2], spec: 0.6, glanz: 70 }),
+    matrix: () => wurstStapel({ tex: textur('matrix', matrixBild), tint: [1, 1, 1], spec: 0.2, glanz: 40, wrap: 0.3, leucht: 0.7 }, { ...GURKERL, tint: [0.2, 1.2, 0.3], leucht: 0.5 }),
+    marmor: () => wurstStapel({ tex: textur('marmor', marmorBild), tint: [1, 1, 1], spec: 0.6, glanz: 70, wrap: 0.25 }, { ...GURKERL, tint: [1, 0.8, 0.35], spec: 0.5, glanz: 50, gold: true }),
+    plasma: () => wurstStapel({ tex: textur('plasma', plasmaBild), tint: [1, 1, 1], spec: 0.4, glanz: 50, wrap: 0.3, leucht: 0.65 }, { ...GURKERL, tint: [0.9, 0.5, 1.3], leucht: 0.5 }),
+    ereignis: () => wurstStapel({ tex: textur('loch', lochBild), tint: [1, 1, 1], spec: 0.3, glanz: 40, wrap: 0.3, leucht: 0.6 }, { ...GURKERL, tint: [0.15, 0.12, 0.12] }),
+    opal: () => wurstStapel({ tex: textur('opal', opalBild), tint: [1, 1, 1], spec: 0.8, glanz: 90, wrap: 0.2, leucht: 0.1 }, { ...GURKERL, tint: [0.9, 0.95, 1.1], spec: 0.7, glanz: 80 }),
+    urknall: () => wurstStapel({ tex: textur('urknall', urknallBild), tint: [1, 1, 1], spec: 0.3, glanz: 40, wrap: 0.3, leucht: 0.75 }, { ...GURKERL, tint: [1.2, 0.9, 0.5], leucht: 0.5 }),
+    unendlich: () => wurstStapel({ tex: textur('unendlich', unendlichBild), tint: [1, 1, 1], spec: 0.5, glanz: 50, wrap: 0.25, leucht: 0.25, gold: true }, { ...GURKERL, tint: [1.0, 0.75, 0.3], gold: true }),
     mozart() {
       const N = neuesNetz(), M = neuesNetz();
       scheibe(N, { rx: 0.98, rz: 0.95, ox: 0.02, oz: 0, h: 0.07, dreh: 0.2, dicke: 0.06, welle: 0.3, s: 1, lage: 0, steif: 30, falten: 0, faltTiefe: 0 });
@@ -793,6 +917,15 @@ async function semmelStarten() {
     disco: () => ({ tex: textur('disco', discoBild), tint: [0.95, 0.96, 1.05], spec: 0.7, glanz: 70, wrap: 0.2, gold: true }),
     gold: () => ({ ...KRUSTE, tint: [1.0, 0.72, 0.26], spec: 0.35, glanz: 30, gold: true, poren: 0.2 }),
     kristall: () => ({ tex: textur('kristallsemmel', kristallBild), tint: [0.62, 0.86, 1.1], spec: 0.8, glanz: 90, wrap: 0.2, gold: true }),
+    kernoel: () => ({ ...KRUSTE, tint: [0.42, 0.46, 0.2], spec: 0.25, glanz: 36 }),
+    eis: () => ({ ...KRUSTE, tint: [0.86, 0.95, 1.1], spec: 0.5, glanz: 70, poren: 0.15 }),
+    matrix: () => ({ ...KRUSTE, tint: [0.035, 0.06, 0.04], spec: 0.05, samt: 0.3, poren: 0.6 }),
+    marmor: () => ({ tex: textur('marmorsemmel', marmorBild), tint: [1, 1, 1], spec: 0.6, glanz: 70, wrap: 0.2, gold: true }),
+    plasma: () => ({ ...KRUSTE, tint: [0.35, 0.2, 0.5], spec: 0.4, glanz: 50, leucht: 0.1 }),
+    ereignis: () => ({ ...KRUSTE, tint: [0.03, 0.03, 0.04], spec: 0.3, glanz: 50, poren: 0.1 }),
+    opal: () => ({ tex: textur('opalsemmel', opalBild), tint: [1, 1, 1], spec: 0.8, glanz: 90, wrap: 0.2, gold: true }),
+    urknall: () => ({ tex: textur('nacht', () => galaxieBild(false)), tint: [1, 0.9, 1], spec: 0.25, glanz: 40, wrap: 0.3, samt: 0.2, leucht: 0.35, detail: texKrume, poren: 0.25 }),
+    unendlich: () => ({ ...KRUSTE, tint: [1.0, 0.72, 0.26], spec: 0.45, glanz: 40, gold: true, poren: 0.15 }),
   };
   let belagTeile = [], belagJetzt = '';
   function belagSetzen(name) {

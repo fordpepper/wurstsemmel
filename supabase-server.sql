@@ -56,12 +56,16 @@ drop function if exists public.admin_marke_weg(uuid, text, uuid, bigint, boolean
 create table if not exists public.spiel_produzenten (i integer primary key, id text not null, kosten double precision not null, rate double precision not null);
 create table if not exists public.spiel_aktionen (id text primary key, kosten double precision not null, art text not null, p integer, mal double precision, anteil double precision, oefter double precision, laenger double precision);
 create table if not exists public.spiel_stempel (id text primary key, art text not null, wert double precision not null default 0, p integer);
+-- Stammtisch (baum.js): eltern müssen alle schon freigeschaltet sein; kosten in Stammkunden
+create table if not exists public.spiel_baum (id text primary key, eltern text[] not null, kosten double precision not null, wirkung jsonb not null);
+alter table public.spiel_baum enable row level security;
+revoke all on public.spiel_baum from anon, authenticated;
 alter table public.spiel_produzenten enable row level security;
 alter table public.spiel_aktionen enable row level security;
 alter table public.spiel_stempel enable row level security;
 revoke all on public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel from anon, authenticated;
 
-truncate public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel;
+truncate public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel, public.spiel_baum;
 insert into public.spiel_produzenten values (0, 'lehrbub', 15.0, 0.1), (1, 'oma', 100.0, 1.0), (2, 'maschine', 1100.0, 8.0), (3, 'greissler', 12000.0, 47.0), (4, 'wuerstelstand', 130000.0, 260.0), (5, 'fleischhauer', 1400000.0, 1400.0), (6, 'fabrik', 20000000.0, 7800.0), (7, 'pipeline', 330000000.0, 44000.0), (8, 'express', 5100000000.0, 260000.0), (9, 'raumstation', 75000000000.0, 1600000.0), (10, 'zeitmaschine', 1000000000000.0, 10000000.0), (11, 'universum', 14000000000000.0, 65000000.0), (12, 'ki', 200000000000000.0, 430000000.0), (13, 'loch', 3000000000000000.0, 2900000000.0), (14, 'urknall', 45000000000000000.0, 21000000000.0);
 insert into public.spiel_aktionen values
   ('lehrbub-0', 150.0, 'prod', 0, null, null, null, null),
@@ -286,7 +290,76 @@ insert into public.spiel_stempel values
   ('p-loch-100', 'owned', 100.0, 13),
   ('p-urknall-1', 'owned', 1.0, 14),
   ('p-urknall-50', 'owned', 50.0, 14),
-  ('p-urknall-100', 'owned', 100.0, 14);
+  ('p-urknall-100', 'owned', 100.0, 14),
+  ('quadrillion', 'alle', 1e+24, null),
+  ('quintillion', 'alle', 1e+30, null),
+  ('sextillion', 'alle', 1e+36, null),
+  ('septillion', 'alle', 1e+42, null),
+  ('oktillion', 'alle', 1e+48, null),
+  ('billionps', 'basis', 1000000000000.0, null),
+  ('billiardeps', 'basis', 1000000000000000.0, null),
+  ('trillionps', 'basis', 1e+18, null),
+  ('klickgott', 'klicks', 100000.0, null),
+  ('gurkerlkoenig', 'gold', 100.0, null),
+  ('gurkerlgott', 'gold', 500.0, null),
+  ('regenmacher', 'gefangen', 500.0, null),
+  ('neu5', 'neu', 5.0, null),
+  ('neu25', 'neu', 25.0, null),
+  ('multikonzern', 'gesamt', 2500.0, null),
+  ('weltmacht', 'gesamt', 5000.0, null),
+  ('hundertzwanzigakt', 'ups', 120.0, null),
+  ('baum1', 'baum', 1.0, null),
+  ('baum10', 'baum', 10.0, null),
+  ('baumalle', 'baum', 32.0, null),
+  ('p-lehrbub-200', 'owned', 200.0, 0),
+  ('p-oma-200', 'owned', 200.0, 1),
+  ('p-maschine-200', 'owned', 200.0, 2),
+  ('p-greissler-200', 'owned', 200.0, 3),
+  ('p-wuerstelstand-200', 'owned', 200.0, 4),
+  ('p-fleischhauer-200', 'owned', 200.0, 5),
+  ('p-fabrik-200', 'owned', 200.0, 6),
+  ('p-pipeline-200', 'owned', 200.0, 7),
+  ('p-express-200', 'owned', 200.0, 8),
+  ('p-raumstation-200', 'owned', 200.0, 9),
+  ('p-zeitmaschine-200', 'owned', 200.0, 10),
+  ('p-universum-200', 'owned', 200.0, 11),
+  ('p-ki-200', 'owned', 200.0, 12),
+  ('p-loch-200', 'owned', 200.0, 13),
+  ('p-urknall-200', 'owned', 200.0, 14);
+insert into public.spiel_baum values
+  ('stammtisch', array[]::text[], 1e+0, '{"prod":1.05}'::jsonb),
+  ('mundpropaganda', array['stammtisch']::text[], 3e+0, '{"neustamm":0.1}'::jsonb),
+  ('stammkarte', array['mundpropaganda']::text[], 2.5e+1, '{"stammwert":0.005}'::jsonb),
+  ('levelfest', array['stammkarte']::text[], 3e+2, '{"level":0.01}'::jsonb),
+  ('grossfamilie', array['levelfest']::text[], 5e+3, '{"neustamm":0.4}'::jsonb),
+  ('kultstatus', array['grossfamilie']::text[], 2e+5, '{"stammwert":0.005,"level":0.01}'::jsonb),
+  ('legende', array['kultstatus']::text[], 2e+8, '{"neustamm":1}'::jsonb),
+  ('sauerteig', array['stammtisch']::text[], 3e+0, '{"prod":1.1}'::jsonb),
+  ('zehnerpack', array['sauerteig']::text[], 2e+1, '{"zehner":0.01}'::jsonb),
+  ('vollsortiment', array['zehnerpack']::text[], 2.5e+2, '{"sortiment":0.02}'::jsonb),
+  ('zehnerdeluxe', array['vollsortiment']::text[], 6e+3, '{"zehner":0.02}'::jsonb),
+  ('ewigerofen', array['zehnerdeluxe']::text[], 2e+5, '{"prod":2}'::jsonb),
+  ('singularitaet', array['ewigerofen']::text[], 5e+8, '{"prod":3}'::jsonb),
+  ('handschuhe', array['stammtisch']::text[], 3e+0, '{"klick":2}'::jsonb),
+  ('schnapszahl', array['handschuhe']::text[], 3e+1, '{"schnaps":1}'::jsonb),
+  ('kassaklingel', array['schnapszahl']::text[], 4e+2, '{"anteil":0.03}'::jsonb),
+  ('akkord', array['kassaklingel']::text[], 8e+3, '{"tempo":1.5}'::jsonb),
+  ('fluegel', array['akkord']::text[], 3e+5, '{"flappy":3}'::jsonb),
+  ('goldfinger', array['fluegel']::text[], 1e+8, '{"klick":7}'::jsonb),
+  ('gurkerlnase', array['stammtisch']::text[], 5e+0, '{"oefter":0.85}'::jsonb),
+  ('essigbad', array['gurkerlnase']::text[], 5e+1, '{"laenger":1.25}'::jsonb),
+  ('grosserrausch', array['essigbad']::text[], 6e+2, '{"rausch":10}'::jsonb),
+  ('trinkgeld', array['grosserrausch']::text[], 1e+4, '{"trinkgeld":3}'::jsonb),
+  ('wolkenbruch', array['trinkgeld']::text[], 3e+5, '{"regen":3}'::jsonb),
+  ('gurkerlmagnet', array['wolkenbruch']::text[], 2e+8, '{"oefter":0.7}'::jsonb),
+  ('grosshaendler', array['stammtisch']::text[], 1e+1, '{"rabatt":0.05}'::jsonb),
+  ('startkapital', array['grosshaendler']::text[], 1e+2, '{"start":10}'::jsonb),
+  ('stempelsammler', array['startkapital']::text[], 1.5e+3, '{"stempel":0.01}'::jsonb),
+  ('kosmisch', array['stempelsammler']::text[], 5e+4, '{"spaet":5}'::jsonb),
+  ('multiversum', array['kosmisch']::text[], 1e+7, '{"baumzahl":0.03}'::jsonb),
+  ('zeitschleife', array['multiversum']::text[], 3e+9, '{"rabatt":0.15,"start":100}'::jsonb),
+  ('ewig', array['legende', 'singularitaet', 'goldfinger', 'gurkerlmagnet', 'zeitschleife']::text[], 1e+11, '{"prod":5,"klick":5}'::jsonb);
+
 
 /* ---------- Stände und Mitglieder ---------- */
 
@@ -316,6 +389,7 @@ create table if not exists public.staende_mitglieder (
   flappy_zaehler  double precision not null default 0,
   flappy_gemeldet double precision not null default 0,
   geschenke       integer not null default 0,
+  zurueck         integer not null default 0,
   zuletzt         timestamptz not null default now(),
   primary key (stand, spieler)
 );
@@ -324,6 +398,7 @@ create table if not exists public.staende_mitglieder (
 alter table public.staende_mitglieder add column if not exists flappy_zaehler double precision not null default 0;
 alter table public.staende_mitglieder add column if not exists flappy_gemeldet double precision not null default 0;
 alter table public.staende_mitglieder add column if not exists geschenke integer not null default 0;
+alter table public.staende_mitglieder add column if not exists zurueck integer not null default 0;
 alter table public.staende enable row level security;
 alter table public.staende_mitglieder enable row level security;
 revoke all on public.staende, public.staende_mitglieder from anon, authenticated;
@@ -444,6 +519,33 @@ as $$ select case when alle >= 100 then 1 + floor(ln(alle / 100) / ln(3))::int e
 -- Werte eines Stands: Produktion pro Sekunde, Wert eines Klicks (ohne Anteil), Gurkerl-Verbesserungen.
 -- Jedes Level bringt 1 % mehr.
 drop function if exists public.ws_werte(jsonb);
+-- Was die freigeschalteten Stammtisch-Verbesserungen zusammen bewirken (siehe baum.js)
+create or replace function public.ws_bw(st jsonb)
+returns jsonb
+language plpgsql stable
+set search_path = public
+as $$
+declare
+  r jsonb := '{}'::jsonb;
+  b record;
+  e record;
+  alt double precision;
+begin
+  for b in select x.wirkung from public.spiel_baum x where x.id in (select jsonb_array_elements_text(coalesce(st->'baum', '[]'::jsonb))) loop
+    for e in select * from jsonb_each_text(b.wirkung) loop
+      alt := (r->>e.key)::float8;
+      r := r || jsonb_build_object(e.key, case
+        when e.key in ('prod', 'klick', 'laenger', 'oefter', 'trinkgeld', 'regen', 'flappy', 'spaet') then coalesce(alt, 1) * e.value::float8
+        when e.key in ('schnaps', 'rausch', 'start') then greatest(coalesce(alt, 0), e.value::float8)
+        else coalesce(alt, 0) + e.value::float8 end);
+    end loop;
+  end loop;
+  return r;
+end;
+$$;
+create or replace function public.ws_bwert(bw jsonb, k text, vorgabe double precision)
+returns double precision language sql immutable as $$ select coalesce((bw->>k)::float8, vorgabe) $$;
+
 create or replace function public.ws_werte(st jsonb, p_alle double precision, out basis double precision, out klick double precision, out anteil double precision,
   out laenger double precision, out oefter double precision, out pro double precision[])
 language plpgsql stable
@@ -455,6 +557,8 @@ declare
   alle_mal double precision := 1;
   km double precision := 1;
   bonus double precision;
+  bw jsonb := public.ws_bw(st);
+  zehner double precision;
 begin
   anteil := 0.05; laenger := 1; oefter := 1;  -- jeder Klick: 5 % der Produktion pro Sekunde, wie im Spiel
   for a in select x.* from public.spiel_aktionen x
@@ -465,13 +569,22 @@ begin
     elsif a.art = 'gold' then oefter := oefter * coalesce(a.oefter, 1); laenger := laenger * coalesce(a.laenger, 1);
     end if;
   end loop;
-  bonus := (1 + 0.01 * jsonb_array_length(coalesce(st->'stempel', '[]'::jsonb))) * (1 + 0.02 * coalesce((st->>'stamm')::float8, 0))
-           * (1 + 0.01 * (public.ws_level(p_alle) - 1));
-  alle_mal := alle_mal * bonus;
+  bonus := (1 + (0.01 + public.ws_bwert(bw, 'stempel', 0)) * jsonb_array_length(coalesce(st->'stempel', '[]'::jsonb)))
+           * (1 + (0.02 + public.ws_bwert(bw, 'stammwert', 0)) * coalesce((st->>'stamm')::float8, 0))
+           * (1 + (0.01 + public.ws_bwert(bw, 'level', 0)) * (public.ws_level(p_alle) - 1));
+  alle_mal := alle_mal * bonus * public.ws_bwert(bw, 'prod', 1)
+    * (1 + public.ws_bwert(bw, 'sortiment', 0) * (select count(*) from jsonb_array_elements_text(coalesce(st->'owned', '[]'::jsonb)) v where v::float8 > 0))
+    * (1 + public.ws_bwert(bw, 'baumzahl', 0) * jsonb_array_length(coalesce(st->'baum', '[]'::jsonb)));
+  zehner := public.ws_bwert(bw, 'zehner', 0);
+  km := km * public.ws_bwert(bw, 'klick', 1);
+  anteil := anteil + public.ws_bwert(bw, 'anteil', 0);
+  oefter := oefter * public.ws_bwert(bw, 'oefter', 1);
+  laenger := laenger * public.ws_bwert(bw, 'laenger', 1);
   pro := array_fill(0::float8, array[(select count(*)::int from public.spiel_produzenten)]);
   basis := 0;
   for a in select * from public.spiel_produzenten loop
-    pro[a.i + 1] := a.rate * mul[a.i + 1] * alle_mal;
+    pro[a.i + 1] := a.rate * mul[a.i + 1] * alle_mal * (1 + zehner * floor(coalesce((st->'owned'->>a.i)::float8, 0) / 10))
+                    * case when a.i >= 12 then public.ws_bwert(bw, 'spaet', 1) else 1 end;
     basis := basis + coalesce((st->'owned'->>a.i)::float8, 0) * pro[a.i + 1];
   end loop;
   klick := km * bonus;
@@ -524,6 +637,7 @@ as $$
     when 'sortiment' then (select bool_and(v::float8 > 0) from jsonb_array_elements_text(st->'owned') v)
     when 'gesamt' then (select sum(v::float8) from jsonb_array_elements_text(st->'owned') v) >= x.wert
     when 'flag' then coalesce((st->>(case x.wert when 1 then 'nacht' when 2 then 'frueh' else 'wochenende' end))::boolean, false)
+    when 'baum' then jsonb_array_length(coalesce(st->'baum', '[]'::jsonb)) >= x.wert
     else false end;
 $$;
 
@@ -648,6 +762,8 @@ declare
   v_flaps double precision := 0;
   v_klicks double precision := 0; v_kgekappt double precision := 0; v_fgekappt double precision := 0;
   v_gold integer := 0; v_gold_ab integer := 0; v_kaeufe integer := 0;
+  bw jsonb;
+  bz record;
 begin
   if p_code is null or p_code !~ '^[A-Z0-9]{6}$' then return null; end if;
   if p_geheim is null or char_length(p_geheim) < 32 or char_length(p_geheim) > 128 then raise exception 'Ungültiges Geheimnis'; end if;
@@ -672,6 +788,7 @@ begin
   end if;
 
   st := r.stand;
+  bw := public.ws_bw(st);
   -- ältere Stände kennen noch nicht alle Betriebe: Liste auffüllen, damit Käufe an der richtigen Stelle landen
   if jsonb_array_length(coalesce(st->'owned', '[]'::jsonb)) < (select count(*) from public.spiel_produzenten) then
     st := jsonb_set(st, '{owned}', (select jsonb_agg(coalesce((st->'owned'->>i)::float8, 0) order by i) from generate_series(0, (select count(*)::int - 1 from public.spiel_produzenten)) i));
@@ -712,21 +829,27 @@ begin
           n := floor(least(n, kg)); kg := kg - n; v_klicks := v_klicks + n;
         else
           v_fgekappt := v_fgekappt + greatest(0, n - floor(least(n, fg)));
-          n := floor(least(n, fg)); fg := fg - n; v_flaps := v_flaps + n; n := n * 10;
+          n := floor(least(n, fg)); fg := fg - n; v_flaps := v_flaps + n; n := n * 10 * public.ws_bwert(bw, 'flappy', 1);
         end if;
         wert := n * kw;
+        -- Schnapszahl: jeder 77. Klick zählt 77-fach
+        if op->>'t' = 'klick' and public.ws_bwert(bw, 'schnaps', 0) > 0 then
+          zz := coalesce((st->>'klicks')::float8, 0);
+          wert := wert + (floor((zz + n) / 77) - floor(zz / 77)) * 76 * kw;
+        end if;
         -- Tempo: je schneller hintereinander geklickt wird, desto mehr bringt ein Klick (bis ×2,5 ab 12 Klicks pro Sekunde).
         -- d = Dauer der Klickfolge in Sekunden; schneller als 20 pro Sekunde zählt nicht.
         if op->>'t' = 'klick' and n >= 3 then
           zz := n / greatest(coalesce((op->>'d')::float8, n), n / 20.0, 0.05);
-          wert := wert * (1 + 1.5 * least(zz, 12) / 12);
+          wert := wert * (1 + (1.5 + public.ws_bwert(bw, 'tempo', 0)) * least(zz, 12) / 12);
         end if;
         r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
         st := st || jsonb_build_object('klicks', coalesce((st->>'klicks')::float8, 0) + n, 'klickSemmeln', coalesce((st->>'klickSemmeln')::float8, 0) + wert);
       when 'gold' then
         admin_gold := false;
         if coalesce((op->>'admin')::boolean, false) then
-          update public.staende_mitglieder set geschenke = geschenke - 1 where stand = r.id and spieler = p_spieler and geschenke > 0;
+          -- ein geschenktes Gurkerl: dafür darf man dem Admin auch eins schenken
+          update public.staende_mitglieder set geschenke = geschenke - 1, zurueck = least(zurueck + 1, 20) where stand = r.id and spieler = p_spieler and geschenke > 0;
           admin_gold := found or public.ist_admin(p_spieler, p_geheim);
           if found then perform public.ws_log(p_spieler, p_name, 'geschenk', '777×-Gurkerl vom Admin erwischt', false); end if;
         end if;
@@ -736,11 +859,11 @@ begin
           zz := case when admin_gold then 0.7 else random() end;
           if zz >= 0.8 and w.basis <= 0 then zz := 0.5; end if;
           if zz < 0.38 then
-            wert := least(r.bank * 0.15, w.basis * 900) + 13;
+            wert := (least(r.bank * 0.15, w.basis * 900) + 13) * public.ws_bwert(bw, 'trinkgeld', 1);
             r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
             gold := gold || jsonb_build_object('art', 'trinkgeld', 'n', wert);
           elsif zz < 0.9 then
-            if zz < 0.66 then b := jsonb_build_object('art', 'prod', 'mal', 7); dauer := 77000;
+            if zz < 0.66 then b := jsonb_build_object('art', 'prod', 'mal', greatest(7, public.ws_bwert(bw, 'rausch', 7))); dauer := 77000;
             elsif zz < 0.8 then b := jsonb_build_object('art', 'klick', 'mal', 777); dauer := 13000;
             else
               select x.i into vi from public.spiel_produzenten x where coalesce((st->'owned'->>x.i)::float8, 0) > 0 order by random() limit 1;
@@ -762,7 +885,7 @@ begin
         n := least(greatest(0, floor(coalesce((op->>'n')::float8, 0))), coalesce((st->'regen'->>'rest')::float8, 0));
         if t1 > coalesce((st->'regen'->>'bis')::float8, 0) and pruefung then n := 0; end if;
         if not pruefung then n := greatest(0, floor(coalesce((op->>'n')::float8, 0))); end if;
-        wert := n * (w.basis * 3 + kw * 3 + 7);
+        wert := n * (w.basis * 3 + kw * 3 + 7) * public.ws_bwert(bw, 'regen', 1);
         r.bank := r.bank + wert; r.lauf := r.lauf + wert; r.alle := r.alle + wert; v_beitrag := v_beitrag + wert;
         st := st || jsonb_build_object('gefangen', coalesce((st->>'gefangen')::float8, 0) + n,
           'regen', jsonb_build_object('bis', (st->'regen'->>'bis')::float8, 'rest', coalesce((st->'regen'->>'rest')::float8, 0) - n));
@@ -770,7 +893,7 @@ begin
         vi := (op->>'i')::int; k := (op->>'k')::int;
         select x.kosten into kosten from public.spiel_produzenten x where x.i = vi;
         if kosten is not null and k between 1 and 1000 then
-          kosten := public.ws_preis(kosten, coalesce((st->'owned'->>vi)::float8, 0), k);
+          kosten := public.ws_preis(kosten, coalesce((st->'owned'->>vi)::float8, 0), k) * (1 - least(0.9, public.ws_bwert(bw, 'rabatt', 0)));
           if r.bank >= kosten then
             r.bank := r.bank - kosten;
             st := jsonb_set(st, array['owned', vi::text], to_jsonb(coalesce((st->'owned'->>vi)::int, 0) + k));
@@ -785,6 +908,18 @@ begin
           st := jsonb_set(st, '{ups}', coalesce(st->'ups', '[]'::jsonb) || to_jsonb(op->>'id'));
           r.version := r.version + 1; v_kaeufe := v_kaeufe + 1;
           select * into w from public.ws_werte(st, r.alle);
+        else abgelehnt := abgelehnt || to_jsonb(idx); end if;
+      when 'baum' then
+        -- Stammtisch: mit Stammkunden bezahlen (die bleiben trotzdem und bringen weiter ihre 2 %)
+        select x.* into bz from public.spiel_baum x where x.id = op->>'id';
+        if found and not (coalesce(st->'baum', '[]'::jsonb) ? bz.id)
+           and coalesce((select bool_and(coalesce(st->'baum', '[]'::jsonb) ? e) from unnest(bz.eltern) e), true)
+           and coalesce((st->>'stamm')::float8, 0) - coalesce((select sum(x.kosten) from public.spiel_baum x where coalesce(st->'baum', '[]'::jsonb) ? x.id), 0) >= bz.kosten then
+          st := jsonb_set(st, '{baum}', coalesce(st->'baum', '[]'::jsonb) || to_jsonb(bz.id));
+          r.version := r.version + 1;
+          bw := public.ws_bw(st);
+          select * into w from public.ws_werte(st, r.alle);
+          perform public.ws_log(p_spieler, p_name, 'baum', 'Stammtisch: ' || bz.id, false);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'zeit' then
         -- Spielzeit: höchstens so viel, wie seit der letzten Meldung dieses Geräts vergangen ist
@@ -801,11 +936,12 @@ begin
         if (op->>'frueh')::boolean then st := jsonb_set(st, '{frueh}', 'true'); end if;
         if (op->>'wochenende')::boolean then st := jsonb_set(st, '{wochenende}', 'true'); end if;
       when 'neu' then
-        plus := floor(cbrt(r.alle / 1e9))::int - coalesce((st->>'stamm')::int, 0);
+        plus := floor(cbrt(r.alle / 1e9) * (1 + public.ws_bwert(bw, 'neustamm', 0)))::int - coalesce((st->>'stamm')::int, 0);
         if plus >= 1 then
           r.bank := 0; r.lauf := 0;
           st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::int, 0) + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
-            'owned', (select jsonb_agg(0) from public.spiel_produzenten), 'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
+            'owned', (select jsonb_agg(case when x.i < 5 then public.ws_bwert(bw, 'start', 0) else 0 end order by x.i) from public.spiel_produzenten x),
+            'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
           r.version := r.version + 1;
           perform public.ws_log(p_spieler, p_name, 'neu', 'Neu aufgesperrt, ' || plus || ' neue Stammkunden', false);
           select * into w from public.ws_werte(st, r.alle);
@@ -820,10 +956,12 @@ begin
           st := st || jsonb_build_object(
             'owned', (select jsonb_agg(least(100000, greatest(0, floor(coalesce((b->'owned'->>x)::float8, 0))))) from generate_series(0, (select count(*)::int - 1 from public.spiel_produzenten)) x),
             'ups', coalesce((select jsonb_agg(a.id) from public.spiel_aktionen a where a.id in (select jsonb_array_elements_text(coalesce(b->'ups', '[]'::jsonb)))), '[]'::jsonb),
+            'baum', coalesce((select jsonb_agg(a.id) from public.spiel_baum a where a.id in (select jsonb_array_elements_text(coalesce(b->'baum', '[]'::jsonb)))), '[]'::jsonb),
             'stamm', greatest(0, floor(coalesce((b->>'stamm')::float8, 0))), 'neu', greatest(0, floor(coalesce((b->>'neu')::float8, 0))),
             'klicks', greatest(0, coalesce((b->>'klicks')::float8, 0)), 'klickSemmeln', greatest(0, coalesce((b->>'klickSemmeln')::float8, 0)),
             'gold', greatest(0, coalesce((b->>'gold')::float8, 0)), 'gefangen', greatest(0, coalesce((b->>'gefangen')::float8, 0)));
           r.version := r.version + 1;
+          bw := public.ws_bw(st);
           select * into w from public.ws_werte(st, r.alle);
         else
           abgelehnt := abgelehnt || to_jsonb(idx);
@@ -833,6 +971,7 @@ begin
         if r.allein then
           st := public.ws_leer(); r.bank := 0; r.lauf := 0; r.alle := 0;
           r.version := r.version + 1;
+          bw := public.ws_bw(st);
           perform public.ws_log(p_spieler, p_name, 'loeschen', 'Spielstand gelöscht', false);
           select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
@@ -882,6 +1021,7 @@ begin
     'stand', case when r.version <> coalesce(p_version, -1) or jsonb_array_length(abgelehnt) > 0 then st else null end,
     'abgelehnt', abgelehnt,
     'geschenk', (select x.geschenke from public.staende_mitglieder x where x.stand = r.id and x.spieler = p_spieler),
+    'zurueck', (select x.zurueck from public.staende_mitglieder x where x.stand = r.id and x.spieler = p_spieler),
     'mitglieder', (select coalesce(jsonb_agg(jsonb_build_array(x.name, x.beitrag, x.zuletzt > now() - interval '20 seconds', x.spieler = p_spieler) order by x.beitrag desc), '[]'::jsonb)
                    from public.staende_mitglieder x where x.stand = r.id)
   );
@@ -1515,4 +1655,30 @@ end;
 $$;
 revoke all on function public.admin_protokoll(uuid, text, uuid, uuid, uuid) from public;
 grant execute on function public.admin_protokoll(uuid, text, uuid, uuid, uuid) to anon, authenticated;
+
+/* ---------- Ein geschenktes Gurkerl dem Admin zurückschenken ---------- */
+-- geht nur, wenn man selbst eins vom Admin erwischt hat (zurueck > 0); die Admins bekommen dann eins
+create or replace function public.geschenk_zurueck(p_spieler uuid, p_geheim text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  n text;
+begin
+  update public.staende_mitglieder set zurueck = zurueck - 1
+   where ctid = (select ctid from public.staende_mitglieder where spieler = p_spieler and geheim_hash = h and zurueck > 0 limit 1)
+   returning name into n;
+  if not found then return 'keins'; end if;
+  update public.staende_mitglieder x set geschenke = least(x.geschenke + 1, 20)
+   where x.spieler in (select id from public.admins) and x.spieler <> p_spieler
+     and x.stand = (select y.stand from public.staende_mitglieder y where y.spieler = x.spieler order by y.zuletzt desc limit 1);
+  perform public.ws_log(p_spieler, n, 'geschenk', '777×-Gurkerl dem Admin zurückgeschenkt', false);
+  return 'ok';
+end;
+$$;
+revoke all on function public.geschenk_zurueck(uuid, text) from public;
+grant execute on function public.geschenk_zurueck(uuid, text) to anon, authenticated;
 
