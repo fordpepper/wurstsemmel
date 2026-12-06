@@ -1106,7 +1106,9 @@ function goldGeklickt(e, b) {
   if (serverRechnet()) {
     // Was das Gurkerl bringt, würfelt der Server; die Antwort kommt gleich
     goldOrt = [x, y];
-    gOp(b._admin ? { t: 'gold', admin: true } : { t: 'gold' });
+    // w0/w1: wann gefangen; der Server prüft damit, ob schon ein neues Gurkerl da sein konnte
+    const jetzt = Date.now();
+    gOp(b._admin ? { t: 'gold', admin: true, w0: jetzt, w1: jetzt } : { t: 'gold', w0: jetzt, w1: jetzt });
     abgleich();
   } else goldEffekt(b._admin ? 0.7 : Math.random(), x, y);
   goldWeg(b);
@@ -1831,18 +1833,32 @@ const vorWann = (t) => {
   const min = Math.round((Date.now() - new Date(t)) / 60000);
   return min < 60 ? 'diese Stunde' : min < 1440 ? `vor ${Math.round(min / 60)} Std.` : `vor ${Math.round(min / 1440)} Tg.`;
 };
+// Jeder Grund fängt mit „Sicher geschummelt:“, „Verdächtig:“ oder „Zum Anschauen:“ an (ältere Einträge ohne gelten als verdächtig)
+const grundStufe = (g) => g.startsWith('Sicher') ? 'sicher' : g.startsWith('Zum Anschauen') ? 'hinweis' : 'verdacht';
 const gruendeListe = (gruende) => {
-  const ul = document.createElement('ul');
-  ul.className = 'p-gruende';
-  for (const g of gruende) { const li = document.createElement('li'); li.textContent = g; ul.append(li); }
-  return ul;
+  const box = document.createElement('span');
+  box.className = 'p-gruende';
+  for (const g of gruende) {
+    const z = document.createElement('span');
+    z.className = 'p-grund ' + grundStufe(g);
+    const i = g.indexOf(': ');
+    if (i > 0 && i < 20) { z.innerHTML = '<b></b> '; z.firstChild.textContent = g.slice(0, i + 1); z.append(g.slice(i + 2)); } else z.textContent = g;
+    box.append(z);
+  }
+  return box;
+};
+const grundMarke = (gruende) => {
+  const st = gruende.map(grundStufe);
+  return st.includes('sicher') ? '<span class="p-marke">schummelt</span>' : st.includes('verdacht') ? '<span class="p-marke">prüfen</span>' : '<span class="p-marke hinweis">anschauen</span>';
 };
 let protokollDaten = [];
 async function protokollZeigen() {
   const status = $('#protokoll-status'), box = $('#protokoll-inhalt');
   $('#protokoll-filter').hidden = false;
   status.textContent = 'Wird geladen …';
-  try { protokollDaten = await pRpc({}); } catch (e) { status.textContent = 'Geht gerade nicht. Versuch es gleich noch einmal.'; return; }
+  // wer sicher geschummelt hat zuerst, dann Verdächtige, dann Hinweise, dann der Rest (jeweils zuletzt aktiv zuerst)
+  const rang = (p) => { const st = p.gruende.map(grundStufe); return st.includes('sicher') ? 0 : st.includes('verdacht') ? 1 : st.length ? 2 : 3; };
+  try { protokollDaten = (await pRpc({})).sort((a, b) => rang(a) - rang(b)); } catch (e) { status.textContent = 'Geht gerade nicht. Versuch es gleich noch einmal.'; return; }
   const auffaellig = protokollDaten.filter((p) => p.gruende.length).length;
   setText($('#btn-protokoll'), auffaellig ? `Protokoll (${auffaellig} auffällig)` : 'Protokoll');
   status.textContent = `${protokollDaten.length} ${protokollDaten.length === 1 ? 'Person' : 'Personen'} in den letzten 30 Tagen, ${auffaellig ? auffaellig + ' davon auffällig' : 'niemand auffällig'}. Zahlen: letzte 24 Stunden.`;
@@ -1859,15 +1875,10 @@ async function protokollZeigen() {
     b.querySelector('b').textContent = p.name;
     if (p.admin) b.firstChild.insertAdjacentHTML('beforeend', '<span class="p-marke ruhig">Admin</span>');
     if (p.gesperrt) b.firstChild.insertAdjacentHTML('beforeend', '<span class="p-marke ruhig">gesperrt</span>');
-    if (p.gruende.length) b.firstChild.insertAdjacentHTML('beforeend', '<span class="p-marke">prüfen</span>');
+    if (p.gruende.length) b.firstChild.insertAdjacentHTML('beforeend', grundMarke(p.gruende));
     b.querySelector('.p-wann').textContent = vorWann(p.letzte);
     b.querySelector('.p-zahlen').textContent = `${nf0.format(p.klicks)} Klicks · ${kurz(p.semmeln)} Semmeln`;
-    if (p.gruende.length) {
-      const g = document.createElement('span');
-      g.className = 'p-gruende';
-      g.textContent = p.gruende.map((x) => '! ' + x).join('\n');
-      b.append(g);
-    }
+    if (p.gruende.length) b.append(gruendeListe(p.gruende));
     b.addEventListener('click', () => personZeigen(p));
     li.append(b);
     ul.append(li);
@@ -1936,12 +1947,12 @@ async function personZeigen(p, aktion = {}) {
   box.append(h2);
   const wrap = document.createElement('div');
   wrap.className = 'p-stunden-wrap';
-  const spalten = [['klicks', 'Klicks'], ['klicks_gekappt', 'zu schnell'], ['flaps', 'Flappy'], ['gold', 'Gurkerl'], ['kaeufe', 'Käufe'], ['abgelehnt', 'abgelehnt'], ['semmeln', 'Semmeln'], ['anfragen', 'Abgleiche']];
-  const rot = { klicks_gekappt: 50, abgelehnt: 10, klicks: 25000 };
+  const spalten = [['klicks', 'Klicks'], ['klicks_gekappt', 'über 50/s'], ['flaps', 'Flappy'], ['gold', 'Gurkerl'], ['gold_abgelehnt', 'Gurkerl zu früh'], ['kaeufe', 'Käufe'], ['abgelehnt', 'abgelehnt'], ['semmeln', 'Semmeln'], ['anfragen', 'Abgleiche']];
+  const rot = { klicks: 72000, gold_abgelehnt: 0, abgelehnt: 20 };
   let html = '<table class="p-stunden"><thead><tr><th>Stunde</th>' + spalten.map(([, t]) => `<th>${t}</th>`).join('') + '</tr></thead><tbody>';
   for (const z of d.stunden) {
     const t = new Date(z.stunde).toLocaleString('de-AT', { day: 'numeric', month: 'numeric', hour: '2-digit' });
-    html += `<tr><td>${esc(t)}</td>` + spalten.map(([k]) => `<td${rot[k] && z[k] > rot[k] ? ' class="rot"' : ''}>${k === 'semmeln' ? esc(kurz(z[k])) : nf0.format(z[k])}</td>`).join('') + '</tr>';
+    html += `<tr><td>${esc(t)}</td>` + spalten.map(([k]) => `<td${k in rot && z[k] > rot[k] ? ' class="rot"' : ''}>${k === 'semmeln' ? esc(kurz(z[k])) : nf0.format(z[k])}</td>`).join('') + '</tr>';
   }
   html += '</tbody></table>';
   wrap.innerHTML = d.stunden.length ? html : '<p class="leer-f" style="padding: 8px">Keine.</p>';

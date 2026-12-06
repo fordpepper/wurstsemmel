@@ -390,6 +390,7 @@ create table if not exists public.staende_mitglieder (
   flappy_gemeldet double precision not null default 0,
   geschenke       integer not null default 0,
   zurueck         integer not null default 0,
+  gold_zeit       double precision not null default 0,
   zuletzt         timestamptz not null default now(),
   primary key (stand, spieler)
 );
@@ -398,6 +399,8 @@ create table if not exists public.staende_mitglieder (
 alter table public.staende_mitglieder add column if not exists flappy_zaehler double precision not null default 0;
 alter table public.staende_mitglieder add column if not exists flappy_gemeldet double precision not null default 0;
 alter table public.staende_mitglieder add column if not exists geschenke integer not null default 0;
+-- wann diese Person zuletzt ein Goldenes Gurkerl erwischt hat (jede für sich, auch in einer Gruppe)
+alter table public.staende_mitglieder add column if not exists gold_zeit double precision not null default 0;
 alter table public.staende_mitglieder add column if not exists zurueck integer not null default 0;
 alter table public.staende enable row level security;
 alter table public.staende_mitglieder enable row level security;
@@ -488,14 +491,27 @@ set search_path = public, extensions
 as $$
   with ab as (select greatest(now() - interval '30 days', coalesce((select g.bis from public.protokoll_geprueft g where g.spieler = p), '-infinity'::timestamptz)) bis),
   s as (select x.* from public.protokoll_stunden x, ab where x.spieler = p and x.stunde >= ab.bis)
-  select coalesce(jsonb_agg(z.g), '[]'::jsonb) from (
-    select 'Klickt schneller als erlaubt: ' || sum(klicks_gekappt)::bigint || ' Klicks abgewiesen (Autoklicker?)' g from s having sum(klicks_gekappt) > 300
-    union all select 'Über 25.000 Klicks in einer Stunde (' || max(klicks)::bigint || ')' from s having max(klicks) > 25000
-    union all select 'Klickt fast rund um die Uhr: in ' || count(*) || ' der letzten 24 Stunden' from s where stunde > now() - interval '24 hours' and klicks > 100 having count(*) >= 18
-    union all select sum(abgelehnt) || ' abgelehnte Aktionen (verändertes Spiel?)' from s having sum(abgelehnt) > 30
-    union all select 'Flappy schneller als möglich: ' || sum(flaps_gekappt)::bigint || ' Flügelschläge abgewiesen' from s having sum(flaps_gekappt) > 100
-    union all select sum(gold_abgelehnt) || '× ein Gurkerl gemeldet, das es nicht geben konnte' from s having sum(gold_abgelehnt) > 3
-    union all select e.text || case when count(*) > 1 then ' (' || count(*) || '×)' else '' end
+  -- Jeder Grund fängt mit „Sicher geschummelt“, „Verdächtig“ oder „Zum Anschauen“ an; der Browser zeigt das so.
+  -- Schnelles Klicken allein ist kein Grund: am Handy schafft man mit mehreren Fingern locker über 20 pro Sekunde.
+  select coalesce(jsonb_agg(z.g order by z.o), '[]'::jsonb) from (
+    select 1 o, 'Sicher geschummelt: ' || sum(gold_abgelehnt) || '× ein Goldenes Gurkerl gemeldet, das noch gar nicht da sein konnte. '
+             || 'Das Spiel zeigt frühestens alle 1½ Minuten eins, das geht nur mit einem Schummel-Skript.' g
+      from s having sum(gold_abgelehnt) >= 3
+    union all select 2, 'Verdächtig: ' || replace(to_char(max(klicks + klicks_gekappt), 'FM999,999,999,999'), ',', '.') || ' Klicks in einer Stunde, das sind '
+             || round(max(klicks + klicks_gekappt) / 3600) || ' pro Sekunde, eine ganze Stunde ohne Pause. '
+             || 'Mit mehreren Fingern geht kurz auch mehr, aber nicht so lange. Wahrscheinlich ein Autoklicker.'
+      from s having max(klicks + klicks_gekappt) > 72000
+    union all select 3, 'Verdächtig: in ' || count(*) || ' der letzten 24 Stunden geklickt. So lange spielt niemand ohne Schlaf, '
+             || 'eher ein Autoklicker, der durchläuft.'
+      from s where stunde > now() - interval '24 hours' and klicks > 300 having count(*) >= 18
+    union all select 4, 'Verdächtig: bei Flappy ' || sum(flaps_gekappt)::bigint || ' Flügelschläge mehr geschickt, als in der Zeit gehen '
+             || '(höchstens 4 pro Sekunde, eine Minute lang auch mehr).'
+      from s having sum(flaps_gekappt) > 300
+    union all select 5, 'Zum Anschauen: ' || (sum(abgelehnt) - sum(gold_abgelehnt)) || ' Käufe oder andere Aktionen abgelehnt, bei '
+             || sum(kaeufe) || ' erfolgreichen Käufen. Ein paar sind normal, wenn Browser und Server kurz verschieden rechnen. '
+             || 'So viele können heißen, dass das Spiel im Browser verändert wurde.'
+      from s having sum(abgelehnt) - sum(gold_abgelehnt) > 50 and sum(abgelehnt) - sum(gold_abgelehnt) > sum(kaeufe) / 4
+    union all select 0, e.text || case when count(*) > 1 then ' (' || count(*) || '×)' else '' end
       from public.protokoll e, ab where e.spieler = p and e.verdacht and e.zeit >= ab.bis group by e.text
   ) z;
 $$;
@@ -809,9 +825,10 @@ begin
   end loop;
   r.bank := r.bank + n; r.lauf := r.lauf + n; r.alle := r.alle + n;
 
-  -- höchstens 20 Klicks und 4 Flügelschläge pro Sekunde, ein bisschen Vorrat für kurze Pausen
+  -- höchstens 50 Klicks (am Handy mit mehreren Fingern geht viel) und 4 Flügelschläge pro Sekunde,
+  -- dazu Vorrat für eine Minute
   sek := greatest(0, extract(epoch from now() - m.zuletzt));
-  kg := least(1200, m.klick_guthaben + 20 * sek);
+  kg := least(3000, m.klick_guthaben + 50 * sek);
   fg := least(240, m.flappy_guthaben + 4 * sek);
   if not pruefung then kg := 1e9; fg := 1e9; end if;
 
@@ -853,8 +870,11 @@ begin
           admin_gold := found or public.ist_admin(p_spieler, p_geheim);
           if found then perform public.ws_log(p_spieler, p_name, 'geschenk', '777×-Gurkerl vom Admin erwischt', false); end if;
         end if;
-        if admin_gold or t1 - coalesce((st->>'goldZeit')::float8, 0) >= 25000 * w.oefter or not pruefung then
-          st := st || jsonb_build_object('goldZeit', t1, 'gold', coalesce((st->>'gold')::float8, 0) + 1);
+        -- Das Spiel zeigt frühestens 90 s (mal „öfter“) nach dem letzten ein neues Gurkerl. Gezählt wird pro Person,
+        -- mit dem Zeitpunkt des Fangens (z), damit langsame Verbindungen nichts ausmachen.
+        if admin_gold or tz - m.gold_zeit >= 80000 * w.oefter - 5000 or not pruefung then
+          m.gold_zeit := tz;
+          st := st || jsonb_build_object('gold', coalesce((st->>'gold')::float8, 0) + 1);
           v_gold := v_gold + 1;
           zz := case when admin_gold then 0.7 else random() end;
           if zz >= 0.8 and w.basis <= 0 then zz := 0.5; end if;
@@ -942,6 +962,8 @@ begin
           st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::int, 0) + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
             'owned', (select jsonb_agg(case when x.i < 5 then public.ws_bwert(bw, 'start', 0) else 0 end order by x.i) from public.spiel_produzenten x),
             'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
+          -- ohne die Gurkerl-Verbesserungen kommen Gurkerl seltener; das schon geplante darf trotzdem kommen
+          m.gold_zeit := 0;
           r.version := r.version + 1;
           perform public.ws_log(p_spieler, p_name, 'neu', 'Neu aufgesperrt, ' || plus || ' neue Stammkunden', false);
           select * into w from public.ws_werte(st, r.alle);
@@ -965,7 +987,7 @@ begin
           select * into w from public.ws_werte(st, r.alle);
         else
           abgelehnt := abgelehnt || to_jsonb(idx);
-          if pruefung then perform public.ws_log(p_spieler, p_name, 'setzen', 'Wollte den Spielstand direkt setzen, obwohl der Schummel-Schutz an ist', true); end if;
+          if pruefung then perform public.ws_log(p_spieler, p_name, 'setzen', 'Sicher geschummelt: wollte den Spielstand direkt überschreiben. Das normale Spiel macht das nie, solange der Schummel-Schutz an ist.', true); end if;
         end if;
       when 'loeschen' then
         if r.allein then
@@ -1000,7 +1022,8 @@ begin
    where id = r.id;
   update public.staende_mitglieder
      set name = left(coalesce(nullif(btrim(p_name), ''), '?'), 24), beitrag = staende_mitglieder.beitrag + v_beitrag,
-         klick_guthaben = kg, flappy_guthaben = fg, flappy_zaehler = staende_mitglieder.flappy_zaehler + v_flaps, zuletzt = now()
+         klick_guthaben = kg, flappy_guthaben = fg, flappy_zaehler = staende_mitglieder.flappy_zaehler + v_flaps,
+         gold_zeit = m.gold_zeit, zuletzt = now()
    where stand = r.id and spieler = p_spieler;
 
   insert into public.protokoll_stunden as x (spieler, stunde, name, anfragen, klicks, klicks_gekappt, flaps, flaps_gekappt, gold, gold_abgelehnt, kaeufe, abgelehnt, semmeln)
@@ -1566,7 +1589,7 @@ begin
   if p_punkte is null or p_punkte < 1 or p_punkte > 100000 then was := 'ungueltig';
   elsif p_punkte > coalesce(frei, 0) and public.pruefung_an() then
     was := 'zu_wenig';
-    perform public.ws_log(p_spieler, n, 'flappy', 'Flappy-Rekord gemeldet, ohne genug Flügelschläge', p_punkte > coalesce(frei, 0) + 5);
+    perform public.ws_log(p_spieler, n, 'flappy', case when p_punkte > coalesce(frei, 0) + 5 then 'Sicher geschummelt: Flappy-Rekord von ' || p_punkte || ' gemeldet, aber seit dem letzten nur ' || floor(coalesce(frei, 0))::bigint || ' Flügelschläge gemacht' else 'Flappy-Rekord knapp ohne genug Flügelschläge (Verbindung?)' end, p_punkte > coalesce(frei, 0) + 5);
   else
     if p_punkte > coalesce((select punkte from public.flappy_rekorde where spieler = p_spieler), 0) then
       perform public.ws_log(p_spieler, n, 'flappy', 'Neuer Flappy-Rekord: ' || p_punkte, false);

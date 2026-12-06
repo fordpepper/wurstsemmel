@@ -1136,10 +1136,14 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 .p-person .p-wann, .p-person .p-zahlen { font-size: 12.5px; color: var(--matt); }
 .p-person .p-wann { text-align: right; }
 .p-person .p-gruende { grid-column: 1 / -1; }
-.p-gruende { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; font-weight: 600; color: #b3312a; }
-.p-gruende li::before { content: "! "; }
+.p-gruende { display: grid; gap: 5px; margin: 4px 0 0; font-size: 13.5px; line-height: 1.35; }
+.p-grund { display: block; padding-left: 9px; border-left: 3px solid; }
+.p-grund.sicher { color: #a3241d; border-color: #a3241d; }
+.p-grund.verdacht { color: #8a3d12; border-color: #c2621f; }
+.p-grund.hinweis { color: var(--matt); border-color: var(--kante); }
 .p-ok { font-size: 13px; color: var(--matt); }
 .p-marke { display: inline-block; margin-left: 6px; padding: 0 6px; font-size: 11.5px; font-weight: 700; border-radius: 4px; color: #fff; background: #b3312a; vertical-align: 2px; }
+.p-marke.hinweis { color: #3d2e14; background: #dba64b; }
 .p-marke.ruhig { color: var(--matt); background: var(--mulde); }
 .p-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .p-kopf h3 { margin: 0; font-size: 18px; flex: 1; overflow-wrap: anywhere; }
@@ -1158,7 +1162,7 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 #protokoll-inhalt .loeschen { height: 30px; padding: 0 10px; font-size: 13px; font-weight: 650; color: var(--rot); background: none; border: 1px solid var(--kante); border-radius: 6px; cursor: pointer; }
 #protokoll-inhalt .loeschen.schild { color: var(--gebrannt); }
 #protokoll-inhalt .loeschen.scharf { color: #fff; background: #b3312a; border-color: #b3312a; }
-span.p-gruende { display: block; white-space: pre-line; }
+
 
 /* ---------- Stammtisch ---------- */
 .stammtisch-knopf {
