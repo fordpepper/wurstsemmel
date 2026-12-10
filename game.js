@@ -240,6 +240,8 @@ const BELAEGE = [
   ['kristall', 'Blaue Kristallsemmel', Infinity, '99,1 % rein. Frag nicht, woher.'],
 ].map(([id, name, ab, text]) => ({ id, name, ab, text, geheim: ab === Infinity }));
 const BELAG = Object.fromEntries(BELAEGE.map((b) => [b.id, b]));
+// eigene Beläge von Spielern: „e:“ und die id am Server
+const EIGEN_ID = /^e:[0-9a-f-]{36}$/;
 
 /* ================= Zustand ================= */
 
@@ -291,7 +293,7 @@ function pruefen(o) {
   n.menge = [1, 10, 100, 0].includes(n.menge) ? n.menge : 1;
   n.belaege = Array.isArray(n.belaege) ? n.belaege.filter((b) => BELAG[b]) : [];
   if (!n.belaege.includes('extrawurst')) n.belaege.unshift('extrawurst');
-  if (!n.belaege.includes(n.skin)) n.skin = 'extrawurst';
+  if (!n.belaege.includes(n.skin) && !EIGEN_ID.test(n.skin)) n.skin = 'extrawurst';
   n.spielzeit = typeof o.spielzeit === 'number' && isFinite(o.spielzeit) && o.spielzeit > 0 ? o.spielzeit : 0;
   // Spielzeit von früher (nur auf dem Gerät gezählt): einmal an den Server geben
   n.zeitAlt = 'zeitAlt' in o ? (Number(o.zeitAlt) > 0 ? Number(o.zeitAlt) : 0) : n.spielzeit;
@@ -1201,7 +1203,11 @@ function belaegePruefen() {
   Ton.stempel();
 }
 function belagSetzen(id) {
+  if (EIGEN_ID.test(id)) { eigenWaehlen(id.slice(2)); return; }
   if (!S.belaege.includes(id)) return;
+  belagAnzeigen(id);
+}
+function belagAnzeigen(id) {
   S.skin = id;
   window.SemmelBelag = id;
   if (window.Semmel3D && window.Semmel3D.belag) window.Semmel3D.belag(id);
@@ -1227,7 +1233,164 @@ function belaegeZeichnen() {
     li.append(k);
     ul.append(li);
   }
+  spielerBelaegeZeichnen();
 }
+
+/* ---------- Eigene Beläge von Spielern ---------- */
+// Die Liste (mit kleinen Vorschaubildern) kommt erst, wenn man den Dialog öffnet; die großen Bilder nur für den
+// Belag, den man wählt. Der gewählte bleibt im Browser gespeichert, damit er beim nächsten Mal nichts kostet.
+const EIGEN_SPEICHER = 'wurstsemmel-eigen';
+let eigeneListe = null, eigeneGeladen = 0;
+const bildAus = (src) => (src ? new Promise((ok, f) => { const i = new Image(); i.onload = () => ok(i); i.onerror = f; i.src = src; }) : null);
+async function eigenBilder(id) {
+  try { const c = JSON.parse(localStorage.getItem(EIGEN_SPEICHER) || 'null'); if (c && c.id === id) return c; } catch (e) { /* egal */ }
+  const d = await rpc('belag_bilder', { p_id: id }).then(antwort);
+  if (!d) return null;
+  try { localStorage.setItem(EIGEN_SPEICHER, JSON.stringify(d)); } catch (e) { /* zu voll: dann eben jedes Mal laden */ }
+  return d;
+}
+async function eigenWaehlen(id, still) {
+  let d;
+  try { d = await eigenBilder(id); } catch (e) {
+    if (!still) { meldung('<b>Geht gerade nicht.</b> Versuch es gleich noch einmal.'); Ton.nein(); }
+    return;
+  }
+  if (!d) {
+    if (S.skin === 'e:' + id) belagAnzeigen('extrawurst');
+    if (!still) meldung('<b>Diesen Belag gibt es nicht mehr.</b>');
+    return;
+  }
+  const [wurst, gurkerl, semmel] = await Promise.all([d.wurst, d.gurkerl, d.semmel].map(bildAus)).catch(() => [null, null, null]);
+  if (!wurst && !gurkerl && !semmel) { if (S.skin === 'e:' + id) belagAnzeigen('extrawurst'); return; }
+  const bilder = { wurst, gurkerl, semmel };
+  window.SemmelEigen = { id: 'e:' + id, bilder };
+  if (window.Semmel3D && window.Semmel3D.eigen) window.Semmel3D.eigen('e:' + id, bilder);
+  belagAnzeigen('e:' + id);
+  if (!still) Ton.verbesserung();
+}
+async function spielerBelaegeLaden() {
+  if (lokal || !$('#dlg-belag').open) return;
+  if (eigeneListe && Date.now() - eigeneGeladen < 120000) return;
+  setText($('#eigen-status'), eigeneListe ? '' : 'Wird geladen …');
+  // Admins sehen bei jedem Belag ein × zum Löschen
+  if (!adminBekannt) await adminPruefen();
+  try {
+    eigeneListe = await rpc('belaege_liste', { p_spieler: S.spieler.id }).then(antwort) || [];
+    eigeneGeladen = Date.now();
+  } catch (e) { setText($('#eigen-status'), 'Geht gerade nicht.'); return; }
+  // vom Admin gelöscht: nicht mehr verwenden
+  if (EIGEN_ID.test(S.skin) && !eigeneListe.some((b) => 'e:' + b.id === S.skin)) {
+    try { localStorage.removeItem(EIGEN_SPEICHER); } catch (e) { /* egal */ }
+    belagAnzeigen('extrawurst');
+    return;
+  }
+  spielerBelaegeZeichnen();
+}
+function spielerBelaegeZeichnen() {
+  $('#eigen-bereich').hidden = lokal;
+  const ul = $('#eigen-belaege');
+  ul.textContent = '';
+  if (lokal) { setText($('#eigen-status'), ''); return; }
+  if (!eigeneListe) { spielerBelaegeLaden(); return; }
+  setText($('#eigen-status'), eigeneListe.length ? '' : 'Noch keine. Mach den ersten!');
+  for (const b of eigeneListe) {
+    const id = 'e:' + b.id, gewaehlt = S.skin === id;
+    const li = document.createElement('li');
+    li.className = 'eigen-zeile';
+    const k = document.createElement('button');
+    k.type = 'button';
+    k.className = 'belag';
+    k.setAttribute('aria-pressed', String(gewaehlt));
+    k.innerHTML = '<span class="muster" aria-hidden="true"></span><span class="belag-text"><b></b><span></span></span>';
+    k.querySelector('.muster').style.backgroundImage = `url("${b.vorschau}")`;
+    k.querySelector('b').textContent = b.name;
+    k.querySelector('.belag-text span').textContent = gewaehlt ? 'In der Semmel' : 'von ' + b.von;
+    k.addEventListener('click', () => eigenWaehlen(b.id));
+    li.append(k);
+    if (b.eigen || istAdmin) {
+      const weg = document.createElement('button');
+      weg.type = 'button';
+      weg.className = 'eigen-weg';
+      weg.textContent = '×';
+      weg.setAttribute('aria-label', `${b.name} löschen`);
+      weg.addEventListener('click', async () => {
+        if (!weg.classList.contains('scharf')) {
+          weg.classList.add('scharf'); weg.textContent = 'Löschen?';
+          setTimeout(() => { weg.classList.remove('scharf'); weg.textContent = '×'; }, 4000);
+          return;
+        }
+        weg.disabled = true;
+        try { await rpc('belag_loeschen', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim, p_id: b.id }).then(antwort); } catch (e) { meldung('<b>Löschen hat nicht geklappt.</b>'); }
+        if (S.skin === id) belagAnzeigen('extrawurst');
+        eigeneListe = null;
+        spielerBelaegeLaden();
+      });
+      li.append(weg);
+    }
+    ul.append(li);
+  }
+}
+
+// Hochladen: jedes Bild quadratisch auf 256 Pixel, als JPEG; dazu ein Vorschaubild für die Liste
+const eigenDateien = { wurst: null, gurkerl: null, semmel: null };
+async function bildVerkleinern(datei, N, q) {
+  const url = typeof datei === 'string' ? datei : URL.createObjectURL(datei);
+  try {
+    const img = await bildAus(url);
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, N, N);
+    const s = Math.min(img.naturalWidth, img.naturalHeight);
+    g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, N, N);
+    let d = c.toDataURL('image/jpeg', q);
+    for (let qq = q - 0.15; d.length > 85000 && qq > 0.3; qq -= 0.15) d = c.toDataURL('image/jpeg', qq);
+    return d;
+  } finally { if (typeof datei !== 'string') URL.revokeObjectURL(url); }
+}
+document.querySelectorAll('.eigen-bild input').forEach((inp) => inp.addEventListener('change', async () => {
+  const feld = inp.closest('.eigen-bild'), teil = feld.dataset.teil, datei = inp.files && inp.files[0];
+  if (!datei) return;
+  try {
+    eigenDateien[teil] = await bildVerkleinern(datei, 256, 0.82);
+    feld.querySelector('.eigen-vorschau').style.backgroundImage = `url("${eigenDateien[teil]}")`;
+    feld.classList.add('hat');
+    setText(feld.querySelector('.eigen-wahl'), 'Anderes Bild');
+    setText($('#eigen-meldung'), '');
+  } catch (e) { setText($('#eigen-meldung'), 'Dieses Bild geht nicht. Versuch ein anderes (JPEG oder PNG).'); }
+}));
+$('#btn-eigen-neu').addEventListener('click', () => {
+  for (const k of Object.keys(eigenDateien)) eigenDateien[k] = null;
+  document.querySelectorAll('.eigen-bild').forEach((f) => { f.classList.remove('hat'); f.querySelector('.eigen-vorschau').style.backgroundImage = ''; f.querySelector('input').value = ''; setText(f.querySelector('.eigen-wahl'), 'Bild wählen'); });
+  $('#eigen-name').value = '';
+  setText($('#eigen-meldung'), '');
+  $('#dlg-eigen').showModal();
+});
+$('#btn-eigen-hoch').addEventListener('click', async () => {
+  const name = $('#eigen-name').value.trim().replace(/\s+/g, ' ');
+  const zeig = (t) => { setText($('#eigen-meldung'), t); Ton.nein(); };
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?'-]{2,30}$/.test(name)) return zeig('Gib dem Belag einen Namen (2 bis 30 Zeichen, Buchstaben, Zahlen, . _ - ! ?).');
+  const erstes = eigenDateien.wurst || eigenDateien.semmel || eigenDateien.gurkerl;
+  if (!erstes) return zeig('Such dir mindestens ein Bild aus.');
+  const knopf = $('#btn-eigen-hoch');
+  knopf.disabled = true;
+  setText($('#eigen-meldung'), 'Wird hochgeladen …');
+  try {
+    const vorschau = await bildVerkleinern(erstes, 64, 0.7);
+    const r = await rpc('belag_hochladen', { ...ich(), p_name: name, p_wurst: eigenDateien.wurst, p_gurkerl: eigenDateien.gurkerl, p_semmel: eigenDateien.semmel, p_vorschau: vorschau }).then(antwort);
+    const fehler = { unbekannt: 'Dein Spielstand ist noch nicht am Server. Warte kurz und versuch es noch einmal.', gesperrt: 'Du bist gesperrt.',
+      zu_frueh: 'Eigene Beläge gibt es ab einer Million Wurstsemmeln.', zu_viele: 'Du hast schon fünf eigene Beläge (oder gerade erst einen hochgeladen). Lösch einen oder warte eine Minute.',
+      ungueltig: 'Das hat nicht gepasst. Versuch kleinere Bilder oder einen anderen Namen.' };
+    if (fehler[r] || typeof r !== 'string') { zeig(fehler[r] || fehler.ungueltig); return; }
+    $('#dlg-eigen').close();
+    meldung(`<b>Hochgeladen:</b> ${esc(name)}. Jetzt können ihn alle verwenden.`);
+    eigeneListe = null;
+    await eigenWaehlen(r);
+    spielerBelaegeLaden();
+  } catch (e) { zeig('Geht gerade nicht. Versuch es gleich noch einmal.'); }
+  finally { knopf.disabled = false; }
+});
 
 // Breaking-Bad-Gruß: „heisenberg“ tippen (oder so heißen) schaltet die blaue Kristallsemmel frei
 function heisenberg() {
@@ -1972,8 +2135,9 @@ async function personZeigen(p, aktion = {}) {
 $('#btn-protokoll').addEventListener('click', () => { $('#dlg-protokoll').showModal(); $('#opt-auffaellig').checked = false; protokollZeigen(); });
 $('#opt-auffaellig').addEventListener('change', protokollZeigen);
 
-let istAdmin = false;
+let istAdmin = false, adminBekannt = false;
 async function adminPruefen() {
+  adminBekannt = true;
   try {
     const r = await lb('rpc/ist_admin', { method: 'POST', body: JSON.stringify({ p_id: S.spieler.id, p_geheim: S.spieler.geheim }) });
     istAdmin = r.ok && (await r.json()) === true;
@@ -3066,7 +3230,7 @@ $('.zaehler').addEventListener('click', () => {
 });
 $('#btn-stempel').addEventListener('click', () => { stempelkarteZeichnen(); $('#dlg-stempel').showModal(); });
 $('#btn-statistik').addEventListener('click', () => { statistikZeichnen(); $('#dlg-statistik').showModal(); });
-$('#btn-belag').addEventListener('click', () => { belaegePruefen(); belaegeZeichnen(); $('#dlg-belag').showModal(); });
+$('#btn-belag').addEventListener('click', () => { belaegePruefen(); $('#dlg-belag').showModal(); belaegeZeichnen(); spielerBelaegeLaden(); });
 $('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); besteListe === 'flappy' ? flappyBesteLaden() : besteLaden(); });
 
 // Bestenliste: Wurstsemmeln oder Flappy Wurstsemmel
@@ -3293,6 +3457,7 @@ setTimeout(() => {
 laden();
 gruppeLaden();
 window.SemmelBelag = S.skin;
+if (EIGEN_ID.test(S.skin)) eigenWaehlen(S.skin.slice(2), true);
 produzentenBauen();
 reihenBauen();
 allesNeu();

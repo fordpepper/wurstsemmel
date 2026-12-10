@@ -192,6 +192,29 @@
   </div>
   <p class="karte-hinweis">Neue Beläge kommen dazu, je mehr Wurstsemmeln du machst. Sie sind nur fürs Auge.</p>
   <ul class="belaege" id="belaege"></ul>
+  <div class="eigen-kopf" id="eigen-bereich">
+    <h3>Von Spielern</h3>
+    <button type="button" class="aktion-knopf" id="btn-eigen-neu">Eigenen machen</button>
+  </div>
+  <p class="karte-hinweis" id="eigen-status"></p>
+  <ul class="belaege" id="eigen-belaege"></ul>
+</dialog>
+
+<dialog class="karte" id="dlg-eigen" aria-labelledby="eigen-titel">
+  <div class="karte-kopf">
+    <h2 id="eigen-titel">Eigener Belag</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <p class="karte-hinweis">Such dir Bilder aus, mindestens eins. Sie werden quadratisch zugeschnitten. Danach können alle deinen Belag verwenden. Keine Fotos von Leuten, die das nicht wollen; der Admin löscht so etwas.</p>
+  <label class="feld-label" for="eigen-name">Name des Belags</label>
+  <input id="eigen-name" maxlength="30" autocomplete="off" spellcheck="false" placeholder="zum Beispiel Kebabsemmel">
+  <div class="eigen-bilder">
+    <label class="eigen-bild" data-teil="wurst"><input type="file" accept="image/*"><span class="eigen-vorschau"></span><b>Wurst</b><span class="eigen-wahl">Bild wählen</span></label>
+    <label class="eigen-bild" data-teil="gurkerl"><input type="file" accept="image/*"><span class="eigen-vorschau"></span><b>Gurkerl</b><span class="eigen-wahl">Bild wählen</span></label>
+    <label class="eigen-bild" data-teil="semmel"><input type="file" accept="image/*"><span class="eigen-vorschau"></span><b>Semmel</b><span class="eigen-wahl">Bild wählen</span></label>
+  </div>
+  <p class="eigen-meldung" id="eigen-meldung" aria-live="polite"></p>
+  <div class="reihe"><button type="button" class="aktion-knopf haupt" id="btn-eigen-hoch">Hochladen</button></div>
 </dialog>
 
 <dialog class="karte" id="dlg-statistik" aria-labelledby="statistik-titel">

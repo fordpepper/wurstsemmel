@@ -1727,3 +1727,108 @@ $$;
 revoke all on function public.geschenk_zurueck(uuid, text) from public;
 grant execute on function public.geschenk_zurueck(uuid, text) to anon, authenticated;
 
+
+/* ---------- Eigene Beläge: Bilder von Spielern für Wurst, Gurkerl und Semmel ---------- */
+-- Der Browser verkleinert jedes Bild auf 256×256 (JPEG), dazu ein kleines Vorschaubild für die Liste.
+-- Gleich für alle sichtbar; löschen können die Person selbst und der Admin. Gesperrte verschwinden mit.
+create table if not exists public.eigene_belaege (
+  id       uuid primary key default gen_random_uuid(),
+  spieler  uuid not null,
+  name     text not null,
+  von      text not null,
+  wurst    text,
+  gurkerl  text,
+  semmel   text,
+  vorschau text not null,
+  zeit     timestamptz not null default now()
+);
+create index if not exists eigene_belaege_zeit on public.eigene_belaege (zeit desc);
+alter table public.eigene_belaege enable row level security;
+revoke all on public.eigene_belaege from anon, authenticated;
+
+-- gibt die neue id zurück, oder: 'unbekannt', 'gesperrt', 'zu_frueh' (Level zu klein), 'zu_viele', 'ungueltig'
+create or replace function public.belag_hochladen(p_spieler uuid, p_geheim text, p_name text, p_wurst text, p_gurkerl text, p_semmel text, p_vorschau text)
+returns text
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  n text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+  von text;
+  neu uuid;
+  bild text;
+begin
+  select m.name into von from public.staende_mitglieder m where m.spieler = p_spieler and m.geheim_hash = h order by m.zuletzt desc limit 1;
+  if not found then return 'unbekannt'; end if;
+  if exists (select 1 from public.gesperrt where spieler = p_spieler) then return 'gesperrt'; end if;
+  -- erst ab einer Million Wurstsemmeln, damit niemand schnell ein Wegwerf-Konto dafür anlegt
+  if coalesce((select max(s.alle) from public.staende s join public.staende_mitglieder m on m.stand = s.id where m.spieler = p_spieler), 0) < 1e6
+     and not public.ist_admin(p_spieler, p_geheim) then return 'zu_frueh'; end if;
+  if (select count(*) from public.eigene_belaege where spieler = p_spieler) >= 5
+     or exists (select 1 from public.eigene_belaege where spieler = p_spieler and zeit > now() - interval '1 minute') then return 'zu_viele'; end if;
+  if n !~ '^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._!?''-]{2,30}$' then return 'ungueltig'; end if;
+  if coalesce(p_wurst, p_gurkerl, p_semmel) is null then return 'ungueltig'; end if;
+  foreach bild in array array[p_wurst, p_gurkerl, p_semmel] loop
+    if bild is not null and (char_length(bild) > 90000 or bild !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$') then return 'ungueltig'; end if;
+  end loop;
+  if p_vorschau is null or char_length(p_vorschau) > 12000 or p_vorschau !~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' then return 'ungueltig'; end if;
+  insert into public.eigene_belaege (spieler, name, von, wurst, gurkerl, semmel, vorschau)
+    values (p_spieler, n, von, p_wurst, p_gurkerl, p_semmel, p_vorschau) returning id into neu;
+  perform public.ws_log(p_spieler, von, 'belag', 'Eigenen Belag hochgeladen: ' || n, false);
+  return neu::text;
+end;
+$$;
+revoke all on function public.belag_hochladen(uuid, text, text, text, text, text, text) from public;
+grant execute on function public.belag_hochladen(uuid, text, text, text, text, text, text) to anon, authenticated;
+
+-- Liste für den Belag-Dialog (nur Vorschaubilder, die großen Bilder holt belag_bilder)
+create or replace function public.belaege_liste(p_spieler uuid)
+returns jsonb
+language sql stable
+security definer
+set search_path = public, extensions
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'von', e.von, 'vorschau', e.vorschau, 'eigen', e.spieler = p_spieler) order by e.zeit desc), '[]'::jsonb)
+    from (select * from public.eigene_belaege x where not exists (select 1 from public.gesperrt g where g.spieler = x.spieler) order by x.zeit desc limit 100) e;
+$$;
+revoke all on function public.belaege_liste(uuid) from public;
+grant execute on function public.belaege_liste(uuid) to anon, authenticated;
+
+create or replace function public.belag_bilder(p_id uuid)
+returns jsonb
+language sql stable
+security definer
+set search_path = public, extensions
+as $$
+  select jsonb_build_object('id', e.id, 'name', e.name, 'wurst', e.wurst, 'gurkerl', e.gurkerl, 'semmel', e.semmel)
+    from public.eigene_belaege e where e.id = p_id and not exists (select 1 from public.gesperrt g where g.spieler = e.spieler);
+$$;
+revoke all on function public.belag_bilder(uuid) from public;
+grant execute on function public.belag_bilder(uuid) to anon, authenticated;
+
+-- löschen: die Person, die ihn hochgeladen hat, oder ein Admin
+create or replace function public.belag_loeschen(p_spieler uuid, p_geheim text, p_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  h text := encode(digest(coalesce(p_geheim, ''), 'sha256'), 'hex');
+  n text;
+begin
+  if public.ist_admin(p_spieler, p_geheim) then
+    delete from public.eigene_belaege where id = p_id returning name into n;
+    if found then perform public.ws_log(p_spieler, 'Admin', 'belag', 'Belag gelöscht: ' || n, false); end if;
+  elsif exists (select 1 from public.staende_mitglieder m where m.spieler = p_spieler and m.geheim_hash = h) then
+    delete from public.eigene_belaege where id = p_id and spieler = p_spieler;
+  else
+    return false;
+  end if;
+  return found;
+end;
+$$;
+revoke all on function public.belag_loeschen(uuid, text, uuid) from public;
+grant execute on function public.belag_loeschen(uuid, text, uuid) to anon, authenticated;

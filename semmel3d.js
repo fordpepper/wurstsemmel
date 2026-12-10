@@ -966,6 +966,13 @@ async function semmelStarten() {
     urknall: () => ({ tex: textur('nacht', () => galaxieBild(false)), tint: [1, 0.9, 1], spec: 0.25, glanz: 40, wrap: 0.3, samt: 0.2, leucht: 0.35, detail: texKrume, poren: 0.25 }),
     unendlich: () => ({ ...KRUSTE, tint: [1.0, 0.72, 0.26], spec: 0.45, glanz: 40, gold: true, poren: 0.15 }),
   };
+  // Eigene Beläge aus Bildern von Spielern (Wurst, Gurkerl, Semmel); was fehlt, bleibt wie bei der Extrawurst
+  function eigenerBelag(id, b) {
+    if (BELAEGE[id]) return;
+    const tw = b.wurst ? B.textur(b.wurst, true) : null, tg = b.gurkerl ? B.textur(b.gurkerl, false) : null, ts = b.semmel ? B.textur(b.semmel, false) : null;
+    BELAEGE[id] = () => wurstStapel(tw ? { ...WURST, tex: tw, tint: [1, 1, 1], sss: [0.08, 0.05, 0.04] } : WURST, tg ? { ...GURKERL, tex: tg, tint: [1, 1, 1], sss: [0.05, 0.05, 0.03] } : GURKERL);
+    if (ts) SEMMELN[id] = () => ({ ...KRUSTE, tex: ts, tint: [0.95, 0.95, 0.95], poren: 0.2 });
+  }
   let belagTeile = [], belagJetzt = '';
   function belagSetzen(name) {
     if (!BELAEGE[name]) name = 'extrawurst';
@@ -1007,7 +1014,9 @@ async function semmelStarten() {
   });
   knopf.addEventListener('pointerleave', () => { zielX = 0; zielZ = 0; wecken(); });
 
-  window.Semmel3D = { druck() { druckV -= 7; drall += 1.3; wecken(); }, belag: belagSetzen };
+  window.Semmel3D = { druck() { druckV -= 7; drall += 1.3; wecken(); }, belag: belagSetzen, eigen: eigenerBelag };
+  // schon vorher geladen (das Spiel war schneller als die 3D-Semmel)
+  if (window.SemmelEigen) eigenerBelag(window.SemmelEigen.id, window.SemmelEigen.bilder);
   belagSetzen(window.SemmelBelag);
 
   function bewegen(jetzt) {

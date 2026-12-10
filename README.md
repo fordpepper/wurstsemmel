@@ -30,6 +30,7 @@ Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Schilder neben dem Namen: bis zu fünf eigene, dazu farbige vom Admin, jedes mit × entfernbar; Admins können alle offenen Spiele neu laden lassen
 - Level (jedes bringt 1 % mehr) mit Titeln vom Lehrbub bis zum Herrscher des Multiversums; Schilder mit Level, Admin und Gruppe in der Bestenliste
 - 24 Beläge und Semmeln zum Freispielen (bis Level 100), von Extrawurst, Leberkäse und Ofenkäse bis zur Semmel der Unendlichkeit
+- Eigene Beläge: Spieler laden Bilder für Wurst, Gurkerl und Semmel hoch (im Browser auf 256 Pixel verkleinert), alle können sie verwenden; Admin und Ersteller können sie löschen
 - Gurkerl-Automat: Semmeln aus der Kassa setzen, der Server würfelt (im Schnitt 95 % zurück); Gewinne zählen nicht für Level und Bestenliste
 - Kaufen in Mengen von 1, 10, 100 oder so viele, wie sich ausgehen; alle leistbaren Verbesserungen auf einmal
 - Leertaste klickt die Semmel (beim Loslassen)

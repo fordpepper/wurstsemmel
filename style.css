@@ -1253,3 +1253,25 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 .sym-kaese { color: #c79a1e; }
 .sym-pfefferoni { color: #c2261b; }
 @media (prefers-reduced-motion: reduce) { .walze.dreht > * { transform: none; } }
+
+/* ---------- Eigene Beläge ---------- */
+.eigen-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--kante); }
+.eigen-kopf h3 { margin: 0; font-size: 16px; }
+.eigen-kopf .aktion-knopf { height: 34px; font-size: 14px; }
+#eigen-status:empty { display: none; }
+.eigen-zeile { display: flex; gap: 6px; align-items: stretch; }
+.eigen-zeile .belag { flex: 1; min-width: 0; }
+.eigen-zeile .muster { background-size: cover; background-position: center; }
+.eigen-weg { flex: none; min-width: 40px; padding: 0 10px; font-weight: 700; font-size: 15px; color: var(--matt); background: var(--mulde); border: 0; border-radius: 10px; }
+.eigen-weg:hover { color: var(--rot); }
+.eigen-weg.scharf { color: #fff; background: #b3312a; font-size: 13px; }
+.eigen-bilder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.eigen-bild { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px; text-align: center; background: var(--mulde); border-radius: 10px; cursor: pointer; box-shadow: inset 0 1px 3px rgba(70, 35, 8, .25), 0 1px 0 var(--licht); }
+.eigen-bild:hover { background: var(--mulde-hoch); }
+.eigen-bild:focus-within { outline: 2px solid var(--gebrannt); outline-offset: 2px; }
+.eigen-bild input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; }
+.eigen-vorschau { width: 64px; height: 64px; border-radius: 50%; background: #f5e6cd center / cover; box-shadow: inset 0 0 0 2px rgba(84, 46, 14, .3); }
+.eigen-bild:not(.hat) .eigen-vorschau { background-image: radial-gradient(circle, transparent 0 40%, transparent 41%), repeating-linear-gradient(45deg, transparent 0 6px, rgba(84, 46, 14, .08) 6px 12px); }
+.eigen-bild b { font-size: 14.5px; }
+.eigen-wahl { font-size: 12.5px; color: var(--matt); }
+.eigen-meldung { min-height: 1.4em; margin: 12px 0 0; font-weight: 600; font-size: 14px; color: var(--matt); }
