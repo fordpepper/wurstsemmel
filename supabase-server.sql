@@ -767,6 +767,7 @@ declare
   idx integer := 0;
   abgelehnt jsonb := '[]'::jsonb;
   gold jsonb := '[]'::jsonb;
+  wetten jsonb := '[]'::jsonb;
   n double precision; wert double precision; kw double precision; kosten double precision; dauer double precision;
   vi integer; k integer; plus integer;
   kg double precision; fg double precision;
@@ -900,6 +901,26 @@ begin
         else
           abgelehnt := abgelehnt || to_jsonb(idx);
           v_gold_ab := v_gold_ab + 1;
+        end if;
+      when 'wette' then
+        -- Gurkerl-Automat: Einsatz aus der Kassa, der Server würfelt. Im Schnitt kommen 95 % zurück.
+        -- Gewinne gehen nur in die Kassa, nicht in „alle“ (Level, Stammkunden, Bestenliste). Nur am eigenen Stand.
+        n := floor(coalesce((op->>'e')::float8, 0));
+        if r.allein and n >= 1 and n <= r.bank then
+          zz := random();
+          b := case when zz < 0.005 then '{"k":"sieben","mal":50}' when zz < 0.025 then '{"k":"wurst","mal":10}'
+                    when zz < 0.065 then '{"k":"gurkerl","mal":5}' when zz < 0.215 then '{"k":"zwei","mal":2}'
+                    else '{"k":"nix","mal":0}' end::jsonb;
+          wert := n * (b->>'mal')::float8;
+          r.bank := r.bank - n + wert;
+          st := st || jsonb_build_object('gesetzt', coalesce((st->>'gesetzt')::float8, 0) + n, 'gewonnen', coalesce((st->>'gewonnen')::float8, 0) + wert);
+          wetten := wetten || (b || jsonb_build_object('e', n, 'n', wert));
+          if b->>'k' = 'sieben' then
+            perform public.ws_log(p_spieler, p_name, 'automat', 'Jackpot am Automaten: ' || trim(to_char(wert, '9.99EEEE')) || ' Semmeln', false);
+          end if;
+        else
+          abgelehnt := abgelehnt || to_jsonb(idx);
+          wetten := wetten || '{"k":"nein"}'::jsonb;
         end if;
       when 'fang' then
         n := least(greatest(0, floor(coalesce((op->>'n')::float8, 0))), coalesce((st->'regen'->>'rest')::float8, 0));
@@ -1037,8 +1058,9 @@ begin
   return jsonb_build_object(
     'id', r.id, 'allein', r.allein, 'pruefung', pruefung, 'jetzt', t1,
     'neuladen', (select (e.wert)::text::float8 from public.einstellungen e where e.schluessel = 'neuladen'), 'name', r.name, 'bank', r.bank, 'lauf', r.lauf, 'alle', r.alle, 'version', r.version, 'rate', w.basis,
-    'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen', 'spielzeit', coalesce(st->'spielzeit', '0'::jsonb)),
-    'buffs', st->'buffs', 'regen', st->'regen', 'gold', gold,
+    'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen', 'spielzeit', coalesce(st->'spielzeit', '0'::jsonb),
+      'gesetzt', coalesce(st->'gesetzt', '0'::jsonb), 'gewonnen', coalesce(st->'gewonnen', '0'::jsonb)),
+    'buffs', st->'buffs', 'regen', st->'regen', 'gold', gold, 'wetten', wetten, 'goldZeit', m.gold_zeit,
     -- was ein Klick gerade wert ist, damit der Browser genauso rechnet
     'klick', (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', t1)) * public.ws_buff(st, 'klick', t1),
     'stand', case when r.version <> coalesce(p_version, -1) or jsonb_array_length(abgelehnt) > 0 then st else null end,

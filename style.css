@@ -859,6 +859,8 @@ p { margin: 0; }
 .belag-weltraum .muster { background: radial-gradient(circle at 30% 30%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 55%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 45% 75%, #cde 0 1px, transparent 2px), radial-gradient(circle at 60% 40%, #3a4a9a, #121735 70%); }
 .belag-hoelle .muster { background: radial-gradient(circle, #ffd25a 0 15%, #ff7a1a 35%, #c0260f 55%, #2a120c 72%); }
 .belag-disco .muster { background: repeating-conic-gradient(#e8ecf5 0 25%, #a4aec4 0 50%) 0 0 / 10px 10px; box-shadow: 0 0 0 2px #ff3fb4, 0 1px 3px rgba(60, 30, 5, .4); }
+.belag-ofenkaese .muster { background: radial-gradient(circle at 35% 40%, #c88a3c 0 3px, transparent 4px), radial-gradient(circle at 65% 62%, #b8782e 0 4px, transparent 5px), radial-gradient(circle at 50% 50%, #f6eedd 0 55%, #f0cf74 56% 100%); }
+.belag-gurkerlsemmel .muster { background: repeating-linear-gradient(-30deg, #6f8a2a 0 6px, #c9cf7a 6px 8px, #4e6a1a 8px 13px); }
 .belag-kernoel .muster { background: repeating-linear-gradient(45deg, #2f4a10 0 5px, #6b3a10 5px 7px, #3e5a14 7px 12px); }
 .belag-pixel .muster { background: conic-gradient(#e8788c 0 25%, #faa0aa 0 50%, #c8506e 0 75%, #ffd2dc 0) 0 0 / 12px 12px; border-radius: 18%; }
 .belag-zebra .muster { background: repeating-linear-gradient(60deg, #f0ece4 0 5px, #1a1818 5px 10px); }
@@ -1219,3 +1221,35 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
 .toast.mit-knopf { pointer-events: auto; }
 .toast .toast-knopf { display: block; margin-top: 8px; height: 30px; padding: 0 12px; font-weight: 700; font-size: 13.5px; color: #3a2604; background: linear-gradient(90deg, #f2c94c, #e3a32a); border: 0; border-radius: 6px; cursor: pointer; }
 
+
+/* ---------- Gurkerl-Automat ---------- */
+.automat-icon { font-weight: 800; font-size: 20px; font-stretch: 75%; color: #ffd56a; background: linear-gradient(160deg, #a3301b, #5e1a0e); }
+.automat { display: grid; gap: 12px; }
+.walzen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px; background: linear-gradient(180deg, #3a210d, #1f1107); border-radius: 12px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6), 0 1px 0 var(--licht); }
+.walze { display: grid; place-items: center; height: 92px; color: #2b1a0c; background: linear-gradient(180deg, #c9b79a, #fbf3e4 30%, #fbf3e4 70%, #c9b79a); border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); overflow: hidden; }
+.walze svg { width: 52px; height: 52px; }
+.walze.dreht > * { filter: blur(2px); transform: translateY(6px); opacity: .75; }
+.sieben { font-weight: 800; font-size: 60px; line-height: 1; font-stretch: 75%; color: #b3231a; text-shadow: 0 2px 0 rgba(90, 20, 10, .25); }
+.automat-ergebnis { min-height: 2.6em; margin: 0; font-weight: 650; font-size: 15.5px; text-align: center; }
+.automat-ergebnis.gewinn { color: var(--gruen); }
+.automat-ergebnis.gross { color: var(--rot); font-size: 18px; }
+.einsatz-reihe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.einsatz-reihe .aktion-knopf { flex: 1 1 120px; }
+.einsatz-reihe .aktion-knopf:disabled { opacity: .5; }
+.einsatz-wahl { display: flex; padding: 2px; background: var(--mulde); border-radius: 8px; box-shadow: inset 0 1px 2px rgba(70, 35, 8, .2), 0 1px 0 var(--licht); }
+.einsatz-wahl button { min-width: 46px; height: 32px; padding: 0 9px; font-weight: 650; font-size: 13.5px; color: var(--matt); background: none; border: 0; border-radius: 6px; }
+.einsatz-wahl button[aria-pressed="true"] { color: var(--tinte); background: var(--brett-hell); box-shadow: 0 1px 2px rgba(70, 35, 8, .3); }
+.einsatz-text { margin: -4px 0 0; font-size: 13.5px; color: var(--matt); }
+.gewinnplan { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 0; padding: 8px 10px; list-style: none; background: var(--mulde); border-radius: 8px; }
+.gewinnplan li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 13.5px; }
+.plan-sym { display: flex; gap: 2px; align-items: center; }
+.plan-sym svg { width: 20px; height: 20px; }
+.plan-sym .sieben { font-size: 22px; }
+.plan-text { color: var(--matt); }
+.sym { display: grid; place-items: center; }
+.sym-gurkerl { color: #3f6b14; }
+.sym-extrawurst { color: #b24a52; }
+.sym-senf { color: #b8860f; }
+.sym-kaese { color: #c79a1e; }
+.sym-pfefferoni { color: #c2261b; }
+@media (prefers-reduced-motion: reduce) { .walze.dreht > * { transform: none; } }

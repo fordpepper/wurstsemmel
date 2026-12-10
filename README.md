@@ -29,7 +29,8 @@ Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Chat für alle und pro Gruppe mit @-Erwähnungen (Admins können Nachrichten löschen und Schreiber sperren)
 - Schilder neben dem Namen: bis zu fünf eigene, dazu farbige vom Admin, jedes mit × entfernbar; Admins können alle offenen Spiele neu laden lassen
 - Level (jedes bringt 1 % mehr) mit Titeln vom Lehrbub bis zum Herrscher des Multiversums; Schilder mit Level, Admin und Gruppe in der Bestenliste
-- Elf Beläge und Semmeln zum Freispielen, von Extrawurst und Leberkäse bis Regenbogenwurst, Mozartsemmel, Weltraum-, Höllen-, Disco- und Goldsemmel
+- 24 Beläge und Semmeln zum Freispielen (bis Level 100), von Extrawurst, Leberkäse und Ofenkäse bis zur Semmel der Unendlichkeit
+- Gurkerl-Automat: Semmeln aus der Kassa setzen, der Server würfelt (im Schnitt 95 % zurück); Gewinne zählen nicht für Level und Bestenliste
 - Kaufen in Mengen von 1, 10, 100 oder so viele, wie sich ausgehen; alle leistbaren Verbesserungen auf einmal
 - Leertaste klickt die Semmel (beim Loslassen)
 - Alles liegt auf einem Schneidbrett aus Buche, das das Spiel selbst mitbringt
@@ -40,7 +41,7 @@ Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 2. Im Projekt: **SQL Editor → New query**, den Inhalt von `supabase-server.sql` einfügen und **Run** drücken. Die Datei enthält alles (Spielstände, Bestenliste, Gruppen, Chat, Konten, Schilder, Feedback) und kann nach jedem Update gefahrlos noch einmal laufen.
 3. Unter **Project Settings → API** die *Project URL* und den *anon public* Schlüssel kopieren und in `config.js` eintragen.
 
-Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Der Browser meldet nur, was passiert ist (Klicks, Käufe, Goldene Gurkerl); `stand_tun` rechnet daraus selbst, begrenzt Klicks auf 20 pro Sekunde und Gurkerl auf eines alle 25 Sekunden. Ein Autoklicker im Rahmen dieser Grenzen bleibt möglich.
+Der anon-Schlüssel ist dafür gedacht, öffentlich im Browser zu stehen. Der Browser meldet nur, was passiert ist (Klicks, Käufe, Goldene Gurkerl); `stand_tun` rechnet daraus selbst, begrenzt Klicks auf 50 pro Sekunde (am Handy mit mehreren Fingern geht viel) und Gurkerl auf eines alle gut 80 Sekunden pro Person. Ein Autoklicker im Rahmen dieser Grenzen bleibt möglich.
 
 ## Technik
 

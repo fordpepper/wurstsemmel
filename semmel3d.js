@@ -445,6 +445,26 @@ function kernoelBild() {
     return r > 0.95 ? mischen(f, [10, 20, 6], 0.5) : f;
   });
 }
+// Ofenkäse: weiße Rinde, im Rohr goldbraun gebacken, mit ein paar Rosmarinnadeln
+function ofenkaeseBild() {
+  const z = rng(149), n = rauschen(z, 18, 18), braun = flecken(z, 70, 0.012, 0.045), rosmarin = flecken(z, 26, 0.004, 0.007);
+  return scheibenBild(256, (r, x, y, i) => {
+    let f = mischen([236, 226, 204], [248, 240, 222], n(x, y));
+    const d = braun[i];
+    if (d >= 0) f = mischen(mischen([168, 104, 38], [214, 160, 82], d), f, d * d);
+    if (rosmarin[i] >= 0) f = [52, 74, 34];
+    if (r > 0.92) f = mischen(f, [200, 184, 150], (r - 0.92) / 0.08);
+    return f;
+  });
+}
+// geschmolzener Käse: glänzend hellgelb mit Schlieren
+function schmelzBild() {
+  const z = rng(151), n = rauschen(z, 12, 12), m = rauschen(z, 36, 36);
+  return scheibenBild(256, (r, x, y) => {
+    const v = Math.sin((x * 3 + n(x, y) * 4) * 6) * 0.5 + 0.5;
+    return mischen(mischen([238, 196, 92], [252, 226, 140], v), [255, 240, 190], m(x, y) * 0.35);
+  });
+}
 // Pixelwurst: grobe Quadrate wie in alten Videospielen
 function pixelBild() {
   const z = rng(139), farben = [[232, 120, 140], [250, 160, 170], [200, 80, 110], [255, 210, 220]], feld = Array.from({ length: 16 * 16 }, () => farben[Math.floor(z() * 4)]);
@@ -896,6 +916,25 @@ async function semmelStarten() {
       for (let k = 0; k < 4; k++) { const w = k * 1.57 + 0.4; orte.push([Math.cos(w) * 0.36, Math.sin(w) * 0.36, 2]); }
       orte.forEach(([ox, oz, lage], k) => scheibe(N, { rx: 0.4 + z() * 0.03, rz: 0.4 + z() * 0.03, ox, oz, h: 0.016 + lage * 0.019, dreh: z() * 6.28, dicke: 0.015, welle: 0.2, s: z() * 6.28, lage, steif: 3, falten: 0, faltTiefe: 0, uv: k * 0.21, ringe: 12, ecken: 96 }));
       return [[N, { tex: B.textur(salamiBild(), true), tint: [0.92, 0.84, 0.84], spec: 0.1, glanz: 30, wrap: 0.3, sss: [0.3, 0.04, 0.04] }]];
+    },
+    ofenkaese() {
+      const N = neuesNetz(), M = neuesNetz();
+      // ein ganzer Laib, oben aufgeschnitten; der flüssige Käse rinnt über den Rand
+      scheibe(N, { rx: 0.8, rz: 0.8, ox: 0.02, oz: 0, h: 0.12, dreh: 0.3, dicke: 0.11, welle: 0.4, s: 2, lage: 0, steif: 40, falten: 0, faltTiefe: 0 });
+      scheibe(M, { rx: 1.0, rz: 0.97, ox: -0.03, oz: 0.02, h: 0.15, dreh: 1.2, dicke: 0.03, welle: 3.2, s: 5, lage: 1, steif: 1.1, falten: 7, faltTiefe: 0.035 });
+      return [[N, { tex: textur('ofenkaese', ofenkaeseBild, false), tint: [1, 1, 1], spec: 0.08, glanz: 18, wrap: 0.4, sss: [0.12, 0.1, 0.05] }],
+        [M, { tex: textur('schmelz', schmelzBild), tint: [1, 0.9, 0.62], spec: 0.6, glanz: 70, wrap: 0.35, sss: [0.3, 0.2, 0.02] }]];
+    },
+    gurkerlsemmel() {
+      const z = rng(911), N = neuesNetz();
+      // Gurkerl in drei Lagen, kreuz und quer, rundherum schauen sie heraus
+      for (let lage = 0; lage < 3; lage++) {
+        for (let k = 0; k < 6; k++) {
+          const w = k * 1.047 + lage * 0.55 + (z() - 0.5) * 0.4, weit = 0.5 + z() * 0.32;
+          scheibe(N, { rx: 0.56, rz: 0.16 + z() * 0.02, ox: Math.cos(w) * weit, oz: Math.sin(w) * weit, h: 0.035 + lage * 0.05, dreh: -w + 0.3 * (z() - 0.5), dicke: 0.026, welle: 0.15, s: k * 2.1 + lage, lage, steif: 9, faltTiefe: 0.006, uv: z(), ringe: 10, ecken: 96 });
+        }
+      }
+      return [[N, GURKERL]];
     },
     kaese() {
       const N = neuesNetz();

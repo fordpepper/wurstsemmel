@@ -92,6 +92,10 @@
       <span class="st-text"><b>Stammtisch</b><span id="stammtisch-info"></span></span>
       <span class="st-frei" id="stammtisch-frei"></span>
     </button>
+    <button type="button" class="stammtisch-knopf" id="btn-automat" aria-haspopup="dialog" hidden>
+      <span class="st-icon automat-icon" aria-hidden="true">7</span>
+      <span class="st-text"><b>Gurkerl-Automat</b><span>Semmeln aus der Kassa setzen</span></span>
+    </button>
 
     <div class="laden-kopf">
       <h2 class="laden-titel">Personal und Betriebe</h2>
@@ -424,6 +428,34 @@
     <div class="baum" id="baum"></div>
   </div>
   <div class="baum-info" id="baum-info" aria-live="polite"></div>
+</dialog>
+
+<dialog class="karte" id="dlg-automat" aria-labelledby="automat-titel">
+  <div class="karte-kopf">
+    <h2 id="automat-titel">Gurkerl-Automat</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <div class="automat">
+    <div class="walzen" id="walzen" aria-hidden="true"><span class="walze"></span><span class="walze"></span><span class="walze"></span></div>
+    <p class="automat-ergebnis" id="automat-ergebnis" aria-live="polite">Einsatz wählen und drehen.</p>
+    <div class="einsatz-reihe">
+      <div class="einsatz-wahl" role="group" aria-label="Einsatz">
+        <button type="button" data-teil="0.01" aria-pressed="false">1 %</button>
+        <button type="button" data-teil="0.1" aria-pressed="true">10 %</button>
+        <button type="button" data-teil="0.25" aria-pressed="false">25 %</button>
+        <button type="button" data-teil="1" aria-pressed="false">Alles</button>
+      </div>
+      <button type="button" class="aktion-knopf haupt" id="btn-drehen">Drehen</button>
+    </div>
+    <p class="einsatz-text" id="einsatz-text"></p>
+    <ul class="gewinnplan">
+      <li><span class="plan-sym"><span class="sieben">7</span><span class="sieben">7</span><span class="sieben">7</span></span><b>×50</b></li>
+      <li><span class="plan-sym" data-sym="extrawurst"></span><b>×10</b></li>
+      <li><span class="plan-sym" data-sym="gurkerl"></span><b>×5</b></li>
+      <li><span class="plan-text">Zwei gleiche</span><b>×2</b></li>
+    </ul>
+    <p class="karte-hinweis">Gewinne kommen in die Kassa, zählen aber nicht für Level, Stammkunden und Bestenliste. Auf Dauer gewinnt der Automat.</p>
+  </div>
 </dialog>
 
 <dialog class="karte" id="dlg-neu" aria-labelledby="neu-titel">

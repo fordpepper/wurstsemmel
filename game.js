@@ -221,7 +221,9 @@ const BELAEGE = [
   ['schnitzel', 'Schnitzel', 15, 'Größer als die Semmel, wie es sich gehört.'],
   ['weltraum', 'Weltraumsemmel', 17, 'Gebacken auf der Raumstation Leberkas I.'],
   ['hoelle', 'Höllensemmel', 19, 'Verkohlt, mit glühender Lavawurst. Vorsicht, heiß.'],
+  ['ofenkaese', 'Ofenkäsesemmel', 20, 'Frisch aus dem Rohr. Rinnt über den Rand, also schnell essen.'],
   ['disco', 'Discosemmel', 21, 'Spiegelkugel mit Neonwurst. Mitternachtsjause.'],
+  ['gurkerlsemmel', 'Gurkerlsemmel', 22, 'Mehr Gurkerl. Noch mehr Gurkerl. Keine Wurst.'],
   ['gold', 'Goldene Semmel', 24, 'Aus purem Gold. Schmeckt nach Erfolg.'],
   ['kernoel', 'Kernölsemmel', 27, 'Steirisches Gold, nur grüner. Fleckt.'],
   ['pixel', 'Pixelsemmel', 30, 'Aus einem Spiel von 1987. Ruckelt ein bisschen.'],
@@ -260,7 +262,7 @@ const neuerStand = () => ({
   klicks: 0, klickSemmeln: 0,
   owned: PRODUZENTEN.map(() => 0),
   ups: [], stempel: [], baum: [],
-  stamm: 0, gold: 0, neu: 0, gefangen: 0,
+  stamm: 0, gold: 0, neu: 0, gefangen: 0, gesetzt: 0, gewonnen: 0,
   nacht: false, frueh: false, wochenende: false,
   beginn: Date.now(), laufBeginn: Date.now(),
   gespeichert: Date.now(),
@@ -279,7 +281,7 @@ function pruefen(o) {
   if (!o || typeof o !== 'object') throw new Error('kein Spielstand');
   for (const k of Object.keys(n)) if (k in o) n[k] = o[k];
   const zahl = (x) => (typeof x === 'number' && isFinite(x) && x >= 0 ? x : 0);
-  ['bank', 'lauf', 'alle', 'klicks', 'klickSemmeln', 'stamm', 'gold', 'neu', 'gefangen', 'flappy'].forEach((k) => { n[k] = zahl(n[k]); });
+  ['bank', 'lauf', 'alle', 'klicks', 'klickSemmeln', 'stamm', 'gold', 'neu', 'gefangen', 'flappy', 'gesetzt', 'gewonnen'].forEach((k) => { n[k] = zahl(n[k]); });
   ['beginn', 'laufBeginn', 'gespeichert'].forEach((k) => { n[k] = zahl(n[k]) || Date.now(); });
   n.owned = PRODUZENTEN.map((_, i) => Math.floor(zahl(Array.isArray(o.owned) ? o.owned[i] : 0)));
   n.ups = Array.isArray(n.ups) ? [...new Set(n.ups.filter((id) => AKTION[id]))] : [];
@@ -779,6 +781,7 @@ function neuZeichnen() {
   const plus = neueStammkunden();
   if (el.neu.hidden !== plus < 1) el.neu.hidden = plus < 1;
   stammtischKnopf(plus);
+  automatKnopf();
   if (plus >= 1) setText(el.neu, `Neu aufsperren: ${nf0.format(plus)} ${plus === 1 ? 'neuer Stammkunde' : 'neue Stammkunden'}`);
 }
 
@@ -1064,11 +1067,16 @@ function goldWeiter() {
   goldRest = null;
 }
 
+// Wann zuletzt ein Gurkerl gefangen wurde, auf diesem Gerät oder (laut Server) auf einem anderen. Der Server zählt
+// ein neues erst nach gut 80 Sekunden (mal „öfter“); ohne diese Sperre kam nach dem Neuladen oder am zweiten Gerät
+// manchmal eins zu früh, und das Fangen brachte dann nichts.
+let goldGefangen = 0;
+try { goldGefangen = Number(localStorage.getItem('wurstsemmel-gold')) || 0; } catch (e) { /* egal */ }
 function goldPruefen() {
   // eingefroren gewesen, ohne dass es jemand gemeldet hat (lange Lücke seit dem letzten Takt)
   if (Date.now() - goldGesehen > 5000) goldWeiter();
   goldGesehen = Date.now();
-  if (goldEl || document.hidden || Date.now() < naechstesGold) return;
+  if (goldEl || document.hidden || Date.now() < naechstesGold || Date.now() < goldGefangen + 90000 * (D.oefter || 1)) return;
   goldErzeugen(false);
 }
 function goldErzeugen(admin) {
@@ -1108,6 +1116,7 @@ function goldGeklickt(e, b) {
     goldOrt = [x, y];
     // w0/w1: wann gefangen; der Server prüft damit, ob schon ein neues Gurkerl da sein konnte
     const jetzt = Date.now();
+    if (!b._admin) { goldGefangen = jetzt; try { localStorage.setItem('wurstsemmel-gold', String(jetzt)); } catch (e) { /* egal */ } }
     gOp(b._admin ? { t: 'gold', admin: true, w0: jetzt, w1: jetzt } : { t: 'gold', w0: jetzt, w1: jetzt });
     abgleich();
   } else goldEffekt(b._admin ? 0.7 : Math.random(), x, y);
@@ -1290,6 +1299,7 @@ function statistikZeichnen() {
     ['Verbesserungen', `${S.ups.length} von ${AKTIONEN.length}`],
     ['Goldene Gurkerl erwischt', nf0.format(S.gold)],
     ['Semmeln im Regen gefangen', nf0.format(S.gefangen)],
+    ['Am Gurkerl-Automaten', S.gesetzt ? `${zahl(S.gesetzt)} gesetzt, ${zahl(S.gewonnen)} gewonnen` : 'noch nie gespielt'],
     ['Stammkunden', `${nf0.format(S.stamm)} (+${nf1.format(S.stamm * (2 + bwert('stammwert', 0) * 100))} %)`],
     ['Stammtisch', `${S.baum.length} von ${BAUM.length} freigeschaltet, ${nf0.format(baumFrei())} Stammkunden frei`],
     ['Neu aufgesperrt', S.neu === 0 ? 'noch nie' : S.neu === 1 ? 'einmal' : `${nf0.format(S.neu)} Mal`],
@@ -2129,20 +2139,23 @@ function standUebernehmen(d, gesendet) {
     }
     G.version = d.version;
   }
-  const offen = { plus: 0, aus: 0, klicks: 0, klickSemmeln: 0, gold: 0, gefangen: 0 };
+  // Automat: was der Server gewürfelt hat. Der Gewinn bleibt versteckt, bis die Walzen stehen.
+  const wetten = d.wetten || [];
+  gesendet.filter((o) => o.t === 'wette').forEach((o, i) => automatAntwort(wetten[i] || { k: 'nein' }, o.e));
+  const offen = { plus: 0, aus: automat.versteckt, klicks: 0, klickSemmeln: 0, gold: 0, gefangen: 0, gesetzt: 0, gewonnen: 0 };
   for (const op of G.ops) {
     if (op.t === 'klick' || op.t === 'flappy' || op.t === 'fang') offen.plus += op.est;
     if (op.t === 'klick') { offen.klicks += op.n; offen.klickSemmeln += op.est; }
     if (op.t === 'flappy') { offen.klicks += op.n * 10; offen.klickSemmeln += op.est; }
     if (op.t === 'fang') offen.gefangen += op.n;
     if (op.t === 'gold') offen.gold++;
-    if (op.t === 'kauf' || op.t === 'up') offen.aus += op.est;
+    if (op.t === 'kauf' || op.t === 'up' || op.t === 'wette') offen.aus += op.est;
   }
   S.bank = Math.max(0, d.bank + offen.plus - offen.aus);
   S.lauf = d.lauf + offen.plus;
   S.alle = d.alle + offen.plus;
   offen.spielzeit = zeitOffen;
-  for (const k of ['klicks', 'klickSemmeln', 'gold', 'gefangen', 'spielzeit']) if (d.zahlen && typeof d.zahlen[k] === 'number') S[k] = d.zahlen[k] + offen[k];
+  for (const k of ['klicks', 'klickSemmeln', 'gold', 'gefangen', 'spielzeit', 'gesetzt', 'gewonnen']) if (d.zahlen && typeof d.zahlen[k] === 'number') S[k] = d.zahlen[k] + offen[k];
   // Uhr des Servers und des Geräts können ein paar Sekunden auseinander liegen
   const versatz = Date.now() - (d.jetzt || Date.now());
   uhrVersatz = versatz;
@@ -2155,6 +2168,7 @@ function standUebernehmen(d, gesendet) {
     : (D.klickMal * D.bonus + 0.01 * S.ups.filter((id) => AKTION[id].anteil).length * proSekunde()) * buffMal('klick');
   klickFaktor = lokalJetzt > 0 ? Math.max(0.0001, Math.min(10000, server / lokalJetzt)) : 1;
 
+  if (typeof d.goldZeit === 'number' && d.goldZeit > 0) goldGefangen = Math.max(goldGefangen, d.goldZeit + versatz);
   // Goldene Gurkerl: was der Server gewürfelt hat
   for (const e of d.gold || []) goldZeigen(e);
   if (d.zurueck > 0 && !istAdmin) zurueckAnbieten();
@@ -3306,6 +3320,147 @@ if (!G && !lokal) G = neueSitzung(S.syncCode, true);
 abgleich();
 
 // Für Tests
+/* ================= Gurkerl-Automat ================= */
+
+// Der Server würfelt (Op „wette“); ohne Server oder mit ausgeschaltetem Schummel-Schutz würfelt der Browser genauso.
+// Gewinne gehen nur in die Kassa, nicht in „alle“: Level, Stammkunden und Bestenliste bleiben unberührt.
+const AUTOMAT_PLAN = [['sieben', 50, 0.005], ['wurst', 10, 0.02], ['gurkerl', 5, 0.04], ['zwei', 2, 0.15]];
+const WALZEN_BILDER = ['sieben', 'extrawurst', 'gurkerl', 'senf', 'kaese', 'pfefferoni'];
+const automat = { teil: 0.1, laeuft: false, start: 0, versteckt: 0, takt: 0, warte: 0, offen: [] };
+const automatEl = $('#btn-automat'), walzen = [...document.querySelectorAll('#walzen .walze')];
+const walzenBild = (s) => (s === 'sieben' ? '<span class="sieben">7</span>' : `<span class="sym sym-${s}">${iconSvg(s)}</span>`);
+document.querySelectorAll('.plan-sym[data-sym]').forEach((e) => { e.innerHTML = walzenBild(e.dataset.sym).repeat(3); });
+walzen.forEach((w, i) => { w.innerHTML = walzenBild(['gurkerl', 'sieben', 'extrawurst'][i]); });
+function automatKnopf() {
+  // wird schon beim Start aufgerufen, bevor dieser Teil gelaufen ist: daher das Element hier suchen
+  const k = document.getElementById('btn-automat'), zeigen = S.alle >= 10000 && !(G && !G.allein);
+  if (k.hidden === zeigen) k.hidden = !zeigen;
+}
+const automatEinsatz = () => Math.floor(S.bank * automat.teil);
+function automatZeichnen() {
+  const e = automatEinsatz();
+  setText($('#einsatz-text'), e >= 1 ? `Einsatz: ${zahl(e)} Wurstsemmeln` : 'Zu wenig in der Kassa.');
+  const knopf = $('#btn-drehen');
+  if (knopf.disabled !== (automat.laeuft || e < 1)) knopf.disabled = automat.laeuft || e < 1;
+}
+function automatWuerfeln() {
+  let r = Math.random();
+  for (const [k, mal, p] of AUTOMAT_PLAN) { if (r < p) return { k, mal }; r -= p; }
+  return { k: 'nix', mal: 0 };
+}
+// Was auf den Walzen steht, passend zum Ergebnis
+function walzenFuer(k) {
+  const zufallOhne = (...ohne) => zufall(WALZEN_BILDER.filter((x) => !ohne.includes(x)));
+  if (k === 'sieben') return ['sieben', 'sieben', 'sieben'];
+  if (k === 'wurst') return ['extrawurst', 'extrawurst', 'extrawurst'];
+  if (k === 'gurkerl') return ['gurkerl', 'gurkerl', 'gurkerl'];
+  if (k === 'zwei') {
+    const a = zufall(WALZEN_BILDER), b = zufallOhne(a), r = [a, a, b];
+    const i = Math.floor(Math.random() * 3);
+    [r[i], r[2]] = [r[2], r[i]];
+    return r;
+  }
+  const a = zufall(WALZEN_BILDER), b = zufallOhne(a), c = zufallOhne(a, b);
+  return [a, b, c];
+}
+function automatDrehen() {
+  const e = automatEinsatz();
+  if (automat.laeuft || e < 1) return;
+  automat.laeuft = true;
+  automat.start = Date.now();
+  S.bank -= e;
+  Ton.kauf();
+  setText($('#automat-ergebnis'), 'Dreht …');
+  $('#automat-ergebnis').className = 'automat-ergebnis';
+  walzen.forEach((w) => w.classList.add('dreht'));
+  clearInterval(automat.takt);
+  automat.takt = setInterval(() => walzen.forEach((w) => { if (w.classList.contains('dreht')) w.innerHTML = walzenBild(zufall(WALZEN_BILDER)); }), 80);
+  if (serverRechnet()) {
+    gOp({ t: 'wette', e, est: e });
+    automat.offen.push(e);
+    abgleich();
+    // läuft gerade ein Abgleich, gleich danach noch einmal; nach 20 Sekunden aufgeben (das Ergebnis kommt dann später)
+    let n = 0;
+    clearInterval(automat.warte);
+    automat.warte = setInterval(() => {
+      if (!automat.offen.length) { clearInterval(automat.warte); return; }
+      if (++n > 25) { clearInterval(automat.warte); automatStopp(null, e); return; }
+      abgleich();
+    }, 800);
+  } else {
+    const w = automatWuerfeln();
+    S.gesetzt += e;
+    automatErgebnis({ k: w.k, e, n: e * w.mal }, true);
+  }
+  automatZeichnen();
+  allesZeichnen();
+}
+// Antwort vom Server zu einer Drehung
+function automatAntwort(w, e) {
+  const i = automat.offen.indexOf(e);
+  const wartet = i >= 0 && automat.laeuft;
+  if (i >= 0) automat.offen.splice(i, 1);
+  if (w.k !== 'nein') automat.versteckt += w.n || 0;
+  if (wartet) automatErgebnis({ ...w, e }, false);
+  else automatZeigen({ ...w, e }, false);
+}
+function automatErgebnis(w, lokal) {
+  // die Walzen drehen mindestens gut eine Sekunde, dann bleiben sie eine nach der anderen stehen
+  const warten = Math.max(0, 1100 - (Date.now() - automat.start));
+  setTimeout(() => automatStopp(w, w.e, lokal), warten);
+}
+function automatStopp(w, e, lokal) {
+  clearInterval(automat.warte);
+  const bilder = w && w.k !== 'nein' ? walzenFuer(w.k) : null;
+  walzen.forEach((wz, i) => setTimeout(() => {
+    wz.classList.remove('dreht');
+    wz.innerHTML = bilder ? walzenBild(bilder[i]) : '<span class="sieben">?</span>';
+    if (i < 2) return;
+    clearInterval(automat.takt);
+    automat.laeuft = false;
+    if (!w) {
+      setText($('#automat-ergebnis'), 'Keine Verbindung. Das Ergebnis kommt, sobald der Server wieder antwortet.');
+      automatZeichnen();
+      return;
+    }
+    automatZeigen(w, lokal);
+  }, i * 260));
+}
+// Ergebnis zeigen und den Gewinn in die Kassa legen; ist der Automat zu, als Meldung
+function automatZeigen(w, lokal) {
+  const n = w.n || 0;
+  if (w.k !== 'nein' && n > 0) {
+    if (lokal) S.gewonnen += n;
+    else automat.versteckt = Math.max(0, automat.versteckt - n);
+    S.bank += n;
+  }
+  const texte = {
+    nix: `Nichts. ${zahl(w.e)} Wurstsemmeln sind weg.`,
+    zwei: `Zwei gleiche! ${zahl(n)} zurück.`,
+    gurkerl: `Drei Gurkerl! ×5: ${zahl(n)} Wurstsemmeln.`,
+    wurst: `Dreimal Wurst! ×10: ${zahl(n)} Wurstsemmeln.`,
+    sieben: `7 7 7, Jackpot! ×50: ${zahl(n)} Wurstsemmeln.`,
+    nein: 'Hat nicht geklappt. Der Einsatz ist wieder in der Kassa.',
+  };
+  const text = texte[w.k] || texte.nein;
+  if ($('#dlg-automat').open) {
+    setText($('#automat-ergebnis'), text);
+    $('#automat-ergebnis').className = 'automat-ergebnis' + (n > w.e ? ' gross' : n > 0 ? ' gewinn' : '');
+  } else meldung(`<b>Gurkerl-Automat:</b> ${esc(text)}`, n > 0 ? 'gold-toast' : '');
+  if (w.k === 'sieben') { Ton.stempel(); meldung(`<b>Jackpot!</b> ${zahl(n)} Wurstsemmeln aus dem Automaten.`, 'gold-toast'); }
+  else if (n > 0) Ton.gold();
+  else if (w.k === 'nein') Ton.nein();
+  automatZeichnen();
+  allesZeichnen();
+}
+automatEl.addEventListener('click', () => { automatZeichnen(); $('#dlg-automat').showModal(); });
+$('#btn-drehen').addEventListener('click', automatDrehen);
+document.querySelectorAll('.einsatz-wahl button').forEach((b) => b.addEventListener('click', () => {
+  automat.teil = Number(b.dataset.teil);
+  document.querySelectorAll('.einsatz-wahl button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  automatZeichnen();
+}));
+
 window.Wurstsemmel = {
   get S() { return S; }, set S(v) { S = pruefen(v); allesNeu(); },
   D: () => D, zahl, kurz, allesNeu, proSekunde, klickRate, klickLokal, get G() { return G; }, abgleich, get lokal() { return lokal; },
