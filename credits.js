@@ -118,5 +118,40 @@ window.BILDNACHWEISE = [
   "urheber": "NASA / WMAP Science Team",
   "lizenz": "Public domain",
   "url": "https://commons.wikimedia.org/wiki/File:WMAP_2012.png"
+ },
+ {
+  "wofuer": "Dyson-Semmel",
+  "titel": "The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg",
+  "urheber": "NASA/SDO (AIA)",
+  "lizenz": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg"
+ },
+ {
+  "wofuer": "Gurkerl-Galaxie",
+  "titel": "Messier51 sRGB.jpg",
+  "urheber": "NASA and European Space Agency",
+  "lizenz": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:Messier51_sRGB.jpg"
+ },
+ {
+  "wofuer": "Extrawurst-Nebel",
+  "titel": "Crab Nebula.jpg",
+  "urheber": "NASA, ESA, J. Hester and A. Loll (Arizona State University)",
+  "lizenz": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:Crab_Nebula.jpg"
+ },
+ {
+  "wofuer": "Quasar-Griller",
+  "titel": "Artist's rendering ULAS J1120+0641.jpg",
+  "urheber": "ESO/M. Kornmesser",
+  "lizenz": "CC BY 4.0",
+  "url": "https://commons.wikimedia.org/wiki/File:Artist%27s_rendering_ULAS_J1120%2B0641.jpg"
+ },
+ {
+  "wofuer": "Jause am Ende der Zeit",
+  "titel": "Hubble ultra deep field.jpg",
+  "urheber": "NASA and the European Space Agency",
+  "lizenz": "Public domain",
+  "url": "https://commons.wikimedia.org/wiki/File:Hubble_ultra_deep_field.jpg"
  }
 ];

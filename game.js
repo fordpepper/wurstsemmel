@@ -27,10 +27,15 @@ const PRODUZENTEN = [
   ['ki', 'Semmel-KI', 2e14, 4.3e8, ['Mehr Grafikkarten', 'Trainiert mit Semmelfotos', 'Eigenes Bewusstsein', 'KI baut KI', 'Denkt nur mehr an Semmeln']],
   ['loch', 'Schwarzes Semmelloch', 3e15, 2.9e9, ['Ereignishorizont mit Senf', 'Wurstscheibe als Akkretionsscheibe', 'Hawking-Semmeln', 'Wurmloch nach Graz', 'Spaghettisierte Extrawurst']],
   ['urknall', 'Urknall-Bäckerei', 4.5e16, 2.1e10, ['Ursuppe mit Wurst', 'Inflation der Semmeln', 'Kosmische Hintergrundsemmel', 'Ein Universum pro Tag', 'Die allererste Semmel']],
+  ['dyson', 'Dyson-Semmel', 6.6e17, 1.5e11, ['Erster Semmelring', 'Sonnensegel aus Butterpapier', 'Zweite Schale', 'Sonnenbrandversicherung', 'Kein Schatten mehr']],
+  ['galaxie', 'Gurkerl-Galaxie', 1e19, 1.1e12, ['Spiralarm mit Essig', 'Gurkerl-Sternhaufen', 'Zweiter Spiralarm', 'Galaktisches Gurkerlglas', 'Milchstraße mit Gurkerl']],
+  ['nebel', 'Extrawurst-Nebel', 1.5e20, 7.8e12, ['Rosa Wolken', 'Wurststerne entstehen', 'Dichterer Nebel', 'Nebelschwaden mit Pfeffer', 'Säulen der Schöpfung']],
+  ['quasar', 'Quasar-Griller', 2.3e21, 5.6e13, ['Grillrost aus Neutronium', 'Heller als tausend Galaxien', 'Zweiter Jet', 'Grillzange mit Ereignishorizont', 'Holzkohle aus Sternen']],
+  ['ende', 'Jause am Ende der Zeit', 3.5e22, 4e14, ['Letzter Tisch frei', 'Aussicht aufs Ende', 'Reservierung für immer', 'Die Rechnung kommt nie', 'Noch eine Runde']],
 ].map(([id, name, kosten, rate, ups], i) => ({ id, name, kosten, rate, ups: ups.concat(T.mehrUps[id]), i }));
 const PROD = Object.fromEntries(PRODUZENTEN.map((p) => [p.id, p]));
 
-const STUFEN = [[1, 10], [5, 50], [25, 500], [50, 5e4], [100, 5e6], [150, 5e8], [200, 5e10], [250, 5e12]];
+const STUFEN = [[1, 10], [5, 50], [25, 500], [50, 5e4], [100, 5e6], [150, 5e8], [200, 5e10], [250, 5e12], [300, 5e14], [350, 5e16], [400, 5e18]];
 // Stammtisch (baum.js): mit Stammkunden freischalten, bleibt beim Neu-Aufsperren
 const BAUM = window.BAUM, BAUM_AESTE = window.BAUM_AESTE;
 const BAUM_ID = Object.fromEntries(BAUM.map((b) => [b.id, b]));
@@ -51,7 +56,7 @@ function baumWirkung(liste) {
 const bwert = (k, vorgabe) => (D.bw && k in D.bw ? D.bw[k] : vorgabe);
 const baumAusgegeben = (s = S) => s.baum.reduce((a, id) => a + (BAUM_ID[id] ? BAUM_ID[id].kosten : 0), 0);
 const baumFrei = () => Math.max(0, S.stamm - baumAusgegeben());
-const ROEMISCH = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+const ROEMISCH = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
 
 const AKTIONEN = [];
 PRODUZENTEN.forEach((p) => p.ups.forEach((name, t) => AKTIONEN.push({
@@ -82,6 +87,12 @@ K({ id: 'kernoel', name: 'Kürbiskernöl', kosten: 8e13, art: 'klick', anteil: 0
   wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 3e13 });
 K({ id: 'steirerkas', name: 'Steirerkas', kosten: 1e17, art: 'klick', anteil: 0.02, icon: 'steirerkas',
   wirkung: 'Klick +2 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 4e16 });
+K({ id: 'liptauer', name: 'Liptauer', kosten: 1e21, art: 'klick', anteil: 0.01, icon: 'liptauer',
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 4e20 });
+K({ id: 'schnittlauch', name: 'Schnittlauch vom Bauernmarkt', kosten: 1e26, art: 'klick', anteil: 0.01, icon: 'schnittlauch',
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 4e25 });
+K({ id: 'trueffel', name: 'Trüffel aus der Südsteiermark', kosten: 1e32, art: 'klick', anteil: 0.01, icon: 'trueffel',
+  wirkung: 'Klick +1 % deiner Semmeln pro Sekunde', frei: (s) => s.lauf >= 4e31 });
 
 K({ id: 'hauptplatz', name: 'Stand am Hauptplatz', kosten: 5000, art: 'alle', mal: 1.1, icon: 'hauptplatz',
   wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2000 });
@@ -91,8 +102,8 @@ K({ id: 'stammtisch', name: 'Stammtisch am Freitag', kosten: 5e6, art: 'alle', m
   wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2e6 });
 K({ id: 'radio', name: 'Werbung im Radio', kosten: 5e8, art: 'alle', mal: 1.15, icon: 'radio',
   wirkung: 'Alles +15 %', frei: (s) => s.lauf >= 2e8 });
-K({ id: 'schlossberg', name: 'Leuchtschrift am Schloßberg', kosten: 5e9, art: 'alle', mal: 1.1, icon: 'schlossberg',
-  wirkung: 'Alles +10 %', frei: (s) => s.lauf >= 2e9 });
+K({ id: 'schlossberg', name: 'Leuchtschrift am Schloßberg', kosten: 5e9, art: 'alle', mal: 1.15, icon: 'schlossberg',
+  wirkung: 'Alles +15 %', frei: (s) => s.lauf >= 2e9 });
 K({ id: 'filialen', name: 'Filialen in ganz Österreich', kosten: 5e10, art: 'alle', mal: 1.2, icon: 'filialen',
   wirkung: 'Alles +20 %', frei: (s) => s.lauf >= 2e10 });
 K({ id: 'bayern', name: 'Export nach Bayern', kosten: 5e12, art: 'alle', mal: 1.25, icon: 'bayern',
@@ -103,17 +114,25 @@ K({ id: 'mond', name: 'Werbung auf dem Mond', kosten: 5e16, art: 'alle', mal: 1.
   wirkung: 'Alles +35 %', frei: (s) => s.lauf >= 2e16 });
 K({ id: 'waehrung', name: 'Die Semmel als Weltwährung', kosten: 5e18, art: 'alle', mal: 1.4, icon: 'waehrung',
   wirkung: 'Alles +40 %', frei: (s) => s.lauf >= 2e18 });
+[['opernball', 'Wurstsemmeln am Opernball', 5e20, 1.4], ['nobelpreis', 'Nobelpreis für Jausenphysik', 5e22, 1.45],
+  ['mars', 'Filiale am Mars', 5e24, 1.5], ['feiertag', 'Wurstsemmeltag als Feiertag', 5e27, 1.5],
+  ['milchstrasse', 'Lieferzone Milchstraße', 5e30, 1.6], ['naturgesetz', 'Die Wurstsemmel als Naturgesetz', 5e34, 1.6],
+  ['zeitlinien', 'Gleicher Preis in allen Zeitlinien', 5e39, 1.7], ['allesemmel', 'Jede Semmel im Multiversum', 5e45, 1.8],
+].forEach(([id, name, kosten, mal]) => K({ id, name, kosten, art: 'alle', mal, icon: id,
+  wirkung: `Alles +${Math.round((mal - 1) * 100)} %`, frei: (s) => s.lauf >= kosten * 0.4 }));
 
-K({ id: 'glas', name: 'Gurkerlglas', kosten: 777777, art: 'gold', oefter: 0.75, icon: 'glas',
+K({ id: 'glas', name: 'Gurkerlglas', kosten: 777777, art: 'gold', oefter: 0.85, icon: 'glas',
   wirkung: 'Goldene Gurkerl kommen öfter', frei: (s) => s.gold >= 3 });
 K({ id: 'fass', name: 'Gurkerlfass', kosten: 7.77e9, art: 'gold', laenger: 1.5, icon: 'fass',
   wirkung: 'Gurkerl-Effekte halten länger', frei: (s) => s.gold >= 12 });
-K({ id: 'gurkerlfeld', name: 'Gurkerlfeld in der Südsteiermark', kosten: 7.77e13, art: 'gold', oefter: 0.8, icon: 'gurkerlfeld',
+K({ id: 'gurkerlfeld', name: 'Gurkerlfeld in der Südsteiermark', kosten: 7.77e13, art: 'gold', oefter: 0.85, icon: 'gurkerlfeld',
   wirkung: 'Goldene Gurkerl kommen noch öfter', frei: (s) => s.gold >= 40 });
 K({ id: 'essig', name: 'Hausgemachter Gurkerlessig', kosten: 7.77e17, art: 'gold', laenger: 1.3, icon: 'essig',
   wirkung: 'Gurkerl-Effekte halten noch länger', frei: (s) => s.gold >= 80 });
+K({ id: 'aspik', name: 'Gurkerl in Aspik', kosten: 7.77e25, art: 'gold', laenger: 1.2, icon: 'aspik',
+  wirkung: 'Gurkerl-Effekte halten noch länger', frei: (s) => s.gold >= 150 });
 
-const TIER_FARBEN = ['#a8692e', '#8d969e', '#c9971a', '#2f7d63', '#2f5c9e', '#9e2337', '#6d3d99', '#2b2b30'];
+const TIER_FARBEN = ['#a8692e', '#8d969e', '#c9971a', '#2f7d63', '#2f5c9e', '#9e2337', '#6d3d99', '#2b2b30', '#c25b1d', '#17807f', '#8a6d1f'];
 const ART_FARBEN = { klick: '#5d7c2a', alle: '#b3122e', gold: '#c9961c' };
 const iconSvg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.ICONS || {})[name] || ''}</svg>`;
 const farbe = (a) => (a.art === 'prod' ? TIER_FARBEN[a.stufe] : ART_FARBEN[a.art]);
@@ -149,6 +168,8 @@ const STEMPEL = [
   ['sextillion', 'Sextillion', 'Eine Sextillion (36 Nullen) Wurstsemmeln gemacht.', (s) => s.alle >= 1e36],
   ['septillion', 'Septillion', 'Eine Septillion (42 Nullen) Wurstsemmeln gemacht.', (s) => s.alle >= 1e42],
   ['oktillion', 'Oktillion', 'Eine Oktillion (48 Nullen) Wurstsemmeln gemacht.', (s) => s.alle >= 1e48],
+  ['nonillion', 'Nonillion', 'Eine Nonillion (54 Nullen) Wurstsemmeln gemacht.', (s) => s.alle >= 1e54],
+  ['dezillion', 'Dezillion', 'Eine Dezillion (60 Nullen) Wurstsemmeln gemacht.', (s) => s.alle >= 1e60],
   ['finger', 'Finger', '100 Mal auf die Semmel geklickt.', (s) => s.klicks >= 100],
   ['sehne', 'Sehnen­scheide', '1.000 Mal auf die Semmel geklickt.', (s) => s.klicks >= 1000],
   ['weltmeister', 'Klick-WM', '10.000 Mal auf die Semmel geklickt.', (s) => s.klicks >= 10000],
@@ -161,34 +182,43 @@ const STEMPEL = [
   ['billionps', '1 Bio./s', 'Eine Billion Wurstsemmeln pro Sekunde.', () => D.basis >= 1e12],
   ['billiardeps', '1 Brd./s', 'Eine Billiarde Wurstsemmeln pro Sekunde.', () => D.basis >= 1e15],
   ['trillionps', '1 Trio./s', 'Eine Trillion Wurstsemmeln pro Sekunde.', () => D.basis >= 1e18],
+  ['trilliardeps', '1 Trd./s', 'Eine Trilliarde Wurstsemmeln pro Sekunde.', () => D.basis >= 1e21],
+  ['quadrillionps', '1 Quadr./s', 'Eine Quadrillion Wurstsemmeln pro Sekunde.', () => D.basis >= 1e24],
+  ['quintillionps', '1 Quint./s', 'Eine Quintillion Wurstsemmeln pro Sekunde.', () => D.basis >= 1e30],
   ['sortiment', 'Alles da', 'Von jedem Personal und Betrieb mindestens einen.', (s) => s.owned.every((n) => n > 0)],
   ['gross', 'Groß­betrieb', '100 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 100],
   ['konzern', 'Konzern', '500 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 500],
   ['imperium', 'Imperium', '1.000 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 1000],
   ['multikonzern', 'Multi­konzern', '2.500 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 2500],
   ['weltmacht', 'Welt­macht', '5.000 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 5000],
+  ['galaxis', 'Galaxis', '7.500 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 7500],
+  ['allmacht', 'All­macht', '10.000 Personal und Betriebe insgesamt.', (s) => anzahlGesamt(s) >= 10000],
   ['glueck', 'Glück', 'Das erste Goldene Gurkerl erwischt.', (s) => s.gold >= 1],
   ['jaeger', 'Gurkerl­jäger', '25 Goldene Gurkerl erwischt.', (s) => s.gold >= 25],
   ['gurkerlkoenig', 'Gurkerl­könig', '100 Goldene Gurkerl erwischt.', (s) => s.gold >= 100],
   ['gurkerlgott', 'Gurkerl­gott', '500 Goldene Gurkerl erwischt.', (s) => s.gold >= 500],
+  ['gurkerlall', 'Gurkerl­all', '2.000 Goldene Gurkerl erwischt.', (s) => s.gold >= 2000],
   ['fang', 'Fänger', '50 Semmeln aus einem Semmelregen gefangen.', (s) => s.gefangen >= 50],
   ['regenmacher', 'Regen­macher', '500 Semmeln aus dem Semmelregen gefangen.', (s) => s.gefangen >= 500],
   ['zehnakt', '10 Verb.', '10 Verbesserungen gekauft.', (s) => s.ups.length >= 10],
   ['vierzigakt', '40 Verb.', '40 Verbesserungen gekauft.', (s) => s.ups.length >= 40],
   ['achtzigakt', '80 Verb.', '80 Verbesserungen gekauft.', (s) => s.ups.length >= 80],
   ['hundertzwanzigakt', '120 Verb.', '120 Verbesserungen gekauft.', (s) => s.ups.length >= 120],
+  ['zweihundertakt', '200 Verb.', '200 Verbesserungen gekauft.', (s) => s.ups.length >= 200],
   ['neu', 'Neu offen', 'Das Geschäft einmal neu aufgesperrt.', (s) => s.neu >= 1],
   ['neu5', '5× neu', 'Fünf Mal neu aufgesperrt.', (s) => s.neu >= 5],
   ['neu25', '25× neu', '25 Mal neu aufgesperrt.', (s) => s.neu >= 25],
+  ['neu50', '50× neu', '50 Mal neu aufgesperrt.', (s) => s.neu >= 50],
+  ['neu100', '100× neu', '100 Mal neu aufgesperrt.', (s) => s.neu >= 100],
   ['baum1', 'Stamm­tisch', 'Die erste Verbesserung am Stammtisch.', (s) => s.baum.length >= 1],
   ['baum10', '10 am Tisch', '10 Verbesserungen am Stammtisch.', (s) => s.baum.length >= 10],
-  ['baumalle', 'Ewig', 'Den ganzen Stammtisch freigeschaltet.', (s) => s.baum.length >= 32],
+  ['baumalle', 'Ewig', 'Den ganzen Stammtisch freigeschaltet.', (s) => s.baum.length >= BAUM.length],
   ['nacht', 'Nacht­schicht', 'Zwischen Mitternacht und vier Uhr früh Semmeln gemacht.', (s) => s.nacht],
   ['frueh', 'Früh­aufsteher', 'Zwischen fünf und sieben Uhr früh Semmeln gemacht.', (s) => s.frueh],
   ['wochenende', 'Wochen­ende', 'Am Wochenende Semmeln gemacht.', (s) => s.wochenende],
 ].map(([id, kurz, text, pruef]) => ({ id, kurz, text, pruef }));
-const STEMPEL_KURZ = { lehrbub: 'Lehrling', oma: 'Oma', maschine: 'Maschine', greissler: 'Greißler', wuerstelstand: 'Würstel', fleischhauer: 'Fleischer', fabrik: 'Fabrik', pipeline: 'Pipeline', express: 'Express', raumstation: 'Station', zeitmaschine: 'Zeit\u00ADmaschine', universum: 'Universum', ki: 'KI', loch: 'Loch', urknall: 'Urknall' };
-PRODUZENTEN.forEach((p) => [1, 50, 100, 200].forEach((n) => STEMPEL.push({
+const STEMPEL_KURZ = { lehrbub: 'Lehrling', oma: 'Oma', maschine: 'Maschine', greissler: 'Greißler', wuerstelstand: 'Würstel', fleischhauer: 'Fleischer', fabrik: 'Fabrik', pipeline: 'Pipeline', express: 'Express', raumstation: 'Station', zeitmaschine: 'Zeit\u00ADmaschine', universum: 'Universum', ki: 'KI', loch: 'Loch', urknall: 'Urknall', dyson: 'Dyson', galaxie: 'Galaxie', nebel: 'Nebel', quasar: 'Quasar', ende: 'Ende' };
+PRODUZENTEN.forEach((p) => [1, 50, 100, 200, 300, 400].forEach((n) => STEMPEL.push({
   id: `p-${p.id}-${n}`,
   kurz: n === 1 ? STEMPEL_KURZ[p.id] : `${n}× ${STEMPEL_KURZ[p.id]}`,
   text: n === 1 ? `${p.name} zum ersten Mal gekauft.` : `${n} Mal ${p.name}.`,
@@ -384,7 +414,7 @@ function berechnen() {
   const zehner = b('zehner', 0), spaet = b('spaet', 1);
   D = {
     prod, klickMal, anteil, alle, bonus, oefter, laenger, bw,
-    proStueck: PRODUZENTEN.map((p) => p.rate * prod[p.i] * alle * (1 + zehner * Math.floor(S.owned[p.i] / 10)) * (p.i >= 12 ? spaet : 1)),
+    proStueck: PRODUZENTEN.map((p) => p.rate * prod[p.i] * alle * (1 + zehner * Math.floor(S.owned[p.i] / 10)) * (p.i >= 12 && p.i <= 14 ? spaet : 1)),
   };
   D.basis = PRODUZENTEN.reduce((a, p) => a + S.owned[p.i] * D.proStueck[p.i], 0);
 }
@@ -439,8 +469,10 @@ const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nf3 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const LANG = ['Millionen', 'Milliarden', 'Billionen', 'Billiarden', 'Trillionen', 'Trilliarden',
-  'Quadrillionen', 'Quadrilliarden', 'Quintillionen', 'Quintilliarden', 'Sextillionen', 'Sextilliarden'];
-const KURZ = ['Mio.', 'Mrd.', 'Bio.', 'Brd.', 'Trio.', 'Trd.', 'Quadr.', 'Qd.', 'Quint.', 'Qid.', 'Sext.', 'Sxd.'];
+  'Quadrillionen', 'Quadrilliarden', 'Quintillionen', 'Quintilliarden', 'Sextillionen', 'Sextilliarden',
+  'Septillionen', 'Septilliarden', 'Oktillionen', 'Oktilliarden', 'Nonillionen', 'Nonilliarden', 'Dezillionen'];
+const KURZ = ['Mio.', 'Mrd.', 'Bio.', 'Brd.', 'Trio.', 'Trd.', 'Quadr.', 'Qd.', 'Quint.', 'Qid.', 'Sext.', 'Sxd.',
+  'Sept.', 'Spd.', 'Okt.', 'Okd.', 'Non.', 'Nod.', 'Dez.'];
 
 function stufe(n) {
   let e = Math.floor(Math.log10(n) / 3) - 2;
@@ -1121,7 +1153,7 @@ function goldGeklickt(e, b) {
     if (!b._admin) { goldGefangen = jetzt; try { localStorage.setItem('wurstsemmel-gold', String(jetzt)); } catch (e) { /* egal */ } }
     gOp(b._admin ? { t: 'gold', admin: true, w0: jetzt, w1: jetzt } : { t: 'gold', w0: jetzt, w1: jetzt });
     abgleich();
-  } else goldEffekt(b._admin ? 0.7 : Math.random(), x, y);
+  } else goldEffekt(b._admin ? 0.795 : Math.random(), x, y);
   goldWeg(b);
   allesZeichnen();
   stempelPruefen();
@@ -1138,9 +1170,13 @@ function goldEffekt(r, x, y) {
   } else if (r < 0.66) {
     buffDazu('prod', Math.max(7, bwert('rausch', 7)), 77000, 'Gurkerl-Rausch');
     meldung(`<b>${zufall(T.gold.rausch)}</b>`, 'gold-toast');
-  } else if (r < 0.8) {
-    buffDazu('klick', 777, 13000, 'Mittagsansturm');
+  } else if (r < 0.79) {
+    buffDazu('klick', 77, 13000, 'Mittagsansturm');
     meldung(`<b>${zufall(T.gold.ansturm)}</b>`, 'gold-toast');
+  } else if (r < 0.8) {
+    // selten: der große, mit 777
+    buffDazu('klick', 777, 13000, 'Großer Mittagsansturm');
+    meldung(`<b>${zufall(T.gold.grosserAnsturm)}</b>`, 'gold-toast');
   } else if (r < 0.9) {
     const p = zufall(besessen);
     const mal = 10 + Math.floor(S.owned[p.i] / 10);
@@ -1154,7 +1190,7 @@ function goldEffekt(r, x, y) {
 
 function buffDazu(art, mal, ms, name) {
   const dauerMs = ms * D.laenger;
-  S.buffs = S.buffs.filter((b) => b.name !== name);
+  S.buffs = S.buffs.filter((b) => b.art !== art);
   S.buffs.push({ art, mal, bis: Date.now() + dauerMs, dauer: dauerMs, name });
   buffsZeichnen();
 }
@@ -1574,6 +1610,10 @@ function baumZeichnen() {
   box.append(schiene2);
   box.append(mitte(stiel(baumHat(ende))));
   box.append(baumKnoten(ende, true));
+  for (const b of BAUM.filter((x) => x.ast === -3)) {
+    box.append(mitte(stiel(baumHat(b))));
+    box.append(baumKnoten(b, true));
+  }
   baumInfo();
 }
 function baumInfo() {
@@ -1583,7 +1623,7 @@ function baumInfo() {
   const ast = b.ast >= 0 ? BAUM_AESTE[b.ast] : null;
   info.innerHTML = '<span class="ast-name"></span><h3></h3><p></p><div class="baum-zeile"><span class="baum-preis"></span></div>';
   const an = info.querySelector('.ast-name');
-  an.textContent = ast ? ast.name : b.ast === -1 ? 'Wurzel' : 'Krone';
+  an.textContent = ast ? ast.name : b.ast === -1 ? 'Wurzel' : b.ast === -2 ? 'Krone' : 'Jenseits';
   if (ast) an.style.color = ast.farbe;
   info.querySelector('h3').textContent = b.name;
   info.querySelector('p').textContent = b.text;
@@ -2254,7 +2294,7 @@ async function abgleich(keepalive) {
   }
 }
 
-const buffName = (art) => (art === 'prod' ? 'Gurkerl-Rausch' : art === 'klick' ? 'Mittagsansturm'
+const buffName = (art, mal) => (art === 'prod' ? 'Gurkerl-Rausch' : art === 'klick' ? (mal >= 777 ? 'Großer Mittagsansturm' : 'Mittagsansturm')
   : (PRODUZENTEN[Number(art.slice(1))] || PRODUZENTEN[0]).name.split(' ')[0] + ' im Schwung');
 
 let neuladenSeit = null;
@@ -2323,7 +2363,7 @@ function standUebernehmen(d, gesendet) {
   // Uhr des Servers und des Geräts können ein paar Sekunden auseinander liegen
   const versatz = Date.now() - (d.jetzt || Date.now());
   uhrVersatz = versatz;
-  S.buffs = (d.buffs || []).map((b) => ({ art: b.art, mal: b.mal, bis: b.bis + versatz, dauer: b.dauer, name: buffName(b.art) }));
+  S.buffs = (d.buffs || []).map((b) => ({ art: b.art, mal: b.mal, bis: b.bis + versatz, dauer: b.dauer, name: buffName(b.art, b.mal) }));
   zuletzt = Date.now();
   berechnen();
   const lokalJetzt = klickLokal();
@@ -2356,7 +2396,7 @@ function goldZeigen(e) {
     plusZeigen(x, y, '+' + kurz(e.n), 'gross');
     meldung(`<b>Trinkgeld!</b> ${zufall(T.gold.trinkgeld).replace('{n}', kurz(e.n))}`, 'gold-toast');
   } else if (e.art === 'prod') meldung(`<b>${zufall(T.gold.rausch)}</b>`, 'gold-toast');
-  else if (e.art === 'klick') meldung(`<b>${zufall(T.gold.ansturm)}</b>`, 'gold-toast');
+  else if (e.art === 'klick') meldung(`<b>${zufall(e.mal >= 777 ? T.gold.grosserAnsturm : T.gold.ansturm)}</b>`, 'gold-toast');
   else if (e.art === 'regen') { semmelregen(); meldung(`<b>${zufall(T.gold.regen)}</b>`, 'gold-toast'); }
   else {
     const p = PRODUZENTEN[Number(e.art.slice(1))] || PRODUZENTEN[0];

@@ -46,12 +46,12 @@ window.BAUM = [
   ['fluegel', 'Flügelsemmel', 2, ['akkord'], 3e5, { flappy: 3 }, 'b-bird', 'Bei Flappy Wurstsemmel zählt jeder Flügelschlag dreifach.'],
   ['goldfinger', 'Goldfinger', 2, ['fluegel'], 1e8, { klick: 7 }, 'b-sparkles', 'Klick ×7.'],
 
-  ['gurkerlnase', 'Gurkerlnase', 3, ['stammtisch'], 5, { oefter: 0.85 }, 'b-clover', 'Goldene Gurkerl kommen 15 % öfter.'],
+  ['gurkerlnase', 'Gurkerlnase', 3, ['stammtisch'], 5, { oefter: 0.9 }, 'b-clover', 'Goldene Gurkerl kommen 10 % öfter.'],
   ['essigbad', 'Langes Essigbad', 3, ['gurkerlnase'], 50, { laenger: 1.25 }, 'b-hourglass', 'Gurkerl-Wirkungen halten 25 % länger.'],
   ['grosserrausch', 'Großer Rausch', 3, ['essigbad'], 600, { rausch: 10 }, 'b-star', 'Der Gurkerl-Rausch macht ×10 statt ×7.'],
   ['trinkgeld', 'Fettes Trinkgeld', 3, ['grosserrausch'], 1e4, { trinkgeld: 3 }, 'b-coins', 'Trinkgeld vom Goldenen Gurkerl ist dreimal so viel.'],
   ['wolkenbruch', 'Wolkenbruch', 3, ['trinkgeld'], 3e5, { regen: 3 }, 'b-cloud-rain', 'Gefangene Semmeln aus dem Semmelregen bringen dreimal so viel.'],
-  ['gurkerlmagnet', 'Gurkerl-Magnet', 3, ['wolkenbruch'], 2e8, { oefter: 0.7 }, 'b-wand-sparkles', 'Goldene Gurkerl kommen noch einmal 30 % öfter.'],
+  ['gurkerlmagnet', 'Gurkerl-Magnet', 3, ['wolkenbruch'], 2e8, { oefter: 0.8 }, 'b-wand-sparkles', 'Goldene Gurkerl kommen noch einmal 20 % öfter.'],
 
   ['grosshaendler', 'Großhändler', 4, ['stammtisch'], 10, { rabatt: 0.05 }, 'b-percent', 'Personal und Betriebe 5 % billiger.'],
   ['startkapital', 'Startkapital', 4, ['grosshaendler'], 100, { start: 10 }, 'b-rocket', 'Nach dem Neu-Aufsperren hast du gleich je 10 von den ersten fünf.'],
@@ -61,4 +61,9 @@ window.BAUM = [
   ['zeitschleife', 'Zeitschleife', 4, ['multiversum'], 3e9, { rabatt: 0.15, start: 100 }, 'b-sun', 'Noch 15 % billiger, und nach dem Neu-Aufsperren je 100 von den ersten fünf.'],
 
   ['ewig', 'Die Ewige Wurstsemmel', -2, ['legende', 'singularitaet', 'goldfinger', 'gurkerlmagnet', 'zeitschleife'], 1e11, { prod: 5, klick: 5 }, 'urknall', 'Braucht das Ende aller fünf Äste. Alles ×5.'],
+
+  // nach der Krone: eine Kette für ganz späte Stammkunden
+  ['zweiterstammtisch', 'Zweiter Stammtisch', -3, ['ewig'], 3e11, { stammwert: 0.01 }, 'b-users', 'Jeder Stammkunde bringt 1 % mehr als bisher.'],
+  ['jenseits', 'Jenseits der Semmel', -3, ['zweiterstammtisch'], 2e12, { prod: 10 }, 'b-sparkle', 'Wurstsemmeln ×10.'],
+  ['allessemmel', 'Alles ist Semmel', -3, ['jenseits'], 1e13, { neustamm: 2.5, klick: 10 }, 'b-sandwich', 'Doppelt so viele Stammkunden beim Neu-Aufsperren, und Klick ×10.'],
 ].map(([id, name, ast, eltern, kosten, wirkung, icon, text]) => ({ id, name, ast, eltern, kosten, wirkung, icon, text }));

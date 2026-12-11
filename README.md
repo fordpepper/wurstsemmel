@@ -1,20 +1,20 @@
 # Wurstsemmel-Clicker
 
-Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Betriebe auf und bau dir ein Semmelimperium, vom Lehrbuben bis zur Urknall-Bäckerei.
+Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Betriebe auf und bau dir ein Semmelimperium, vom Lehrbuben bis zur Jause am Ende der Zeit.
 
 **Spielen:** https://fordpepper.github.io/wurstsemmel/
 
 ## Was es gibt
 
-- 15 Arten von Personal und Betrieben mit je 8 Verbesserungen, dazu Beläge, Werkzeug und Verbesserungen für den ganzen Betrieb
+- 20 Arten von Personal und Betrieben mit je 11 Verbesserungen, dazu Beläge, Werkzeug und Verbesserungen für den ganzen Betrieb
 - Eine 3D-Wurstsemmel mit Extrawurst und Gurkerl, die sich dreht (eigene kleine WebGL-Darstellung, ohne Bibliothek)
 - Musik, die laufend neu komponiert wird und sich auch nach Stunden nicht wiederholt, dazu Geräusche; alles live erzeugt, keine Tondateien
 - Fotos für Personal und Betriebe, Icons für die Verbesserungen (Bildnachweise im Spiel unter Optionen)
-- Goldene Gurkerl mit fünf verschiedenen Wirkungen, darunter ein Semmelregen
+- Goldene Gurkerl mit sechs verschiedenen Wirkungen, darunter ein Semmelregen und der Mittagsansturm (Klick ×77, selten der große mit ×777)
 - Stadtnachrichten und Sprüche aus der Schlange, die sich nach Spielstand, Tageszeit und Wochentag richten
-- Stempelkarte mit 113 Stempeln, jeder bringt 1 % mehr
+- Stempelkarte mit 184 Stempeln, jeder bringt 1 % mehr
 - Neu aufsperren mit Stammkunden als dauerhaftem Bonus
-- Stammtisch: 32 Verbesserungen in fünf Ästen, mit Stammkunden freigeschaltet, bleiben beim Neu-Aufsperren (`baum.js`, gleich in `supabase-server.sql`)
+- Stammtisch: 35 Verbesserungen in fünf Ästen und einer Kette nach der Krone, mit Stammkunden freigeschaltet, bleiben beim Neu-Aufsperren (`baum.js`, gleich in `supabase-server.sql`)
 - „Pro Sekunde“ zählt auch das Klicken mit
 - Die Zeit, in der das Spiel zu war, wird voll nachgerechnet
 - Läuft immer nur in einem Tab, damit sich zwei Tabs nicht gegenseitig den Spielstand überschreiben
