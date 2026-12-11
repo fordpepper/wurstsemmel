@@ -331,6 +331,29 @@
   </form>
 </dialog>
 
+<dialog class="karte" id="dlg-schenken" aria-labelledby="schenken-titel">
+  <form method="dialog" id="form-schenken">
+    <div class="karte-kopf">
+      <h2 id="schenken-titel">Wurstsemmeln schenken</h2>
+      <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+    </div>
+    <p class="karte-hinweis">Für <b id="schenken-wer"></b>. <span id="schenken-jetzt"></span></p>
+    <label class="feld-label" for="feld-schenken">Wie viele</label>
+    <input id="feld-schenken" inputmode="text" autocomplete="off" placeholder="z. B. 1 Mrd oder 1e30">
+    <div class="reihe schenken-schnell" id="schenken-schnell">
+      <button type="button" data-menge="1000000">1 Mio.</button>
+      <button type="button" data-menge="1000000000">1 Mrd.</button>
+      <button type="button" data-menge="1000000000000">1 Bio.</button>
+      <button type="button" data-verdoppeln>Verdoppeln</button>
+    </div>
+    <p class="karte-klein" id="schenken-vorschau" role="status"></p>
+    <p class="karte-klein" id="schenken-meldung" role="status"></p>
+    <div class="reihe">
+      <button type="submit" class="aktion-knopf haupt">Schenken</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="karte" id="dlg-optionen" aria-labelledby="optionen-titel">
   <div class="karte-kopf">
     <h2 id="optionen-titel">Optionen</h2>

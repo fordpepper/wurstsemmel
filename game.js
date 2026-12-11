@@ -925,6 +925,69 @@ async function geschenkSchicken(z, knopf) {
   } catch (e) { knopf.textContent = '!'; }
   setTimeout(() => { knopf.textContent = '777'; knopf.disabled = false; }, 2500);
 }
+
+// Admin: Wurstsemmeln schenken. Eingabe versteht "1 Mrd", "2,5 Bio.", "1e30" und mit Minus auch Abziehen.
+const MENGE_SUFFIX = {};
+KURZ.forEach((k, i) => { MENGE_SUFFIX[k.toLowerCase().replace('.', '')] = Math.pow(10, 6 + i * 3); });
+LANG.forEach((k, i) => { MENGE_SUFFIX[k.toLowerCase()] = Math.pow(10, 6 + i * 3); });
+function mengeLesen(text) {
+  let t = (text || '').trim().toLowerCase();
+  if (!t) return NaN;
+  let faktor = 1;
+  const sx = t.match(/[a-zäöü]+\.?$/);
+  if (sx) {
+    const w = sx[0].replace(/\.$/, '');
+    if (!(w in MENGE_SUFFIX)) return NaN;
+    faktor = MENGE_SUFFIX[w];
+    t = t.slice(0, sx.index).trim();
+  }
+  let neg = false;
+  if (t.startsWith('-')) { neg = true; t = t.slice(1).trim(); }
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');  // deutsches Komma: Punkt ist Tausender
+  if (!/^\d*\.?\d+(e[+-]?\d+)?$/.test(t)) return NaN;
+  const z = parseFloat(t) * faktor;
+  if (!isFinite(z)) return NaN;
+  return neg ? -z : z;
+}
+let schenkenZiel = null;
+function schenkenDialog(z) {
+  schenkenZiel = z;
+  $('#schenken-wer').textContent = z.name;
+  $('#schenken-jetzt').textContent = `Hat gerade ${zahl(z.semmeln)}.`;
+  $('#feld-schenken').value = '';
+  $('#schenken-meldung').textContent = '';
+  schenkenVorschau();
+  $('#dlg-schenken').showModal();
+  $('#feld-schenken').focus();
+}
+function schenkenVorschau() {
+  const m = mengeLesen($('#feld-schenken').value);
+  const el = $('#schenken-vorschau');
+  if (!$('#feld-schenken').value.trim()) { el.textContent = 'Minus (z. B. −1 Mrd) zieht ab.'; return; }
+  if (!isFinite(m)) { el.textContent = 'Das verstehe ich nicht. Zum Beispiel: 1 Mrd, 2,5 Bio. oder 1e30.'; return; }
+  const neu = Math.max(0, (schenkenZiel ? schenkenZiel.semmeln : 0) + m);
+  el.textContent = `${m >= 0 ? '+' : '−'}${zahl(Math.abs(m))} → neu ${zahl(neu)}`;
+}
+async function schenkenSenden() {
+  const m = mengeLesen($('#feld-schenken').value);
+  if (!isFinite(m) || m === 0) { $('#schenken-meldung').textContent = 'Gib eine Menge ein, zum Beispiel 1 Mrd.'; return; }
+  try {
+    const r = await rpc('admin_schenken', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_ziel: schenkenZiel.id, p_menge: m }).then(antwort);
+    if (r && r.fehler) { $('#schenken-meldung').textContent = r.fehler === 'weg' ? 'Diesen Stand gibt es nicht mehr.' : 'Diese Menge geht nicht.'; return; }
+    $('#dlg-schenken').close();
+    meldung(`<b>${m >= 0 ? 'Geschenkt' : 'Abgezogen'}:</b> ${zahl(Math.abs(m))} Wurstsemmeln bei ${esc(schenkenZiel.name)}. Erscheint beim nächsten Abgleich.`);
+    Ton.stempel();
+    if ($('#dlg-beste').open) besteLaden();
+  } catch (e) { $('#schenken-meldung').textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
+}
+$('#feld-schenken').addEventListener('input', schenkenVorschau);
+$('#form-schenken').addEventListener('submit', (e) => { e.preventDefault(); schenkenSenden(); });
+document.querySelectorAll('#schenken-schnell button').forEach((b) => b.addEventListener('click', () => {
+  $('#feld-schenken').value = b.dataset.verdoppeln != null ? String(schenkenZiel ? schenkenZiel.semmeln : 0) : b.dataset.menge;
+  schenkenVorschau();
+  $('#feld-schenken').focus();
+}));
+
 let flappyLaedt = false;
 function flappyOeffnen() {
   if (!aktiv || flappyLaedt) return;
@@ -1846,6 +1909,12 @@ async function besteLaden() {
           g.textContent = '777';
           g.addEventListener('click', () => geschenkSchicken(z, g));
           td.append(g);
+          const sem = document.createElement('button');
+          sem.type = 'button';
+          sem.className = 'loeschen schild';
+          sem.textContent = 'Semmeln';
+          sem.addEventListener('click', () => schenkenDialog(z));
+          td.append(sem);
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'loeschen';

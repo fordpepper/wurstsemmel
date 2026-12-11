@@ -793,6 +793,9 @@ p { margin: 0; }
 .beste .wer { overflow-wrap: anywhere; }
 .beste .loeschen { height: 30px; padding: 0 10px; font-size: 13px; font-weight: 650; color: var(--rot); background: none; border: 1px solid var(--kante); border-radius: 6px; }
 .beste .loeschen.scharf { color: #fff; background: #b3312a; border-color: #b3312a; }
+.schenken-schnell { flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.schenken-schnell button { height: 30px; padding: 0 12px; font-size: 13px; font-weight: 650; color: var(--gebrannt); background: none; border: 1px solid var(--kante); border-radius: 6px; }
+.schenken-schnell button:active { background: var(--mulde); }
 
 .umschalter { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 15px; cursor: pointer; }
 .umschalter input {

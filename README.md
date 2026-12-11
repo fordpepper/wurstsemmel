@@ -21,7 +21,7 @@ Ein Klickspiel aus Graz: Klick auf die Wurstsemmel, stell Personal ein, sperr Be
 - Online-Bestenliste mit eigenem oder zufälligem Namen; Admins können Einträge löschen
 - Auf mehreren Geräten spielen: den 6-stelligen Code unter Optionen am anderen Gerät eingeben
 - Gruppen: mehrere Leute mit eigenem Namen klicken an derselben Semmel und kaufen gemeinsam ein; Gruppen stehen auch in der Bestenliste
-- Spielstände liegen am Server, der selbst nachrechnet (Produktion, Preise, Klicks, Goldene Gurkerl): Punkte lassen sich nicht im Browser verändern. Admins können den Schutz aus- und einschalten und Spieler löschen und sperren
+- Spielstände liegen am Server, der selbst nachrechnet (Produktion, Preise, Klicks, Goldene Gurkerl): Punkte lassen sich nicht im Browser verändern. Admins können den Schutz aus- und einschalten, Spieler löschen und sperren und über die Bestenliste Wurstsemmeln schenken (oder mit einem Minus abziehen)
 - Konten mit Benutzername und Passwort: auf jedem Gerät anmelden und weiterspielen
 - Tempo: schnell hintereinander klicken bringt bis zu 2,5-mal so viel pro Klick
 - Feedback aus dem Spiel, Admins lesen es unter Verwalten

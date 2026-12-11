@@ -1840,6 +1840,44 @@ $$;
 revoke all on function public.admin_geschenk(uuid, text, uuid) from public;
 grant execute on function public.admin_geschenk(uuid, text, uuid) to anon, authenticated;
 
+/* ---------- Admin: Wurstsemmeln schenken (oder abziehen) ---------- */
+-- Legt p_menge auf Kassa, Lauf und Alle des Zielstands drauf, damit es wie verdiente Semmeln zählt
+-- (also auch fürs Level und die Bestenliste). Negativ zieht ab, nichts fällt unter 0.
+create or replace function public.admin_schenken(p_id uuid, p_geheim text, p_ziel uuid, p_menge double precision)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_alle double precision;
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  -- Achtung: in Postgres ist NaN = NaN wahr und NaN gilt als größter Wert, darum ausdrücklich prüfen
+  if p_menge is null or p_menge = 'NaN'::float8 or p_menge = 'Infinity'::float8 or p_menge = '-Infinity'::float8 then
+    return jsonb_build_object('fehler', 'ungueltig');
+  end if;
+  p_menge := greatest(-1e60, least(1e60, p_menge));  -- damit nichts überläuft
+  update public.staende set
+    bank = greatest(0, bank + p_menge),
+    lauf = greatest(0, lauf + p_menge),
+    alle = greatest(0, alle + p_menge),
+    version = version + 1,
+    zeit = now()
+  where id = p_ziel
+  returning alle into v_alle;
+  if not found then return jsonb_build_object('fehler', 'weg'); end if;
+  insert into public.protokoll (spieler, name, art, text)
+    select x.spieler, x.name, 'geschenk',
+      case when p_menge >= 0 then 'Wurstsemmeln vom Admin geschenkt: ' else 'Wurstsemmeln vom Admin abgezogen: ' end
+        || trim(to_char(abs(p_menge), '9.99EEEE'))
+    from public.staende_mitglieder x where x.stand = p_ziel;
+  return jsonb_build_object('alle', v_alle);
+end;
+$$;
+revoke all on function public.admin_schenken(uuid, text, uuid, double precision) from public;
+grant execute on function public.admin_schenken(uuid, text, uuid, double precision) to anon, authenticated;
+
 /* ---------- Admin: Protokoll ansehen ---------- */
 -- ohne p_spieler: alle, die in den letzten 30 Tagen da waren, Auffällige zuerst.
 -- mit p_spieler: Stunden und Ereignisse dieser Person.
