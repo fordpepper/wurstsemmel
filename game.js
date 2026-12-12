@@ -452,15 +452,10 @@ function verdienen(n) {
 }
 
 // Wie viele Stück auf einmal: 1, 10, 100 oder so viele, wie sich ausgehen (Max, gespeichert als 0)
-// Online rechnet der Server mit und seine Kassa kann einen Augenblick hinter dem Browser liegen
-// (gerade erst geklickte oder produzierte Semmeln sind dort noch nicht gutgeschrieben). Beim "Max"
-// darum einen kleinen Rest stehen lassen, sonst lehnt der Server den fast vollen Kauf ab.
-const MAX_PUFFER = 0.97;
 function anzahlFuer(p) {
   if (S.menge) return S.menge;
-  const budget = S.bank * (serverRechnet() ? MAX_PUFFER : 1);
   const einzel = p.kosten * Math.pow(1.15, S.owned[p.i]) * (1 - Math.min(0.9, bwert('rabatt', 0)));
-  return Math.max(1, Math.min(1000, Math.floor(Math.log(budget * 0.15 / einzel + 1) / Math.log(1.15))));
+  return Math.max(1, Math.min(1000, Math.floor(Math.log(S.bank * 0.15 / einzel + 1) / Math.log(1.15))));
 }
 const preis = (p, k) => {
   const r = 1.15;
@@ -1116,11 +1111,10 @@ function kaufen(p) {
 }
 
 // Alle Verbesserungen, die sich ausgehen, die billigsten zuerst
-// Online einen kleinen Rest lassen (siehe MAX_PUFFER), damit der Server den Schwung nicht ablehnt
 function leistbareUps() {
   const frei = freieUps();
   const raus = [];
-  let bank = S.bank * (serverRechnet() ? MAX_PUFFER : 1);
+  let bank = S.bank;
   for (const a of frei) { if (bank < a.kosten) break; bank -= a.kosten; raus.push(a); }
   return raus;
 }
