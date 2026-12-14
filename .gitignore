@@ -1,0 +1,6 @@
+# lokale Hilfsskripte & Secrets, nie committen
+.claude-chat.local.json
+.claude-chat-read.mjs
+supa-sql.mjs
+.env.local
+.supabase.local
