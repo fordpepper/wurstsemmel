@@ -53,6 +53,7 @@
     <button type="button" id="btn-belag">Belag</button>
     <button type="button" id="btn-chat" aria-controls="chat" aria-expanded="false">Chat<span class="ungelesen" id="chat-ungelesen" hidden></span></button>
     <button type="button" id="btn-optionen">Optionen</button>
+    <button type="button" id="btn-verwalten" hidden>Verwalten</button>
     <span class="menue-rest"></span>
  <button type="button" class="schalter" id="btn-feedback" title="Feedback geben">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -250,10 +251,26 @@
   <div class="reihe">
     <button type="button" class="aktion-knopf" id="btn-name2">Namen ändern</button>
   </div>
-  <div class="admin" id="admin-bereich" hidden>
-    <h3 class="karte-unter">Verwalten</h3>
+</dialog>
+
+<dialog class="karte breit" id="dlg-verwalten" aria-labelledby="verwalten-titel">
+  <div class="karte-kopf">
+    <h2 id="verwalten-titel">Verwalten</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <div class="admin" id="admin-bereich">
+    <div class="online-kopf">
+      <h3 class="karte-unter">Gerade online</h3>
+      <button type="button" class="aktion-knopf klein" id="btn-online-neu" aria-label="Aktualisieren">↻</button>
+    </div>
+    <p class="karte-klein" id="online-zahl" role="status">Wird geladen …</p>
+    <ol class="feedback-liste" id="online-liste" hidden></ol>
+
+    <h3 class="karte-unter">Schummel-Schutz</h3>
     <label class="umschalter"><input type="checkbox" id="opt-pruefung"><span>Schummel-Schutz</span></label>
     <p class="karte-klein" id="admin-meldung" role="status">Ist er an, rechnet der Server jeden Stand selbst nach. Löschen sperrt den Spieler auch.</p>
+
+    <h3 class="karte-unter">Werkzeuge</h3>
     <div class="reihe">
       <button type="button" class="aktion-knopf" id="btn-neuladen">Alle Spiele neu laden</button>
     </div>
@@ -270,6 +287,7 @@
       <button type="button" class="aktion-knopf" id="btn-gesperrte">Gesperrte anzeigen</button>
     </div>
     <ol class="feedback-liste" id="gesperrte-liste" hidden></ol>
+    <p class="karte-klein">Wurstsemmeln verschenken, Schilder vergeben und Spieler löschen geht direkt über die Bestenliste bei jeder Person.</p>
   </div>
 </dialog>
 

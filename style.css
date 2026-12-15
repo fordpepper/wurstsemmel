@@ -913,6 +913,9 @@ p { margin: 0; }
 .aktion-knopf:hover { background: #ecd0a6; }
 .aktion-knopf:active { filter: brightness(.95); }
 .aktion-knopf.haupt { color: #fbf1e2; background: var(--gebrannt); box-shadow: 0 1px 3px rgba(40, 20, 4, .45); }
+.aktion-knopf.klein { height: 32px; width: 32px; padding: 0; font-size: 16px; }
+.online-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.online-kopf .karte-unter { margin: 0; }
 .aktion-knopf.haupt:hover { background: #5d3517; }
 .aktion-knopf.gefahr { color: var(--rot); }
 .aktion-knopf.leise { background: none; box-shadow: none; color: var(--matt); padding: 0 4px; }

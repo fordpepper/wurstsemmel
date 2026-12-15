@@ -2109,6 +2109,31 @@ async function gesperrteZeigen(entsperren = null, alle = false) {
 }
 $('#btn-gesperrte').addEventListener('click', () => gesperrteZeigen());
 
+// Admin: wer gerade spielt. Online = in den letzten 40 Sekunden gemeldet.
+async function onlineZeigen() {
+  const zahl = $('#online-zahl'), ol = $('#online-liste');
+  zahl.textContent = 'Wird geladen …';
+  ol.hidden = true;
+  try {
+    const d = await rpc('admin_online', { p_id: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
+    const a = d.anzahl || 0, st = d.staende || 0;
+    zahl.textContent = a === 0 ? 'Gerade spielt niemand.'
+      : `${a} ${a === 1 ? 'Person' : 'Personen'} in ${st} ${st === 1 ? 'Stand' : 'Ständen'} online.`;
+    ol.textContent = '';
+    ol.hidden = a === 0;
+    for (const s of (d.spieler || [])) {
+      const li = document.createElement('li');
+      li.innerHTML = '<div class="f-kopf"><b></b><time></time></div>';
+      li.querySelector('b').textContent = s.name || '?';
+      const wann = s.vor < 5 ? 'jetzt' : `vor ${s.vor} s`;
+      li.querySelector('time').textContent = `${s.stand}${s.allein ? '' : ' · Gruppe'} · ${wann}`;
+      ol.append(li);
+    }
+  } catch (e) { zahl.textContent = 'Geht gerade nicht. Versuch es gleich noch einmal.'; }
+}
+$('#btn-online-neu').addEventListener('click', () => onlineZeigen());
+$('#btn-verwalten').addEventListener('click', () => { $('#dlg-verwalten').showModal(); onlineZeigen(); });
+
 // Admin: Protokoll. Pro Person, wer auffällt, steht oben; antippen zeigt die Einzelheiten.
 const pRpc = (o) => rpc('admin_protokoll', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_spieler: null, p_geprueft: null, p_sperren: null, ...o }).then(antwort);
 const vorWann = (t) => {
@@ -2251,7 +2276,7 @@ async function adminPruefen() {
     const r = await lb('rpc/ist_admin', { method: 'POST', body: JSON.stringify({ p_id: S.spieler.id, p_geheim: S.spieler.geheim }) });
     istAdmin = r.ok && (await r.json()) === true;
   } catch (e) { istAdmin = false; }
-  $('#admin-bereich').hidden = !istAdmin;
+  $('#btn-verwalten').hidden = !istAdmin;
   optPruefung.disabled = lokal;
   neuKnopf.disabled = lokal;
   if (istAdmin && lokal) adminMeldung.textContent = 'Der Server ist gerade nicht erreichbar.';

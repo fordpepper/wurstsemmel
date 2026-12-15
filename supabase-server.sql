@@ -1742,6 +1742,33 @@ $$;
 revoke all on function public.admin_gesperrte(uuid, text, uuid, boolean) from public;
 grant execute on function public.admin_gesperrte(uuid, text, uuid, boolean) to anon, authenticated;
 
+-- Admin: wer gerade spielt. Mitglieder, die in den letzten 40 Sekunden gemeldet haben, gelten als online.
+create or replace function public.admin_online(p_id uuid, p_geheim text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  return (
+    select jsonb_build_object(
+      'anzahl', count(*),
+      'staende', count(distinct x.stand),
+      'spieler', coalesce(jsonb_agg(jsonb_build_object(
+          'name', x.name, 'stand', g.name, 'allein', g.allein,
+          'vor', floor(extract(epoch from (now() - x.zuletzt)))
+        ) order by x.zuletzt desc), '[]'::jsonb)
+    )
+    from public.staende_mitglieder x
+    join public.staende g on g.id = x.stand
+    where x.zuletzt > now() - interval '40 seconds'
+  );
+end;
+$$;
+revoke all on function public.admin_online(uuid, text) from public;
+grant execute on function public.admin_online(uuid, text) to anon, authenticated;
+
 /* ---------- Schilder entfernen ---------- */
 -- Admin: ein Schild entfernen (über seine Nummer), egal ob selbst gegeben oder vom Admin
 create or replace function public.admin_schild_weg(p_id uuid, p_geheim text, p_marke bigint)
