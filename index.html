@@ -48,6 +48,8 @@
 
   <nav class="menue" id="menue" aria-label="Menü">
     <button type="button" id="btn-stempel">Stempel</button>
+    <button type="button" id="btn-rubbel">Rubbellos</button>
+    <button type="button" id="btn-inventar">Inventar</button>
     <button type="button" id="btn-beste">Bestenliste</button>
     <button type="button" id="btn-statistik">Statistik</button>
     <button type="button" id="btn-belag">Belag</button>
@@ -150,6 +152,37 @@
   </div>
   <p class="karte-hinweis">Jeder Stempel bringt dauerhaft 1&nbsp;% mehr Wurstsemmeln. <span id="stempel-stand"></span></p>
   <ol class="stempel" id="stempel"></ol>
+</dialog>
+
+<dialog class="karte" id="dlg-rubbel" aria-labelledby="rubbel-titel">
+  <div class="karte-kopf">
+    <h2 id="rubbel-titel">Rubbellos</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <p class="karte-hinweis">Kauf dir ein Los mit freien Stammkunden und rubbel es frei. Zu gewinnen gibt es Wurstsemmeln, einen Rausch, Vorrats-Booster und – mit etwas Glück – einen Sammel-Booster.</p>
+  <div class="los" id="los">
+    <div class="los-feld" id="los-feld" role="button" tabindex="0" aria-label="Freirubbeln">
+      <span class="los-deckel" id="los-deckel">Zum Freirubbeln tippen</span>
+      <span class="los-gewinn" id="los-gewinn" hidden></span>
+    </div>
+  </div>
+  <p class="karte-klein" id="los-stand" role="status"></p>
+  <div class="reihe">
+    <button type="button" class="aktion-knopf haupt" id="btn-los-kaufen">Los kaufen</button>
+  </div>
+</dialog>
+
+<dialog class="karte breit" id="dlg-inventar" aria-labelledby="inventar-titel">
+  <div class="karte-kopf">
+    <h2 id="inventar-titel">Inventar</h2>
+    <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+  </div>
+  <p class="karte-hinweis">Sammel-Booster trägst du dauerhaft (bis zu drei auf einmal). Vorrats-Booster setzt du für einen kurzen Rausch ein. Beide gewinnst du beim Rubbellos.</p>
+  <h3 class="karte-unter">Sammlung <span class="inv-zahl" id="inv-sammlung-zahl"></span></h3>
+  <p class="karte-klein" id="inv-slots"></p>
+  <div class="inv-gitter" id="inv-sammlung"></div>
+  <h3 class="karte-unter">Vorrat</h3>
+  <div class="inv-gitter" id="inv-vorrat"></div>
 </dialog>
 
 <dialog class="karte" id="dlg-willkommen" aria-labelledby="willkommen-titel">
@@ -560,6 +593,7 @@
 <script src="icons.js"></script>
 <script src="texte.js"></script>
 <script src="baum.js"></script>
+<script src="booster.js"></script>
 <script src="credits.js"></script>
 <script src="ton.js"></script>
 <script src="game.js"></script>

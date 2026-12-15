@@ -58,14 +58,17 @@ create table if not exists public.spiel_aktionen (id text primary key, kosten do
 create table if not exists public.spiel_stempel (id text primary key, art text not null, wert double precision not null default 0, p integer);
 -- Stammtisch (baum.js): eltern müssen alle schon freigeschaltet sein; kosten in Stammkunden
 create table if not exists public.spiel_baum (id text primary key, eltern text[] not null, kosten double precision not null, wirkung jsonb not null);
+-- Booster zum Ausrüsten (booster.js): wirken wie Stammtisch-Verbesserungen, selten steuert die Rubbellos-Wahrscheinlichkeit (kleiner = häufiger)
+create table if not exists public.spiel_booster (id text primary key, wirkung jsonb not null, selten integer not null default 1);
 alter table public.spiel_baum enable row level security;
 revoke all on public.spiel_baum from anon, authenticated;
 alter table public.spiel_produzenten enable row level security;
 alter table public.spiel_aktionen enable row level security;
 alter table public.spiel_stempel enable row level security;
-revoke all on public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel from anon, authenticated;
+alter table public.spiel_booster enable row level security;
+revoke all on public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel, public.spiel_booster from anon, authenticated;
 
-truncate public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel, public.spiel_baum;
+truncate public.spiel_produzenten, public.spiel_aktionen, public.spiel_stempel, public.spiel_baum, public.spiel_booster;
 insert into public.spiel_produzenten values (0, 'lehrbub', 15.0, 0.1), (1, 'oma', 100.0, 1.0), (2, 'maschine', 1100.0, 8.0), (3, 'greissler', 12000.0, 47.0), (4, 'wuerstelstand', 130000.0, 260.0), (5, 'fleischhauer', 1400000.0, 1400.0), (6, 'fabrik', 20000000.0, 7800.0), (7, 'pipeline', 330000000.0, 44000.0), (8, 'express', 5100000000.0, 260000.0), (9, 'raumstation', 75000000000.0, 1600000.0), (10, 'zeitmaschine', 1000000000000.0, 10000000.0), (11, 'universum', 14000000000000.0, 65000000.0), (12, 'ki', 200000000000000.0, 430000000.0), (13, 'loch', 3000000000000000.0, 2900000000.0), (14, 'urknall', 45000000000000000.0, 21000000000.0), (15, 'dyson', 660000000000000000.0, 150000000000.0), (16, 'galaxie', 10000000000000000000.0, 1100000000000.0), (17, 'nebel', 150000000000000000000.0, 7800000000000.0), (18, 'quasar', 2.3e+21, 56000000000000.0), (19, 'ende', 3.5e+22, 400000000000000.0);
 insert into public.spiel_aktionen values
   ('lehrbub-0', 150.0, 'prod', 0, null, null, null, null),
@@ -546,6 +549,17 @@ insert into public.spiel_baum values
   ('jenseits', array['zweiterstammtisch']::text[], 2e+12, '{"prod":10}'::jsonb),
   ('allessemmel', array['jenseits']::text[], 1e+13, '{"neustamm":2.5,"klick":10}'::jsonb);
 
+-- Booster-Katalog (muss genauso in booster.js stehen)
+insert into public.spiel_booster values
+  ('frischekick',  '{"prod":1.05}'::jsonb, 1),
+  ('fingerspitze', '{"klick":2}'::jsonb, 1),
+  ('gurkerlglueck','{"oefter":0.9}'::jsonb, 2),
+  ('stammgold',    '{"stammwert":0.005}'::jsonb, 2),
+  ('sortimentsbox','{"sortiment":0.01}'::jsonb, 2),
+  ('langzeitessig','{"laenger":1.2}'::jsonb, 2),
+  ('goldsemmel',   '{"prod":1.12}'::jsonb, 3),
+  ('kleeblatt',    '{"oefter":0.85,"prod":1.05}'::jsonb, 3);
+
 
 /* ---------- Stände und Mitglieder ---------- */
 
@@ -733,7 +747,13 @@ declare
   e record;
   alt double precision;
 begin
-  for b in select x.wirkung from public.spiel_baum x where x.id in (select jsonb_array_elements_text(coalesce(st->'baum', '[]'::jsonb))) loop
+  for b in
+    select x.wirkung from public.spiel_baum x where x.id in (select jsonb_array_elements_text(coalesce(st->'baum', '[]'::jsonb)))
+    union all
+    -- ausgerüstete Booster wirken wie Stammtisch-Verbesserungen, höchstens drei
+    select y.wirkung from public.spiel_booster y
+      where y.id in (select jsonb_array_elements_text(coalesce(st->'ausgeruestet', '[]'::jsonb)) limit 3)
+  loop
     for e in select * from jsonb_each_text(b.wirkung) loop
       alt := (r->>e.key)::float8;
       r := r || jsonb_build_object(e.key, case
@@ -815,6 +835,7 @@ language sql stable
 as $$
   select jsonb_build_object('owned', (select jsonb_agg(0) from public.spiel_produzenten), 'ups', '[]'::jsonb, 'stempel', '[]'::jsonb,
     'stamm', 0, 'neu', 0, 'klicks', 0, 'klickSemmeln', 0, 'gold', 0, 'gefangen', 0,
+    'lose', 0, 'loseKosten', 0, 'booster', '{}'::jsonb, 'vorrat', '{}'::jsonb, 'ausgeruestet', '[]'::jsonb,
     'nacht', false, 'frueh', false, 'wochenende', false, 'buffs', '[]'::jsonb, 'rate', 0,
     'beginn', floor(extract(epoch from now()) * 1000), 'laufBeginn', floor(extract(epoch from now()) * 1000));
 $$;
@@ -956,6 +977,7 @@ declare
   wetten jsonb := '[]'::jsonb;
   n double precision; wert double precision; kw double precision; kosten double precision; dauer double precision;
   vi integer; k integer; plus bigint;
+  v_los_kosten double precision; v_frei double precision; v_roll double precision; v_bid text;
   kg double precision; fg double precision;
   v_beitrag double precision := 0;
   zz double precision;
@@ -1143,12 +1165,88 @@ begin
         select x.* into bz from public.spiel_baum x where x.id = op->>'id';
         if found and not (coalesce(st->'baum', '[]'::jsonb) ? bz.id)
            and coalesce((select bool_and(coalesce(st->'baum', '[]'::jsonb) ? e) from unnest(bz.eltern) e), true)
-           and coalesce((st->>'stamm')::float8, 0) - coalesce((select sum(x.kosten) from public.spiel_baum x where coalesce(st->'baum', '[]'::jsonb) ? x.id), 0) >= bz.kosten then
+           and coalesce((st->>'stamm')::float8, 0) - coalesce((select sum(x.kosten) from public.spiel_baum x where coalesce(st->'baum', '[]'::jsonb) ? x.id), 0) - coalesce((st->>'loseKosten')::float8, 0) >= bz.kosten then
           st := jsonb_set(st, '{baum}', coalesce(st->'baum', '[]'::jsonb) || to_jsonb(bz.id));
           r.version := r.version + 1;
           bw := public.ws_bw(st);
           select * into w from public.ws_werte(st, r.alle);
           perform public.ws_log(p_spieler, p_name, 'baum', 'Stammtisch: ' || bz.id, false);
+        else abgelehnt := abgelehnt || to_jsonb(idx); end if;
+      when 'rubbel' then
+        -- Rubbellos: kostet Stammkunden (steigt mit der Zahl der Lose). Frei = stamm minus Stammtisch minus bisher verloste.
+        v_los_kosten := floor(3 * power(1.12, coalesce((st->>'lose')::float8, 0)));
+        v_frei := coalesce((st->>'stamm')::float8, 0)
+                  - coalesce((select sum(x.kosten) from public.spiel_baum x where coalesce(st->'baum', '[]'::jsonb) ? x.id), 0)
+                  - coalesce((st->>'loseKosten')::float8, 0);
+        if v_frei >= v_los_kosten and v_los_kosten >= 1 then
+          st := jsonb_set(st, '{loseKosten}', to_jsonb(coalesce((st->>'loseKosten')::float8, 0) + v_los_kosten));
+          st := jsonb_set(st, '{lose}', to_jsonb(coalesce((st->>'lose')::float8, 0) + 1));
+          v_roll := random();
+          if v_roll < 0.50 then
+            wert := greatest(w.basis * (20 + random() * 100), r.bank * 0.03 + 50);
+            r.bank := r.bank + wert;
+            st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'semmeln', 'wert', wert));
+          elsif v_roll < 0.68 then
+            v_bid := (array['schub','turbo','rekord','klickrausch'])[1 + floor(random() * 4)::int];
+            st := jsonb_set(st, '{vorrat}', coalesce(st->'vorrat', '{}'::jsonb) || jsonb_build_object(v_bid, coalesce((st->'vorrat'->>v_bid)::int, 0) + 1));
+            st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'vorrat', 'id', v_bid));
+          elsif v_roll < 0.80 then
+            b := jsonb_build_object('art', 'prod', 'mal', 2, 'von', t1, 'bis', t1 + 90000, 'dauer', 90000);
+            st := jsonb_set(st, '{buffs}', coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(st->'buffs', '[]'::jsonb)) x where x->>'art' <> 'prod'), '[]'::jsonb) || b);
+            st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'buff', 'buffart', 'prod', 'mal', 2, 'sek', 90));
+          elsif v_roll < 0.88 then
+            b := jsonb_build_object('art', 'klick', 'mal', 5, 'von', t1, 'bis', t1 + 60000, 'dauer', 60000);
+            st := jsonb_set(st, '{buffs}', coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(st->'buffs', '[]'::jsonb)) x where x->>'art' <> 'klick'), '[]'::jsonb) || b);
+            st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'buff', 'buffart', 'klick', 'mal', 5, 'sek', 60));
+          elsif v_roll < 0.97 then
+            select id into v_bid from public.spiel_booster order by random() * selten limit 1;
+            if coalesce((st->'booster'->>v_bid)::int, 0) = 0 then
+              st := jsonb_set(st, '{booster}', coalesce(st->'booster', '{}'::jsonb) || jsonb_build_object(v_bid, 1));
+              st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'booster', 'id', v_bid));
+            else
+              wert := greatest(w.basis * 300, r.bank * 0.1 + 1000);
+              r.bank := r.bank + wert;
+              st := jsonb_set(st, '{booster}', coalesce(st->'booster', '{}'::jsonb) || jsonb_build_object(v_bid, coalesce((st->'booster'->>v_bid)::int, 0) + 1));
+              st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'booster_doppelt', 'id', v_bid, 'wert', wert));
+            end if;
+          else
+            wert := w.basis * 1800 + r.bank * 0.5 + 5000;
+            r.bank := r.bank + wert;
+            st := jsonb_set(st, '{losLetzte}', jsonb_build_object('art', 'jackpot', 'wert', wert));
+          end if;
+          r.version := r.version + 1;
+          bw := public.ws_bw(st);
+          select * into w from public.ws_werte(st, r.alle);
+          v_kaeufe := v_kaeufe + 1;
+        else abgelehnt := abgelehnt || to_jsonb(idx); end if;
+      when 'ausruesten' then
+        -- Ausrüstung setzen: nur eigene Booster, höchstens drei, keine Dopplungen
+        st := jsonb_set(st, '{ausgeruestet}', coalesce((
+          select jsonb_agg(v) from (
+            select distinct v from jsonb_array_elements_text(coalesce(op->'ids', '[]'::jsonb)) v
+            where exists (select 1 from public.spiel_booster y where y.id = v)
+              and coalesce((st->'booster'->>v)::int, 0) >= 1
+            limit 3
+          ) q), '[]'::jsonb));
+        r.version := r.version + 1;
+        bw := public.ws_bw(st);
+        select * into w from public.ws_werte(st, r.alle);
+      when 'vorratEin' then
+        -- einen Vorrats-Booster einsetzen: wird aufgebraucht und löst einen Buff aus
+        v_bid := op->>'id';
+        if v_bid in ('schub','turbo','rekord','klickrausch') and coalesce((st->'vorrat'->>v_bid)::int, 0) >= 1 then
+          st := jsonb_set(st, '{vorrat}', (st->'vorrat') || jsonb_build_object(v_bid, coalesce((st->'vorrat'->>v_bid)::int, 0) - 1));
+          b := case v_bid
+            when 'schub' then jsonb_build_object('art', 'prod', 'mal', 2, 'dauer', 120000)
+            when 'turbo' then jsonb_build_object('art', 'prod', 'mal', 3, 'dauer', 60000)
+            when 'rekord' then jsonb_build_object('art', 'prod', 'mal', 5, 'dauer', 30000)
+            when 'klickrausch' then jsonb_build_object('art', 'klick', 'mal', 5, 'dauer', 90000)
+          end;
+          b := b || jsonb_build_object('von', t1, 'bis', t1 + (b->>'dauer')::float8);
+          st := jsonb_set(st, '{buffs}', coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(st->'buffs', '[]'::jsonb)) x where x->>'art' <> b->>'art'), '[]'::jsonb) || b);
+          r.version := r.version + 1;
+          bw := public.ws_bw(st);
+          select * into w from public.ws_werte(st, r.alle);
         else abgelehnt := abgelehnt || to_jsonb(idx); end if;
       when 'zeit' then
         -- Spielzeit: höchstens so viel, wie seit der letzten Meldung dieses Geräts vergangen ist
@@ -1190,7 +1288,11 @@ begin
             'baum', coalesce((select jsonb_agg(a.id) from public.spiel_baum a where a.id in (select jsonb_array_elements_text(coalesce(b->'baum', '[]'::jsonb)))), '[]'::jsonb),
             'stamm', greatest(0, floor(coalesce((b->>'stamm')::float8, 0))), 'neu', greatest(0, floor(coalesce((b->>'neu')::float8, 0))),
             'klicks', greatest(0, coalesce((b->>'klicks')::float8, 0)), 'klickSemmeln', greatest(0, coalesce((b->>'klickSemmeln')::float8, 0)),
-            'gold', greatest(0, coalesce((b->>'gold')::float8, 0)), 'gefangen', greatest(0, coalesce((b->>'gefangen')::float8, 0)));
+            'gold', greatest(0, coalesce((b->>'gold')::float8, 0)), 'gefangen', greatest(0, coalesce((b->>'gefangen')::float8, 0)),
+            'lose', greatest(0, floor(coalesce((b->>'lose')::float8, 0))), 'loseKosten', greatest(0, coalesce((b->>'loseKosten')::float8, 0)),
+            'booster', coalesce((select jsonb_object_agg(y.id, greatest(0, floor(coalesce((b->'booster'->>y.id)::float8, 0)))) from public.spiel_booster y where (b->'booster') ? y.id), '{}'::jsonb),
+            'vorrat', coalesce((select jsonb_object_agg(c.k, greatest(0, floor(coalesce((b->'vorrat'->>c.k)::float8, 0)))) from (values ('schub'),('turbo'),('rekord'),('klickrausch')) as c(k) where (b->'vorrat') ? c.k), '{}'::jsonb),
+            'ausgeruestet', coalesce((select jsonb_agg(v) from (select distinct v from jsonb_array_elements_text(coalesce(b->'ausgeruestet', '[]'::jsonb)) v where exists (select 1 from public.spiel_booster y where y.id = v) limit 3) q), '[]'::jsonb));
           r.version := r.version + 1;
           bw := public.ws_bw(st);
           select * into w from public.ws_werte(st, r.alle);
@@ -1249,6 +1351,8 @@ begin
     'zahlen', jsonb_build_object('klicks', st->'klicks', 'klickSemmeln', st->'klickSemmeln', 'gold', st->'gold', 'gefangen', st->'gefangen', 'spielzeit', coalesce(st->'spielzeit', '0'::jsonb),
       'gesetzt', coalesce(st->'gesetzt', '0'::jsonb), 'gewonnen', coalesce(st->'gewonnen', '0'::jsonb)),
     'buffs', st->'buffs', 'regen', st->'regen', 'gold', gold, 'wetten', wetten, 'goldZeit', m.gold_zeit,
+    'lose', coalesce(st->'lose', '0'::jsonb), 'losLetzte', st->'losLetzte', 'booster', coalesce(st->'booster', '{}'::jsonb),
+    'vorrat', coalesce(st->'vorrat', '{}'::jsonb), 'ausgeruestet', coalesce(st->'ausgeruestet', '[]'::jsonb), 'loseKosten', coalesce(st->'loseKosten', '0'::jsonb),
     -- was ein Klick gerade wert ist, damit der Browser genauso rechnet
     'klick', (w.klick + w.anteil * w.basis * public.ws_buff(st, 'prod', t1)) * public.ws_buff(st, 'klick', t1),
     'stand', case when r.version <> coalesce(p_version, -1) or jsonb_array_length(abgelehnt) > 0 then st else null end,

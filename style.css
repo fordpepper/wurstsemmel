@@ -916,6 +916,31 @@ p { margin: 0; }
 .aktion-knopf.klein { height: 32px; width: 32px; padding: 0; font-size: 16px; }
 .online-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .online-kopf .karte-unter { margin: 0; }
+
+/* Rubbellos */
+.los { display: flex; justify-content: center; margin: 14px 0; }
+.los-feld { position: relative; width: 100%; max-width: 360px; min-height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 12px; cursor: pointer; overflow: hidden; background: radial-gradient(circle at 30% 30%, #ffe9a8, #e8b44a 60%, #c98a1e); box-shadow: inset 0 0 0 2px rgba(120, 70, 10, .35); }
+.los-feld.auf { background: radial-gradient(circle at 50% 30%, #fff6e0, #f3d79a); }
+.los-deckel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; font-weight: 700; color: #6a4410; background: repeating-linear-gradient(45deg, #c6c6c6, #c6c6c6 8px, #b1b1b1 8px, #b1b1b1 16px); }
+.los-feld.rubbelt .los-deckel { animation: rubbeln .5s ease; }
+@keyframes rubbeln { 50% { opacity: .45; } }
+.los-gewinn { padding: 18px; font-weight: 750; font-size: 18px; color: #4a2d08; }
+.los-gewinn.art-jackpot, .los-gewinn.art-booster { color: #8a5a00; }
+
+/* Inventar */
+.inv-zahl { font-weight: 600; color: var(--matt); font-size: 14px; }
+.inv-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 10px 0 4px; }
+.inv-karte { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px; text-align: left; border-radius: 10px; border: 1px solid var(--kante); background: var(--brett-hell); color: var(--tinte); }
+.inv-karte.leer { opacity: .5; }
+.inv-karte.hat { cursor: pointer; }
+.inv-karte.an { box-shadow: 0 0 0 2px var(--gebrannt); }
+.inv-karte.selten.hat { background: linear-gradient(135deg, #fff2cf, #ffe29a); }
+.inv-icon { width: 26px; height: 26px; color: var(--gebrannt); }
+.inv-icon svg { width: 100%; height: 100%; }
+.inv-karte b { font-size: 14.5px; }
+.inv-text { font-size: 12.5px; color: var(--matt); }
+.inv-status { font-size: 12px; font-weight: 650; color: var(--gebrannt); }
+.aktion-knopf.klein-breit { height: 30px; padding: 0 12px; font-size: 13px; margin-top: 2px; }
 .aktion-knopf.haupt:hover { background: #5d3517; }
 .aktion-knopf.gefahr { color: var(--rot); }
 .aktion-knopf.leise { background: none; box-shadow: none; color: var(--matt); padding: 0 4px; }

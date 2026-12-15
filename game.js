@@ -40,22 +40,31 @@ const STUFEN = [[1, 10], [5, 50], [25, 500], [50, 5e4], [100, 5e6], [150, 5e8], 
 const BAUM = window.BAUM, BAUM_AESTE = window.BAUM_AESTE;
 const BAUM_ID = Object.fromEntries(BAUM.map((b) => [b.id, b]));
 const BAUM_MAL = ['prod', 'klick', 'laenger', 'oefter', 'trinkgeld', 'regen', 'flappy', 'spaet'], BAUM_MAX = ['schnaps', 'rausch', 'start'];
-function baumWirkung(liste) {
-  const r = {};
-  for (const id of liste) {
-    const b = BAUM_ID[id];
-    if (!b) continue;
-    for (const [k, v] of Object.entries(b.wirkung)) {
-      if (BAUM_MAL.includes(k)) r[k] = (r[k] ?? 1) * v;
-      else if (BAUM_MAX.includes(k)) r[k] = Math.max(r[k] ?? 0, v);
-      else r[k] = (r[k] ?? 0) + v;
-    }
+const BOOSTER = window.BOOSTER || [], VORRAT = window.VORRAT || [];
+const BOOSTER_ID = Object.fromEntries(BOOSTER.map((b) => [b.id, b]));
+const VORRAT_ID = Object.fromEntries(VORRAT.map((b) => [b.id, b]));
+const BOOSTER_SLOTS = window.BOOSTER_SLOTS || 3;
+// Wirkungen zusammenfassen: mal-Schlüssel multiplizieren, max-Schlüssel das Höchste, sonst addieren
+function wirkungAgg(wirkungen, r = {}) {
+  for (const w of wirkungen) for (const [k, v] of Object.entries(w)) {
+    if (BAUM_MAL.includes(k)) r[k] = (r[k] ?? 1) * v;
+    else if (BAUM_MAX.includes(k)) r[k] = Math.max(r[k] ?? 0, v);
+    else r[k] = (r[k] ?? 0) + v;
   }
   return r;
 }
+function baumWirkung(liste) {
+  return wirkungAgg(liste.map((id) => BAUM_ID[id]).filter(Boolean).map((b) => b.wirkung));
+}
+// Stammtisch + ausgerüstete Booster, genau wie der Server in ws_bw rechnet
+function gesamtWirkung() {
+  const r = baumWirkung(S.baum);
+  const boost = (S.ausgeruestet || []).slice(0, BOOSTER_SLOTS).map((id) => BOOSTER_ID[id]).filter(Boolean).map((b) => b.wirkung);
+  return wirkungAgg(boost, r);
+}
 const bwert = (k, vorgabe) => (D.bw && k in D.bw ? D.bw[k] : vorgabe);
 const baumAusgegeben = (s = S) => s.baum.reduce((a, id) => a + (BAUM_ID[id] ? BAUM_ID[id].kosten : 0), 0);
-const baumFrei = () => Math.max(0, S.stamm - baumAusgegeben());
+const baumFrei = () => Math.max(0, S.stamm - baumAusgegeben() - (S.loseKosten || 0));
 const ROEMISCH = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
 
 const AKTIONEN = [];
@@ -301,6 +310,7 @@ const neuerStand = () => ({
   geraeusche: true, musik: true, menge: 1, flappy: 0, skin: 'extrawurst', belaege: ['extrawurst'],
   spielzeit: 0, zeitAlt: 0, konto: '', kontoGefragt: false,
   buffs: [],
+  lose: 0, loseKosten: 0, booster: {}, vorrat: {}, ausgeruestet: [], losLetzte: null,
   spieler: { id: neueId(), geheim: neuesGeheimnis(), name: zufallsName() },
   syncCode: neuerSyncCode(),
 });
@@ -320,6 +330,13 @@ function pruefen(o) {
   n.stempel = Array.isArray(n.stempel) ? [...new Set(n.stempel.filter((id) => STEMPEL_IDS.has(id)))] : [];
   n.baum = Array.isArray(n.baum) ? [...new Set(n.baum.filter((id) => BAUM_ID[id]))] : [];
   n.buffs = Array.isArray(n.buffs) ? n.buffs.filter((b) => b && b.bis > Date.now()) : [];
+  n.lose = zahl(o.lose); n.loseKosten = zahl(o.loseKosten);
+  const mapZahl = (m, gueltig) => (m && typeof m === 'object' && !Array.isArray(m))
+    ? Object.fromEntries(Object.entries(m).filter(([k]) => gueltig[k]).map(([k, v]) => [k, Math.max(0, Math.floor(zahl(v)))])) : {};
+  n.booster = mapZahl(o.booster, BOOSTER_ID);
+  n.vorrat = mapZahl(o.vorrat, VORRAT_ID);
+  n.ausgeruestet = Array.isArray(o.ausgeruestet) ? [...new Set(o.ausgeruestet.filter((id) => BOOSTER_ID[id] && n.booster[id] >= 1))].slice(0, BOOSTER_SLOTS) : [];
+  n.losLetzte = (o.losLetzte && typeof o.losLetzte === 'object') ? o.losLetzte : null;
   n.menge = [1, 10, 100, 0].includes(n.menge) ? n.menge : 1;
   n.belaege = Array.isArray(n.belaege) ? n.belaege.filter((b) => BELAG[b]) : [];
   if (!n.belaege.includes('extrawurst')) n.belaege.unshift('extrawurst');
@@ -403,7 +420,7 @@ function berechnen() {
     else if (a.art === 'alle') alle *= a.mal;
     else if (a.art === 'gold') { if (a.oefter) oefter *= a.oefter; if (a.laenger) laenger *= a.laenger; }
   }
-  const bw = baumWirkung(S.baum), b = (k, v) => (k in bw ? bw[k] : v);
+  const bw = gesamtWirkung(), b = (k, v) => (k in bw ? bw[k] : v);
   const bonus = (1 + (0.01 + b('stempel', 0)) * S.stempel.length) * (1 + (0.02 + b('stammwert', 0)) * S.stamm)
     * (1 + (0.01 + b('level', 0)) * (level(S.alle) - 1));
   alle *= bonus * b('prod', 1) * (1 + b('sortiment', 0) * S.owned.filter((n) => n > 0).length) * (1 + b('baumzahl', 0) * S.baum.length);
@@ -2306,7 +2323,7 @@ async function eintragLoeschen(z, knopf) {
 // Produktion, Preise, Klickwert und Gurkerl-Wirkung rechnet der Server selbst. Bis die Antwort da ist,
 // zeigt der Browser seine eigene Schätzung. So lässt sich der Punktestand nicht im Browser verändern.
 // Ein eigener Stand ist am Server einfach eine Gruppe mit einem Mitglied.
-const GRUPPEN_FELDER = ['owned', 'ups', 'baum', 'stempel', 'stamm', 'neu', 'klicks', 'klickSemmeln', 'gold', 'gefangen', 'nacht', 'frueh', 'wochenende', 'beginn', 'laufBeginn', 'spielzeit'];
+const GRUPPEN_FELDER = ['owned', 'ups', 'baum', 'stempel', 'stamm', 'neu', 'klicks', 'klickSemmeln', 'gold', 'gefangen', 'nacht', 'frueh', 'wochenende', 'beginn', 'laufBeginn', 'spielzeit', 'lose', 'loseKosten', 'booster', 'vorrat', 'ausgeruestet'];
 let lokal = !lbAktiv(), gesperrt = false;
 let abgleichLaeuft = false, zuletztAbgleich = 0;
 // Schummel-Schutz vom Admin ausgeschaltet: dann gilt für den eigenen Stand wieder, was der Browser rechnet
@@ -2458,6 +2475,13 @@ function standUebernehmen(d, gesendet) {
   const versatz = Date.now() - (d.jetzt || Date.now());
   uhrVersatz = versatz;
   S.buffs = (d.buffs || []).map((b) => ({ art: b.art, mal: b.mal, bis: b.bis + versatz, dauer: b.dauer, name: buffName(b.art, b.mal) }));
+  // Inventar rechnet der Server; der Browser übernimmt, was zurückkommt
+  if (typeof d.lose === 'number') S.lose = d.lose;
+  if (typeof d.loseKosten === 'number') S.loseKosten = d.loseKosten;
+  if (d.booster && typeof d.booster === 'object' && !Array.isArray(d.booster)) S.booster = d.booster;
+  if (d.vorrat && typeof d.vorrat === 'object' && !Array.isArray(d.vorrat)) S.vorrat = d.vorrat;
+  if (Array.isArray(d.ausgeruestet)) S.ausgeruestet = d.ausgeruestet;
+  S.losLetzte = (d.losLetzte && typeof d.losLetzte === 'object') ? d.losLetzte : S.losLetzte;
   zuletzt = Date.now();
   berechnen();
   const lokalJetzt = klickLokal();
@@ -3366,6 +3390,165 @@ $('#btn-stempel').addEventListener('click', () => { stempelkarteZeichnen(); $('#
 $('#btn-statistik').addEventListener('click', () => { statistikZeichnen(); $('#dlg-statistik').showModal(); });
 $('#btn-belag').addEventListener('click', () => { belaegePruefen(); $('#dlg-belag').showModal(); belaegeZeichnen(); spielerBelaegeLaden(); });
 $('#btn-beste').addEventListener('click', () => { $('#dlg-beste').showModal(); besteListe === 'flappy' ? flappyBesteLaden() : besteLaden(); });
+
+/* ---------- Rubbellos und Booster ---------- */
+const losKosten = () => Math.floor(3 * Math.pow(1.12, S.lose || 0));
+const losLeistbar = () => losKosten() >= 1 && baumFrei() >= losKosten();
+
+// selten gewichtet ziehen, genau wie der Server mit "order by random() * selten"
+function boosterZiehen() {
+  let best = null, bestWert = Infinity;
+  for (const b of BOOSTER) { const w = Math.random() * b.selten; if (w < bestWert) { bestWert = w; best = b.id; } }
+  return best;
+}
+// Nur wenn der Browser selbst rechnen darf (Schummel-Schutz aus oder offline): sonst würfelt der Server
+function rubbelLokal() {
+  S.loseKosten = (S.loseKosten || 0) + losKosten();
+  S.lose = (S.lose || 0) + 1;
+  const basis = D.basis || 0, bank = S.bank, r = Math.random();
+  let p;
+  if (r < 0.50) { const wert = Math.max(basis * (20 + Math.random() * 100), bank * 0.03 + 50); S.bank += wert; p = { art: 'semmeln', wert }; }
+  else if (r < 0.68) { const id = VORRAT[Math.floor(Math.random() * VORRAT.length)].id; S.vorrat[id] = (S.vorrat[id] || 0) + 1; p = { art: 'vorrat', id }; }
+  else if (r < 0.80) { buffDazu('prod', 2, 90000, 'Rubbel-Rausch'); p = { art: 'buff', buffart: 'prod', mal: 2, sek: 90 }; }
+  else if (r < 0.88) { buffDazu('klick', 5, 60000, 'Rubbel-Klickrausch'); p = { art: 'buff', buffart: 'klick', mal: 5, sek: 60 }; }
+  else if (r < 0.97) {
+    const id = boosterZiehen();
+    if (!(S.booster[id] >= 1)) { S.booster[id] = 1; p = { art: 'booster', id }; }
+    else { const wert = Math.max(basis * 300, bank * 0.1 + 1000); S.bank += wert; S.booster[id] = (S.booster[id] || 0) + 1; p = { art: 'booster_doppelt', id, wert }; }
+  } else { const wert = basis * 1800 + bank * 0.5 + 5000; S.bank += wert; p = { art: 'jackpot', wert }; }
+  S.losLetzte = p;
+  berechnen();
+  return p;
+}
+async function forceSync() {
+  for (let i = 0; i < 25 && abgleichLaeuft; i++) await new Promise((r) => setTimeout(r, 100));
+  await abgleich();
+}
+async function losZiehenAktion() {
+  if (!losLeistbar()) return null;
+  if (serverRechnet()) {
+    gOp({ t: 'rubbel' });
+    const vorher = S.lose || 0;
+    await forceSync();
+    return (S.lose || 0) > vorher ? S.losLetzte : null;
+  }
+  const p = rubbelLokal();
+  speichern();
+  return p;
+}
+function losText(p) {
+  if (!p) return '';
+  if (p.art === 'semmeln') return `+${kurz(p.wert)} Wurstsemmeln`;
+  if (p.art === 'jackpot') return `🎉 Jackpot! +${kurz(p.wert)} Wurstsemmeln`;
+  if (p.art === 'buff') return p.buffart === 'klick' ? `Klick ×${p.mal} für ${p.sek} s` : `Wurstsemmeln ×${p.mal} für ${p.sek} s`;
+  if (p.art === 'vorrat') return `Vorrat: ${VORRAT_ID[p.id] ? VORRAT_ID[p.id].name : p.id}`;
+  if (p.art === 'booster') return `Neuer Booster: ${BOOSTER_ID[p.id] ? BOOSTER_ID[p.id].name : p.id}`;
+  if (p.art === 'booster_doppelt') return `Schon im Besitz – dafür +${kurz(p.wert)} Wurstsemmeln`;
+  return '';
+}
+function rubbelResetKarte() {
+  $('#los-gewinn').hidden = true;
+  $('#los-deckel').hidden = false;
+  $('#los-feld').classList.remove('auf', 'rubbelt');
+}
+function rubbelZeichnen() {
+  const k = losKosten();
+  setText($('#los-stand'), `Ein Los kostet ${nf0.format(k)} Stammkunden. Frei: ${nf0.format(Math.floor(baumFrei()))}. Schon gezogen: ${nf0.format(S.lose || 0)}.`);
+  const btn = $('#btn-los-kaufen');
+  btn.disabled = losLaeuft || !losLeistbar();
+  btn.textContent = `Los kaufen (${nf0.format(k)} Stammkunden)`;
+}
+let losLaeuft = false;
+async function losKaufenReveal() {
+  if (losLaeuft || !losLeistbar()) { rubbelZeichnen(); return; }
+  losLaeuft = true;
+  const feld = $('#los-feld'), deckel = $('#los-deckel'), gewinn = $('#los-gewinn');
+  gewinn.hidden = true; deckel.hidden = false; feld.classList.remove('auf'); feld.classList.add('rubbelt');
+  rubbelZeichnen();
+  try {
+    const p = await losZiehenAktion();
+    feld.classList.remove('rubbelt');
+    if (!p) return;
+    deckel.hidden = true;
+    gewinn.hidden = false;
+    gewinn.textContent = losText(p);
+    gewinn.className = 'los-gewinn art-' + p.art;
+    feld.classList.add('auf');
+  } finally {
+    losLaeuft = false;
+    rubbelZeichnen();
+  }
+}
+function ausruestenToggle(id) {
+  if (!(S.booster[id] >= 1)) return;
+  const a = S.ausgeruestet || [];
+  let next;
+  if (a.includes(id)) next = a.filter((x) => x !== id);
+  else if (a.length >= BOOSTER_SLOTS) return;
+  else next = [...a, id];
+  S.ausgeruestet = next;
+  if (serverRechnet()) gOp({ t: 'ausruesten', ids: next });
+  berechnen();
+  speichern();
+  inventarZeichnen();
+  allesZeichnen();
+}
+function vorratEinsetzen(id) {
+  if (!(S.vorrat[id] >= 1)) return;
+  const v = VORRAT_ID[id];
+  if (!v) return;
+  S.vorrat[id] -= 1;
+  if (serverRechnet()) gOp({ t: 'vorratEin', id });
+  buffDazu(v.art, v.mal, v.sek * 1000, v.name);
+  speichern();
+  inventarZeichnen();
+}
+function inventarZeichnen() {
+  const samm = $('#inv-sammlung'), vorr = $('#inv-vorrat');
+  const haben = BOOSTER.filter((b) => (S.booster[b.id] || 0) >= 1).length;
+  setText($('#inv-sammlung-zahl'), `${haben}/${BOOSTER.length}`);
+  setText($('#inv-slots'), `Getragen: ${(S.ausgeruestet || []).length} von ${BOOSTER_SLOTS}. Antippen zum Tragen oder Ablegen.`);
+  samm.textContent = '';
+  for (const b of BOOSTER) {
+    const hat = (S.booster[b.id] || 0) >= 1, an = (S.ausgeruestet || []).includes(b.id), anz = S.booster[b.id] || 0;
+    const el = document.createElement(hat ? 'button' : 'div');
+    el.className = 'inv-karte' + (hat ? ' hat' : ' leer') + (an ? ' an' : '') + (b.selten >= 3 ? ' selten' : '');
+    el.innerHTML = `<span class="inv-icon">${iconSvg(b.icon)}</span><b></b><span class="inv-text"></span><span class="inv-status"></span>`;
+    el.querySelector('b').textContent = hat ? b.name : '???';
+    el.querySelector('.inv-text').textContent = hat ? b.text : 'Noch nicht gewonnen.';
+    el.querySelector('.inv-status').textContent = !hat ? '' : an ? 'getragen' : anz > 1 ? `×${anz}` : '';
+    if (hat) { el.type = 'button'; el.addEventListener('click', () => ausruestenToggle(b.id)); }
+    samm.append(el);
+  }
+  vorr.textContent = '';
+  for (const v of VORRAT) {
+    const anz = S.vorrat[v.id] || 0;
+    const el = document.createElement('div');
+    el.className = 'inv-karte vorrat' + (anz >= 1 ? ' hat' : ' leer');
+    el.innerHTML = `<span class="inv-icon">${iconSvg(v.icon)}</span><b></b><span class="inv-text"></span>`;
+    el.querySelector('b').textContent = `${v.name}${anz > 1 ? ' ×' + anz : ''}`;
+    el.querySelector('.inv-text').textContent = v.text;
+    if (anz >= 1) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'aktion-knopf klein-breit';
+      btn.textContent = 'Einsetzen';
+      btn.addEventListener('click', () => vorratEinsetzen(v.id));
+      el.append(btn);
+    } else {
+      const s = document.createElement('span');
+      s.className = 'inv-status';
+      s.textContent = 'keiner';
+      el.append(s);
+    }
+    vorr.append(el);
+  }
+}
+$('#btn-rubbel').addEventListener('click', () => { rubbelResetKarte(); rubbelZeichnen(); $('#dlg-rubbel').showModal(); });
+$('#btn-inventar').addEventListener('click', () => { inventarZeichnen(); $('#dlg-inventar').showModal(); });
+$('#btn-los-kaufen').addEventListener('click', () => losKaufenReveal());
+$('#los-feld').addEventListener('click', () => losKaufenReveal());
+$('#los-feld').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); losKaufenReveal(); } });
 
 // Bestenliste: Wurstsemmeln oder Flappy Wurstsemmel
 let besteListe = 'semmeln';
