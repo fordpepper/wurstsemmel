@@ -955,7 +955,7 @@ declare
   gold jsonb := '[]'::jsonb;
   wetten jsonb := '[]'::jsonb;
   n double precision; wert double precision; kw double precision; kosten double precision; dauer double precision;
-  vi integer; k integer; plus integer;
+  vi integer; k integer; plus bigint;
   kg double precision; fg double precision;
   v_beitrag double precision := 0;
   zz double precision;
@@ -1165,10 +1165,10 @@ begin
         if (op->>'frueh')::boolean then st := jsonb_set(st, '{frueh}', 'true'); end if;
         if (op->>'wochenende')::boolean then st := jsonb_set(st, '{wochenende}', 'true'); end if;
       when 'neu' then
-        plus := floor(cbrt(r.alle / 1e9) * (1 + public.ws_bwert(bw, 'neustamm', 0)))::int - coalesce((st->>'stamm')::int, 0);
+        plus := floor(cbrt(r.alle / 1e9) * (1 + public.ws_bwert(bw, 'neustamm', 0)))::bigint - coalesce((st->>'stamm')::float8, 0)::bigint;
         if plus >= 1 then
           r.bank := 0; r.lauf := 0;
-          st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::int, 0) + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
+          st := st || jsonb_build_object('stamm', coalesce((st->>'stamm')::float8, 0)::bigint + plus, 'neu', coalesce((st->>'neu')::int, 0) + 1,
             'owned', (select jsonb_agg(case when x.i < 5 then public.ws_bwert(bw, 'start', 0) else 0 end order by x.i) from public.spiel_produzenten x),
             'ups', '[]'::jsonb, 'buffs', '[]'::jsonb, 'laufBeginn', t1);
           -- ohne die Gurkerl-Verbesserungen kommen Gurkerl seltener; das schon geplante darf trotzdem kommen
