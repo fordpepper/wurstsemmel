@@ -1397,11 +1397,14 @@ create or replace view public.bestenliste_oeffentlich as
                  order by k.von_admin, k.text, k.id) k) end as marken,
          coalesce((s.stand->>'neu')::integer, 0) as neu
   from public.staende s
-  where s.alle >= 100;
+  where s.alle >= 100
+    and not exists (select 1 from public.staende_mitglieder x join public.gesperrt g on g.spieler = x.spieler where x.stand = s.id);
 revoke all on public.bestenliste_oeffentlich from anon, authenticated;
 grant select on public.bestenliste_oeffentlich to anon, authenticated;
 
--- Löschen sperrt auch: sonst legt der Browser des Gelöschten den Eintrag gleich wieder an
+-- Löschen sperrt: der Stand bleibt erhalten (aus der Bestenliste gefiltert), damit der Admin
+-- ihn unter "Gesperrte" noch bearbeiten und die Person entsperren kann. Gesperrte können keinen
+-- neuen Stand anlegen (siehe stand_anlegen), also legt der Browser nichts neu an.
 create or replace function public.admin_loeschen(p_id uuid, p_geheim text, p_ziel uuid)
 returns void
 language plpgsql
@@ -1414,7 +1417,6 @@ begin
     select x.spieler from public.staende_mitglieder x where x.stand = p_ziel and x.spieler <> p_id
     union select p_ziel where p_ziel <> p_id and exists (select 1 from public.bestenliste where id = p_ziel)
     on conflict do nothing;
-  delete from public.staende where id = p_ziel;
   delete from public.bestenliste where id = p_ziel and id <> p_id;
 end;
 $$;
@@ -1884,6 +1886,64 @@ $$;
 revoke all on function public.admin_gesperrte(uuid, text, uuid, boolean) from public;
 grant execute on function public.admin_gesperrte(uuid, text, uuid, boolean) to anon, authenticated;
 
+-- Admin: den (Einzel-)Stand einer Person bearbeiten. Stammkunden, Wurstsemmeln (zählt fürs Level)
+-- und die Verbesserungen setzen. Alle Bearbeitungs-Parameter null = nur lesen (zum Vorbelegen).
+-- p_ups / p_baum: 'alle' schaltet alles frei, 'keine' entfernt alles, null lässt es, wie es ist.
+create or replace function public.admin_bearbeiten(p_id uuid, p_geheim text, p_ziel uuid,
+  p_stamm double precision, p_alle double precision, p_ups text, p_baum text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  sid uuid;
+  st jsonb;
+  v_alle double precision;
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  select s.id, s.stand, s.alle into sid, st, v_alle
+    from public.staende s join public.staende_mitglieder x on x.stand = s.id
+    where s.allein and x.spieler = p_ziel
+    order by s.alle desc limit 1
+    for update;
+  if sid is null then return jsonb_build_object('fehler', 'weg'); end if;
+
+  if p_stamm is not null and p_stamm <> 'NaN'::float8 and p_stamm <> 'Infinity'::float8 and p_stamm <> '-Infinity'::float8 then
+    st := jsonb_set(st, '{stamm}', to_jsonb(greatest(0, least(1e18, p_stamm))));
+  end if;
+  if p_ups = 'alle' then
+    st := jsonb_set(st, '{ups}', coalesce((select jsonb_agg(a.id) from public.spiel_aktionen a), '[]'::jsonb));
+  elsif p_ups = 'keine' then
+    st := jsonb_set(st, '{ups}', '[]'::jsonb);
+  end if;
+  if p_baum = 'alle' then
+    st := jsonb_set(st, '{baum}', coalesce((select jsonb_agg(b.id) from public.spiel_baum b), '[]'::jsonb));
+  elsif p_baum = 'keine' then
+    st := jsonb_set(st, '{baum}', '[]'::jsonb);
+  end if;
+
+  if p_alle is not null and p_alle <> 'NaN'::float8 and p_alle <> 'Infinity'::float8 and p_alle <> '-Infinity'::float8 then
+    v_alle := greatest(0, least(1e60, p_alle));
+    update public.staende set stand = st, bank = v_alle, lauf = v_alle, alle = v_alle, version = version + 1, zeit = now() where id = sid;
+  else
+    update public.staende set stand = st, version = version + 1, zeit = now() where id = sid;
+  end if;
+
+  select stand, alle into st, v_alle from public.staende where id = sid;
+  return jsonb_build_object(
+    'stamm', coalesce((st->>'stamm')::float8, 0),
+    'alle', v_alle,
+    'level', public.ws_level(v_alle),
+    'ups', jsonb_array_length(coalesce(st->'ups', '[]'::jsonb)),
+    'baum', jsonb_array_length(coalesce(st->'baum', '[]'::jsonb)),
+    'ups_max', (select count(*) from public.spiel_aktionen),
+    'baum_max', (select count(*) from public.spiel_baum));
+end;
+$$;
+revoke all on function public.admin_bearbeiten(uuid, text, uuid, double precision, double precision, text, text) from public;
+grant execute on function public.admin_bearbeiten(uuid, text, uuid, double precision, double precision, text, text) to anon, authenticated;
+
 -- Admin: wer gerade spielt. Mitglieder, die in den letzten 40 Sekunden gemeldet haben, gelten als online.
 create or replace function public.admin_online(p_id uuid, p_geheim text)
 returns jsonb
@@ -2066,8 +2126,8 @@ begin
     perform public.ws_log(p_geprueft, (select name from public.protokoll_stunden where spieler = p_geprueft order by stunde desc limit 1), 'geprueft', 'Vom Admin geprüft', false);
   end if;
   if p_sperren is not null and p_sperren <> p_id then
+    -- Stand bleibt erhalten (nur aus der Bestenliste gefiltert), zum Bearbeiten unter "Gesperrte"
     insert into public.gesperrt (spieler) values (p_sperren) on conflict do nothing;
-    delete from public.staende g where g.allein and g.id in (select x.stand from public.staende_mitglieder x where x.spieler = p_sperren);
     perform public.ws_log(p_sperren, (select name from public.protokoll_stunden where spieler = p_sperren order by stunde desc limit 1), 'gesperrt', 'Vom Admin gesperrt', false);
   end if;
   if p_spieler is not null then

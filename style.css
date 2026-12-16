@@ -947,7 +947,7 @@ p { margin: 0; }
 .aktion-knopf.leise:hover { color: var(--tinte); background: none; }
 .aktion-knopf.gefahr.scharf { color: #fff; background: #b3312a; box-shadow: none; }
 .feld-label { display: block; margin-top: 16px; font-weight: 650; font-size: 14px; }
-input, textarea {
+input, textarea, select {
   display: block;
   width: 100%;
   margin-top: 6px;

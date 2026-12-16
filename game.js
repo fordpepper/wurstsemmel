@@ -2154,10 +2154,11 @@ async function gesperrteZeigen(entsperren = null, alle = false) {
     if (!liste.length) { ol.innerHTML = '<li class="leer-f">Niemand ist gesperrt.</li>'; return; }
     for (const g of liste) {
       const li = document.createElement('li');
-      li.innerHTML = '<div class="f-kopf"><b></b><time></time></div><button type="button" class="loeschen">Entsperren</button>';
+      li.innerHTML = '<div class="f-kopf"><b></b><time></time></div><div class="reihe"><button type="button" class="loeschen bearbeiten">Bearbeiten</button><button type="button" class="loeschen">Entsperren</button></div>';
       li.querySelector('b').textContent = g.name;
       li.querySelector('time').textContent = 'gesperrt am ' + new Date(g.seit).toLocaleDateString('de-AT');
-      li.querySelector('button').addEventListener('click', () => gesperrteZeigen(g.spieler));
+      li.querySelector('.bearbeiten').addEventListener('click', () => bearbeitenDialog(g));
+      li.querySelectorAll('button')[1].addEventListener('click', () => gesperrteZeigen(g.spieler));
       ol.append(li);
     }
     if (liste.length > 1) {
@@ -2169,6 +2170,49 @@ async function gesperrteZeigen(entsperren = null, alle = false) {
   } catch (e) { ol.innerHTML = '<li class="leer-f">Geht gerade nicht. Versuch es gleich noch einmal.</li>'; }
 }
 $('#btn-gesperrte').addEventListener('click', () => gesperrteZeigen());
+
+// Admin: den Stand einer (gesperrten) Person bearbeiten: Stammkunden, Wurstsemmeln, Verbesserungen
+let bearbeitenZiel = null;
+const wertFuellen = (v) => (!isFinite(v) || v <= 0 ? '' : v < 1e15 ? String(Math.round(v)) : v.toExponential(2).replace('+', ''));
+function bearbeitenLevelZeigen() {
+  const g = mengeLesen($('#feld-geld').value);
+  $('#bearbeiten-level').textContent = $('#feld-geld').value.trim() && isFinite(g)
+    ? `Daraus wird Level ${nf0.format(level(Math.max(0, g)))}.` : '';
+}
+async function bearbeitenDialog(z) {
+  bearbeitenZiel = z;
+  $('#bearbeiten-wer').textContent = z.name;
+  $('#bearbeiten-jetzt').textContent = 'Wird geladen …';
+  $('#feld-stamm').value = '';
+  $('#feld-geld').value = '';
+  $('#wahl-ups').value = '';
+  $('#wahl-baum').value = '';
+  $('#bearbeiten-level').textContent = '';
+  $('#bearbeiten-meldung').textContent = '';
+  $('#dlg-bearbeiten').showModal();
+  try {
+    const r = await rpc('admin_bearbeiten', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_ziel: z.spieler, p_stamm: null, p_alle: null, p_ups: null, p_baum: null }).then(antwort);
+    if (r && r.fehler) { $('#bearbeiten-jetzt').textContent = 'Kein Stand mehr da (vor dieser Änderung gelöscht).'; return; }
+    $('#bearbeiten-jetzt').textContent = `Jetzt: ${zahl(r.stamm)} Stammkunden, ${zahl(r.alle)} Semmeln, Level ${nf0.format(r.level)}, ${r.ups}/${r.ups_max} Verbesserungen, ${r.baum}/${r.baum_max} Stammtisch.`;
+    $('#feld-stamm').value = wertFuellen(r.stamm);
+    $('#feld-geld').value = wertFuellen(r.alle);
+    bearbeitenLevelZeigen();
+  } catch (e) { $('#bearbeiten-jetzt').textContent = 'Konnte den Stand nicht laden.'; }
+}
+async function bearbeitenSenden() {
+  const s = mengeLesen($('#feld-stamm').value), g = mengeLesen($('#feld-geld').value);
+  const ups = $('#wahl-ups').value || null, baum = $('#wahl-baum').value || null;
+  try {
+    const r = await rpc('admin_bearbeiten', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_ziel: bearbeitenZiel.spieler,
+      p_stamm: isFinite(s) ? s : null, p_alle: isFinite(g) ? g : null, p_ups: ups, p_baum: baum }).then(antwort);
+    if (r && r.fehler) { $('#bearbeiten-meldung').textContent = 'Diesen Stand gibt es nicht mehr.'; return; }
+    $('#dlg-bearbeiten').close();
+    meldung(`<b>Gespeichert bei ${esc(bearbeitenZiel.name)}:</b> ${zahl(r.stamm)} Stammkunden, ${zahl(r.alle)} Semmeln, Level ${nf0.format(r.level)}. Wirkt beim nächsten Abgleich.`);
+    Ton.stempel();
+  } catch (e) { $('#bearbeiten-meldung').textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
+}
+$('#feld-geld').addEventListener('input', bearbeitenLevelZeigen);
+$('#form-bearbeiten').addEventListener('submit', (e) => { e.preventDefault(); bearbeitenSenden(); });
 
 // Admin: wer gerade spielt. Online = in den letzten 40 Sekunden gemeldet.
 async function onlineZeigen() {

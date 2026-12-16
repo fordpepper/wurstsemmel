@@ -427,6 +427,37 @@
   </form>
 </dialog>
 
+<dialog class="karte" id="dlg-bearbeiten" aria-labelledby="bearbeiten-titel">
+  <form method="dialog" id="form-bearbeiten">
+    <div class="karte-kopf">
+      <h2 id="bearbeiten-titel">Stand bearbeiten</h2>
+      <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+    </div>
+    <p class="karte-hinweis">Für <b id="bearbeiten-wer"></b>. <span id="bearbeiten-jetzt"></span></p>
+    <label class="feld-label" for="feld-stamm">Stammkunden</label>
+    <input id="feld-stamm" inputmode="text" autocomplete="off" placeholder="z. B. 1 Mio">
+    <label class="feld-label" for="feld-geld">Wurstsemmeln (zählt fürs Level)</label>
+    <input id="feld-geld" inputmode="text" autocomplete="off" placeholder="z. B. 1 Mrd oder 1e30">
+    <p class="karte-klein" id="bearbeiten-level" role="status"></p>
+    <label class="feld-label" for="wahl-ups">Belag-Verbesserungen</label>
+    <select id="wahl-ups">
+      <option value="">unverändert</option>
+      <option value="alle">alle freischalten</option>
+      <option value="keine">alle entfernen</option>
+    </select>
+    <label class="feld-label" for="wahl-baum">Stammtisch</label>
+    <select id="wahl-baum">
+      <option value="">unverändert</option>
+      <option value="alle">alle freischalten</option>
+      <option value="keine">alle entfernen</option>
+    </select>
+    <p class="karte-klein" id="bearbeiten-meldung" role="status"></p>
+    <div class="reihe">
+      <button type="submit" class="aktion-knopf haupt">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="karte" id="dlg-optionen" aria-labelledby="optionen-titel">
   <div class="karte-kopf">
     <h2 id="optionen-titel">Optionen</h2>
