@@ -1005,6 +1005,33 @@ document.querySelectorAll('#schenken-schnell button').forEach((b) => b.addEventL
   $('#feld-schenken').focus();
 }));
 
+// Admin: einer Person einen 777×-Boost auf Produktion und Klick für eine Weile geben
+let boostZiel = null;
+function boostDialog(z) {
+  boostZiel = z;
+  $('#boost-wer').textContent = z.name;
+  $('#feld-boost').value = '';
+  $('#boost-meldung').textContent = '';
+  $('#dlg-boost').showModal();
+  $('#feld-boost').focus();
+}
+async function boostSenden() {
+  const sek = Math.floor(Number(($('#feld-boost').value || '').replace(',', '.')));
+  if (!isFinite(sek) || sek <= 0) { $('#boost-meldung').textContent = 'Gib eine Dauer in Sekunden ein, zum Beispiel 60.'; return; }
+  try {
+    const r = await rpc('admin_boost', { p_id: S.spieler.id, p_geheim: S.spieler.geheim, p_ziel: boostZiel.id, p_sekunden: sek }).then(antwort);
+    if (r && r.fehler) { $('#boost-meldung').textContent = r.fehler === 'weg' ? 'Diesen Stand gibt es nicht mehr.' : 'Diese Dauer geht nicht.'; return; }
+    $('#dlg-boost').close();
+    meldung(`<b>777×-Boost für ${esc(boostZiel.name)}:</b> ${nf0.format(r.sek)} Sekunden. Erscheint beim nächsten Abgleich.`);
+    Ton.stempel();
+  } catch (e) { $('#boost-meldung').textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
+}
+$('#form-boost').addEventListener('submit', (e) => { e.preventDefault(); boostSenden(); });
+document.querySelectorAll('#boost-schnell button').forEach((b) => b.addEventListener('click', () => {
+  $('#feld-boost').value = b.dataset.sek;
+  $('#feld-boost').focus();
+}));
+
 let flappyLaedt = false;
 function flappyOeffnen() {
   if (!aktiv || flappyLaedt) return;
@@ -1932,6 +1959,12 @@ async function besteLaden() {
           sem.textContent = 'Semmeln';
           sem.addEventListener('click', () => schenkenDialog(z));
           td.append(sem);
+          const bo = document.createElement('button');
+          bo.type = 'button';
+          bo.className = 'loeschen schild';
+          bo.textContent = 'Boost';
+          bo.addEventListener('click', () => boostDialog(z));
+          td.append(bo);
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'loeschen';
@@ -2042,23 +2075,6 @@ neuKnopf.addEventListener('click', async () => {
   try {
     await rpc('admin_neuladen', { p_id: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
     adminMeldung.textContent = 'Erledigt. Alle offenen Spiele laden in den nächsten Sekunden neu, auch dieses.';
-    zuletztAbgleich = 0;
-  } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
-});
-
-const zeitKnopf = $('#btn-zeit-777');
-zeitKnopf.addEventListener('click', async () => {
-  if (!zeitKnopf.classList.contains('scharf')) {
-    zeitKnopf.classList.add('scharf', 'gefahr');
-    zeitKnopf.textContent = 'Wirklich bei allen auf 777 setzen?';
-    setTimeout(() => { zeitKnopf.classList.remove('scharf', 'gefahr'); zeitKnopf.textContent = 'Allen 777 Sek. Spielzeit geben'; }, 4000);
-    return;
-  }
-  zeitKnopf.classList.remove('scharf', 'gefahr');
-  zeitKnopf.textContent = 'Allen 777 Sek. Spielzeit geben';
-  try {
-    const n = await rpc('admin_zeit_777', { p_id: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
-    adminMeldung.textContent = `Erledigt. ${nf0.format(n)} Stände stehen jetzt auf 777 Sekunden.`;
     zuletztAbgleich = 0;
   } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
 });

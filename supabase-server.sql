@@ -1628,26 +1628,46 @@ begin
 end;
 $$;
 
--- Admin: allen Ständen die Spielzeit auf 777 Sekunden setzen (kleiner Spaß)
-create or replace function public.admin_zeit_777(p_id uuid, p_geheim text)
-returns integer
+-- Admin: einer Person einen 777×-Boost auf Produktion und Klick für p_sekunden Sekunden geben.
+-- Schreibt zwei Buffs (prod und klick) in den Stand; der Server rechnet sie wie jeden anderen Buff.
+create or replace function public.admin_boost(p_id uuid, p_geheim text, p_ziel uuid, p_sekunden double precision)
+returns jsonb
 language plpgsql
 security definer
 set search_path = public, extensions
 as $$
 declare
-  n integer;
+  st    jsonb;
+  t1    double precision := floor(extract(epoch from now()) * 1000);
+  dauer double precision;
+  bis   double precision;
 begin
   if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
-  -- version hochzählen: beim nächsten Abgleich holt sich jeder Stand den neuen Wert (siehe stand_tun)
-  update public.staende set stand = jsonb_set(stand, '{spielzeit}', '777'::jsonb), version = version + 1, zeit = now();
-  get diagnostics n = row_count;
-  return n;
+  -- NaN ist in Postgres größer als alles, darum ausdrücklich prüfen
+  if p_sekunden is null or p_sekunden = 'NaN'::float8 or p_sekunden <= 0 then
+    return jsonb_build_object('fehler', 'ungueltig');
+  end if;
+  dauer := least(86400, p_sekunden) * 1000;  -- höchstens 24 Stunden
+  bis := t1 + dauer;
+  select stand into st from public.staende where id = p_ziel for update;
+  if not found then return jsonb_build_object('fehler', 'weg'); end if;
+  -- bestehende prod/klick-Buffs ersetzen, dann die beiden 777er anhängen
+  st := jsonb_set(st, '{buffs}',
+    coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(st->'buffs', '[]'::jsonb)) x
+              where x->>'art' not in ('prod', 'klick')), '[]'::jsonb)
+    || jsonb_build_array(
+         jsonb_build_object('art', 'prod',  'mal', 777, 'von', t1, 'bis', bis, 'dauer', dauer),
+         jsonb_build_object('art', 'klick', 'mal', 777, 'von', t1, 'bis', bis, 'dauer', dauer)));
+  update public.staende set stand = st, version = version + 1, zeit = now() where id = p_ziel;
+  insert into public.protokoll (spieler, name, art, text)
+    select x.spieler, x.name, 'geschenk', 'Admin-Boost 777× für ' || round(dauer / 1000)::text || ' Sekunden'
+    from public.staende_mitglieder x where x.stand = p_ziel;
+  return jsonb_build_object('bis', bis, 'sek', round(dauer / 1000));
 end;
 $$;
 
-revoke all on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text), public.admin_zeit_777(uuid, text) from public;
-grant execute on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text), public.admin_zeit_777(uuid, text) to anon, authenticated;
+revoke all on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text), public.admin_boost(uuid, text, uuid, double precision) from public;
+grant execute on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text), public.admin_boost(uuid, text, uuid, double precision) to anon, authenticated;
 
 /* ---------- Konten: mit Benutzername und Passwort auf jedem Gerät weiterspielen ---------- */
 -- Das Passwort wird nur als bcrypt-Hash gespeichert. Nach 8 falschen Versuchen in 10 Minuten ist das Konto kurz zu.

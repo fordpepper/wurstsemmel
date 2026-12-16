@@ -309,10 +309,6 @@
     </div>
     <p class="karte-klein">Lädt bei allen, die gerade spielen, die Seite neu, zum Beispiel nach einem Update. Dauert bis zu anderthalb Minuten.</p>
     <div class="reihe">
-      <button type="button" class="aktion-knopf" id="btn-zeit-777">Allen 777 Sek. Spielzeit geben</button>
-    </div>
-    <p class="karte-klein">Setzt bei jedem Stand die gespielte Zeit auf 777 Sekunden (gut 12 Minuten). Übernommen wird es beim nächsten Abgleich.</p>
-    <div class="reihe">
       <button type="button" class="aktion-knopf" id="btn-protokoll">Protokoll</button>
     </div>
     <p class="karte-klein">Was jede Person in den letzten 30 Tagen gemacht hat. Wer auffällt, steht oben.</p>
@@ -324,7 +320,7 @@
       <button type="button" class="aktion-knopf" id="btn-gesperrte">Gesperrte anzeigen</button>
     </div>
     <ol class="feedback-liste" id="gesperrte-liste" hidden></ol>
-    <p class="karte-klein">Wurstsemmeln verschenken, Schilder vergeben und Spieler löschen geht direkt über die Bestenliste bei jeder Person.</p>
+    <p class="karte-klein">Wurstsemmeln verschenken, einen 777×-Boost geben, Schilder vergeben und Spieler löschen geht direkt über die Bestenliste bei jeder Person.</p>
   </div>
 </dialog>
 
@@ -405,6 +401,28 @@
     <p class="karte-klein" id="schenken-meldung" role="status"></p>
     <div class="reihe">
       <button type="submit" class="aktion-knopf haupt">Schenken</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="karte" id="dlg-boost" aria-labelledby="boost-titel">
+  <form method="dialog" id="form-boost">
+    <div class="karte-kopf">
+      <h2 id="boost-titel">777×-Boost geben</h2>
+      <button type="button" class="zu" data-zu aria-label="Schließen">×</button>
+    </div>
+    <p class="karte-hinweis">Für <b id="boost-wer"></b>. Produktion und Klick ×777.</p>
+    <label class="feld-label" for="feld-boost">Wie lange (Sekunden)</label>
+    <input id="feld-boost" inputmode="numeric" autocomplete="off" placeholder="z. B. 60">
+    <div class="reihe schenken-schnell" id="boost-schnell">
+      <button type="button" data-sek="30">30 s</button>
+      <button type="button" data-sek="60">1 Min.</button>
+      <button type="button" data-sek="300">5 Min.</button>
+      <button type="button" data-sek="777">777 s</button>
+    </div>
+    <p class="karte-klein" id="boost-meldung" role="status"></p>
+    <div class="reihe">
+      <button type="submit" class="aktion-knopf haupt">Boost geben</button>
     </div>
   </form>
 </dialog>
