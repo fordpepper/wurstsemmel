@@ -2046,6 +2046,23 @@ neuKnopf.addEventListener('click', async () => {
   } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
 });
 
+const zeitKnopf = $('#btn-zeit-777');
+zeitKnopf.addEventListener('click', async () => {
+  if (!zeitKnopf.classList.contains('scharf')) {
+    zeitKnopf.classList.add('scharf', 'gefahr');
+    zeitKnopf.textContent = 'Wirklich bei allen auf 777 setzen?';
+    setTimeout(() => { zeitKnopf.classList.remove('scharf', 'gefahr'); zeitKnopf.textContent = 'Allen 777 Sek. Spielzeit geben'; }, 4000);
+    return;
+  }
+  zeitKnopf.classList.remove('scharf', 'gefahr');
+  zeitKnopf.textContent = 'Allen 777 Sek. Spielzeit geben';
+  try {
+    const n = await rpc('admin_zeit_777', { p_id: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
+    adminMeldung.textContent = `Erledigt. ${nf0.format(n)} Stände stehen jetzt auf 777 Sekunden.`;
+    zuletztAbgleich = 0;
+  } catch (e) { adminMeldung.textContent = 'Hat nicht geklappt. Prüf die Internetverbindung.'; }
+});
+
 // Feedback: aus dem Spiel an die Datenbank; Admins lesen es unter Verwalten
 const feedbackMeldung = $('#feedback-meldung');
 $('#btn-feedback').addEventListener('click', () => {

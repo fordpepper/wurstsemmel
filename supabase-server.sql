@@ -1628,8 +1628,26 @@ begin
 end;
 $$;
 
-revoke all on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) from public;
-grant execute on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text) to anon, authenticated;
+-- Admin: allen Ständen die Spielzeit auf 777 Sekunden setzen (kleiner Spaß)
+create or replace function public.admin_zeit_777(p_id uuid, p_geheim text)
+returns integer
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  n integer;
+begin
+  if not public.ist_admin(p_id, p_geheim) then raise exception 'Kein Admin'; end if;
+  -- version hochzählen: beim nächsten Abgleich holt sich jeder Stand den neuen Wert (siehe stand_tun)
+  update public.staende set stand = jsonb_set(stand, '{spielzeit}', '777'::jsonb), version = version + 1, zeit = now();
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+revoke all on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text), public.admin_zeit_777(uuid, text) from public;
+grant execute on function public.marken_eigene(uuid, text, text, bigint), public.admin_marke(uuid, text, uuid, bigint, text, text), public.admin_neuladen(uuid, text), public.admin_zeit_777(uuid, text) to anon, authenticated;
 
 /* ---------- Konten: mit Benutzername und Passwort auf jedem Gerät weiterspielen ---------- */
 -- Das Passwort wird nur als bcrypt-Hash gespeichert. Nach 8 falschen Versuchen in 10 Minuten ist das Konto kurz zu.
