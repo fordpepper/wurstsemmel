@@ -922,14 +922,14 @@ async function flappyMelden(punkte) {
 let zurueckToast = null;
 function zurueckAnbieten() {
   if (zurueckToast && zurueckToast.isConnected) return;
-  zurueckToast = meldung('<b>Ein Geschenk vom Admin.</b> Magst du ihm auch ein 777×-Gurkerl schenken?<button type="button" class="toast-knopf">Zurückschenken</button>', 'gold-toast mit-knopf', 30000);
-  const k = zurueckToast.querySelector('button');
+  zurueckToast = meldung('<b>Ein Geschenk vom Admin.</b> Magst du ihm auch ein 777×-Gurkerl schenken?<button type="button" class="toast-knopf">Zurückschenken</button>', 'gold-toast mit-knopf', 12000);
+  const k = zurueckToast.querySelector('.toast-knopf');
   k.addEventListener('click', async () => {
     k.disabled = true;
     try {
       const r = await rpc('geschenk_zurueck', { p_spieler: S.spieler.id, p_geheim: S.spieler.geheim }).then(antwort);
       k.textContent = r === 'ok' ? 'Geschenkt, danke!' : 'Geht gerade nicht';
-      if (r === 'ok') Ton.stempel();
+      if (r === 'ok') { Ton.stempel(); setTimeout(() => toastWeg(zurueckToast), 1800); }
     } catch (e) { k.textContent = 'Geht gerade nicht'; }
   });
 }
@@ -1772,13 +1772,24 @@ stammtischEl.addEventListener('click', () => {
 
 /* ================= Meldungen ================= */
 
+function toastWeg(d) { d.classList.add('raus'); setTimeout(() => d.remove(), 450); }
 function meldung(html, klasse = '', dauer = 5000) {
   const d = document.createElement('div');
   d.className = 'toast ' + klasse;
   d.innerHTML = html;
+  // anklickbare Toasts (mit-knopf) bekommen ein × zum Wegklicken
+  if (d.classList.contains('mit-knopf')) {
+    const zu = document.createElement('button');
+    zu.type = 'button';
+    zu.className = 'toast-zu';
+    zu.setAttribute('aria-label', 'Schließen');
+    zu.textContent = '×';
+    zu.addEventListener('click', () => toastWeg(d));
+    d.append(zu);
+  }
   el.toasts.append(d);
   while (el.toasts.childElementCount > 3) el.toasts.firstChild.remove();
-  setTimeout(() => { d.classList.add('raus'); setTimeout(() => d.remove(), 450); }, dauer);
+  setTimeout(() => toastWeg(d), dauer);
   return d;
 }
 

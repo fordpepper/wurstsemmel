@@ -1249,7 +1249,9 @@ textarea { margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; resize: ver
   .knoten svg { width: 19px; height: 19px; }
   .baum-astname { font-size: 10.5px; }
 }
-.toast.mit-knopf { pointer-events: auto; }
+.toast.mit-knopf { pointer-events: auto; position: relative; padding-right: 34px; }
+.toast .toast-zu { position: absolute; top: 3px; right: 4px; width: 28px; height: 28px; display: grid; place-items: center; font-size: 20px; line-height: 1; color: #fbf1e2; background: transparent; border: 0; border-radius: 6px; cursor: pointer; opacity: .7; }
+.toast .toast-zu:hover { opacity: 1; }
 .toast .toast-knopf { display: block; margin-top: 8px; height: 30px; padding: 0 12px; font-weight: 700; font-size: 13.5px; color: #3a2604; background: linear-gradient(90deg, #f2c94c, #e3a32a); border: 0; border-radius: 6px; cursor: pointer; }
 
 
